@@ -6,7 +6,7 @@ import pandas as pd
 import streamlit as st
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
-from strategy import build_z_tooltip_html, simulate_swing_backtest
+from strategy import DAY_TRADE_BROKERS, build_z_tooltip_html, simulate_swing_backtest
 from data_engine import (
     DB_DIR,
     SCENARIO_MATRIX,
@@ -353,6 +353,60 @@ def _get_snap_date_score_cached(stock_id: str, cache_key: str, anchor_date: str)
             score = sc.get("conviction_score")
             if score is not None and not pd.isna(score):
                 return int(round(float(score)))
+    except Exception:
+        pass
+    return None
+
+
+@st.cache_data(show_spinner=False)
+def _get_prev_complete_score_cached(stock_id: str, cache_key: str) -> int | None:
+    """最新日尚在結算中時，往前回溯最近一個完整結算日並計算健康分數（依檔案 mtime 快取）"""
+    try:
+        df_price_raw, df_chips_raw, df_aux_raw, meta_saved = _load_stock_data_cached(stock_id, cache_key)
+        if df_price_raw is None or df_price_raw.empty or df_chips_raw is None or df_chips_raw.empty:
+            return None
+        df_p_full = df_price_raw.sort_values("date").reset_index(drop=True)
+        df_c_full = df_chips_raw.sort_values("date").reset_index(drop=True)
+        df_a_full = (
+            df_aux_raw.sort_values("date").reset_index(drop=True)
+            if (df_aux_raw is not None and not df_aux_raw.empty)
+            else None
+        )
+
+        dates = df_p_full["date"].astype(str).tolist()
+        if len(dates) < 2:
+            return None
+
+        tdcc_hist = meta_saved.get("tdcc_history", []) if isinstance(meta_saved, dict) else []
+        issued_lots = float(meta_saved.get("issued_lots", 0.0) or 0.0) if isinstance(meta_saved, dict) else 0.0
+
+        for cand_dt in reversed(dates[-6:-1]):
+            comp = check_chip_completeness(df_p_full, df_c_full, df_a_full, anchor_date=cand_dt)
+            if not comp.get("is_complete"):
+                continue
+            df_p_snap = df_p_full[df_p_full["date"].astype(str) <= cand_dt].reset_index(drop=True)
+            df_c_snap = df_c_full[df_c_full["date"].astype(str) <= cand_dt].reset_index(drop=True)
+            df_a_snap = (
+                df_a_full[df_a_full["date"].astype(str) <= cand_dt].reset_index(drop=True)
+                if df_a_full is not None
+                else None
+            )
+            res = analyze_main_force(
+                df_p_snap.tail(1),
+                df_c_snap.tail(1),
+                cand_dt,
+                df_chips_full=df_c_snap,
+                df_price_full=df_p_snap,
+                concentrations={},
+                df_aux_full=df_a_snap,
+                tdcc_history=tdcc_hist,
+                issued_lots=issued_lots,
+            )
+            sc = res.get("scenario") if isinstance(res, dict) else None
+            if isinstance(sc, dict) and (not sc.get("is_incomplete")):
+                score = sc.get("conviction_score")
+                if score is not None and not pd.isna(score):
+                    return int(round(float(score)))
     except Exception:
         pass
     return None
@@ -897,7 +951,7 @@ def _render_rank_table(
     for i, (k, v) in enumerate(data_dict.items()):
         tags = b_tags.get(k, [])
         short_tag = ""
-        if any("隔日沖" in t for t in tags):
+        if (k in DAY_TRADE_BROKERS) or any("隔日沖" in t for t in tags):
             short_tag += ' <span title="高頻隔日沖分點" style="color:#fbbf24;">⚡</span>'
         if any("贏家" in t for t in tags):
             short_tag += ' <span title="歷史高勝率贏家分點" style="color:#f59e0b;">🏆</span>'
@@ -1075,6 +1129,8 @@ with st.sidebar:
 
                 _load_stock_data_cached.clear()
                 _compute_daily_health_cached.clear()
+                _get_snap_date_score_cached.clear()
+                _get_prev_complete_score_cached.clear()
                 prog.progress(1.0, text="全部滾動更新完成！")
                 st.rerun()
 
@@ -1130,6 +1186,8 @@ with st.sidebar:
                             delete_stock_database(sid)
                             _load_stock_data_cached.clear()
                             _compute_daily_health_cached.clear()
+                            _get_snap_date_score_cached.clear()
+                            _get_prev_complete_score_cached.clear()
                             remaining = get_saved_stocks()
                             st.session_state["active_stock"] = remaining[0] if remaining else ""
                         st.rerun()
@@ -1163,6 +1221,8 @@ if target_stock:
                 save_stock_order(cur_order, sync_github=True)
             _load_stock_data_cached.clear()
             _compute_daily_health_cached.clear()
+            _get_snap_date_score_cached.clear()
+            _get_prev_complete_score_cached.clear()
             st.rerun()
 
     cache_key = _get_stock_cache_key(target_stock)
@@ -1695,14 +1755,35 @@ if target_stock:
         top_sellers_60d = analysis.get("top_sellers", {})
         ytd_buyers = analysis.get("ytd_top_buyers", {})
         ytd_sellers = analysis.get("ytd_top_sellers", {})
-        today_buyers = analysis.get("today_buyers", {})
-        today_sellers = analysis.get("today_sellers", {})
+        tracked_today_buyers = analysis.get("today_buyers", {})
+        tracked_today_sellers = analysis.get("today_sellers", {})
+
+        daily_mkt_map = meta_saved.get("daily_market_top5", {}) if isinstance(meta_saved, dict) else {}
+        mkt_snap = daily_mkt_map.get(valid_anchor_date) if isinstance(daily_mkt_map, dict) else None
+        has_mkt_top5 = isinstance(mkt_snap, dict) and bool(mkt_snap.get("buyers") or mkt_snap.get("sellers"))
+
+        short_dt = valid_anchor_date[5:] if len(valid_anchor_date) >= 10 else valid_anchor_date
+        if has_mkt_top5:
+            today_buyers = mkt_snap.get("buyers") or {}
+            today_sellers = mkt_snap.get("sellers") or {}
+            today_buy_title = f"🔴 {day_word}全市場買超前 5 大（{short_dt}）"
+            today_sell_title = f"🟢 {day_word}全市場賣超前 5 大（{short_dt}）"
+        else:
+            today_buyers = tracked_today_buyers
+            today_sellers = tracked_today_sellers
+            today_buy_title = f"🔴 {day_word}分點買超前 5 大（{short_dt}）"
+            today_sell_title = f"🟢 {day_word}分點賣超前 5 大（{short_dt}）"
 
         if top_buyers_60d or top_sellers_60d or today_buyers or today_sellers:
             st.write("")
             col_rank_hdr, col_rank_mode = st.columns([3.5, 1.5])
             with col_rank_hdr:
-                st.caption("分點排行榜（🏆＝歷史贏家分點｜⚡＝高頻隔日沖熱點）")
+                rank_cap = (
+                    "分點排行榜（左側為全市場單日真實前 5 大，純顯示不影響計分｜右側為追蹤波段池｜🏆＝歷史贏家｜⚡＝高頻隔日沖）"
+                    if has_mkt_top5
+                    else "分點排行榜（🏆＝歷史贏家分點｜⚡＝高頻隔日沖熱點；按「全部更新」後左側自動升級全市場單日前 5 大）"
+                )
+                st.caption(rank_cap)
             with col_rank_mode:
                 rank_mode = st.radio("右側兩欄口徑", options=["近 60 日波段", "今年累計"], index=0, horizontal=True, label_visibility="collapsed")
 
@@ -1710,12 +1791,11 @@ if target_stock:
             right_sellers = top_sellers_60d if rank_mode == "近 60 日波段" else ytd_sellers
             right_lbl = "近 60 日" if rank_mode == "近 60 日波段" else "今年"
 
-            short_dt = valid_anchor_date[5:] if len(valid_anchor_date) >= 10 else valid_anchor_date
             col_tb, col_ts, col_yb, col_ys = st.columns(4)
             with col_tb:
-                st.markdown(_render_rank_table(f"🔴 {day_word}分點買超前 5 大（{short_dt}）", today_buyers, "#ef5350", f"{day_word}無淨買超分點", broker_tags), unsafe_allow_html=True)
+                st.markdown(_render_rank_table(today_buy_title, today_buyers, "#ef5350", f"{day_word}無淨買超分點", broker_tags), unsafe_allow_html=True)
             with col_ts:
-                st.markdown(_render_rank_table(f"🟢 {day_word}分點賣超前 5 大（{short_dt}）", today_sellers, "#26a69a", f"{day_word}無淨賣超分點", broker_tags), unsafe_allow_html=True)
+                st.markdown(_render_rank_table(today_sell_title, today_sellers, "#26a69a", f"{day_word}無淨賣超分點", broker_tags), unsafe_allow_html=True)
             with col_yb:
                 st.markdown(_render_rank_table(f"🔴 {right_lbl}分點買超前 5 大", right_buyers, "#ef5350", f"{right_lbl}無淨買超分點", broker_tags), unsafe_allow_html=True)
             with col_ys:
