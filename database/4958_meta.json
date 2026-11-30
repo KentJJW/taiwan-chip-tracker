@@ -11,8 +11,8 @@
   },
   "main_force_html": "富邦證券（近60日 <span style=\"color:#ef5350; font-weight:700;\">+9,464 張</span>）",
   "main_force_sub_lines": [
-    "今年累計 <span style=\"color:#ef5350; font-weight:700;\">+8,774 張</span> ｜ 單一均價 <b style='color:#e2e8f0;'>456.54 元</b>",
-    "三大主力合計成本：<b style='color:#ffb74d;'>469.39 元</b>（帳面 <span style=\"color:#26a69a; font-weight:700;\">-18.83%</span>）"
+    "今年累計 <span style=\"color:#ef5350; font-weight:700;\">+8,774 張</span> ｜ 單一均價 <b style='color:#e2e8f0;'>457.38 元</b>",
+    "三大主力合計成本：<b style='color:#ffb74d;'>469.76 元</b>（帳面 <span style=\"color:#26a69a; font-weight:700;\">-18.89%</span>）"
   ],
   "status_html": "🔴 區間內三大波段主力吃貨中（<span style=\"color:#ef5350; font-weight:700;\">+28,940 張</span>）",
   "status_sub": "近 60 日波段三大主力：富邦證券, 國泰證券, 永豐金證券",
@@ -22,7 +22,7 @@
     "type": "neutral",
     "sub_type": "籌碼中性",
     "title": "⚪ 純籌碼狀態：3. 籌碼中性／換手觀望（31～59 分）",
-    "desc": "全體波段分點 20 日合計 -7,899 張（控盤 -1.6%／庫存站上20日均線）；全市場集中度 5/10/20 日分別為 +3.2% / +2.1% / -1.1%，主力廣度 43%，多空力道大致平衡（趨勢 +0 ／ 動能 +2）。",
+    "desc": "全體波段分點 20 日合計 -7,899 張（控盤 -1.6%／庫存站上20日均線）；全市場集中度 5/10/20 日分別為 +3.1% / +2.0% / -1.1%，主力廣度 43%，多空力道大致平衡（趨勢 +0 ／ 動能 +2）。",
     "action": "大資金尚未展現單邊波段傾向，宜等待全體波段分點庫存方向表態。",
     "badges": [
       {
@@ -57,15 +57,15 @@
   },
   "concentrations": {
     "d5": {
-      "pct": 3.2,
+      "pct": 3.15,
       "net": 2550,
       "buy15": 11865,
       "sell15": 9315,
-      "z_score": 0.64,
+      "z_score": 0.63,
       "z_samples": 215
     },
     "d10": {
-      "pct": 2.08,
+      "pct": 2.05,
       "net": 4290,
       "buy15": 14298,
       "sell15": 10008,
@@ -73,7 +73,7 @@
       "z_samples": 210
     },
     "d20": {
-      "pct": -1.09,
+      "pct": -1.07,
       "net": -5257,
       "buy15": 22246,
       "sell15": 27503,
@@ -231,7 +231,7 @@
     "net_20d": -7899,
     "net_60d": -5650,
     "ctrl_5d_pct": 0.44,
-    "ctrl_20d_pct": -1.64,
+    "ctrl_20d_pct": -1.6,
     "ctrl_60d_pct": -0.32,
     "ctrl_20d_z": -0.27,
     "cum_now": -92325,
@@ -276,10 +276,10 @@
   ],
   "top3_period_net": 28940,
   "top3_period_ctrl_pct": 0.4,
-  "top3_5d_ctrl_pct": 5.4,
-  "top3_5d_ctrl_z": 2.82,
+  "top3_5d_ctrl_pct": 5.3,
+  "top3_5d_ctrl_z": 2.81,
   "top3_5d_float_pct": 0.38,
-  "top3_cost": 469.39,
+  "top3_cost": 469.76,
   "top3_rows": [
     {
       "name": "富邦證券",
@@ -346,9 +346,9 @@
     "d20": 13244,
     "streak": 4,
     "ctrl_pct": 0.9,
-    "cost": 462.61,
+    "cost": 462.75,
     "inv": 29322,
-    "pnl_pct": -17.64,
+    "pnl_pct": -17.67,
     "holding_pct": 11.57,
     "phase": {
       "tier_label": "⚠️ 高水位警戒 (11.57%)",
@@ -384,7 +384,7 @@
     "chg_5d": 739,
     "chg_5d_pct": 3.29,
     "chg_5d_z": 0.66,
-    "chg_5d_vol_pct": 0.93,
+    "chg_5d_vol_pct": 0.91,
     "short_bal": 256,
     "short_margin_ratio": 1.1,
     "quadrant": 0,
@@ -744,7 +744,7 @@
       "total_holders": 222719
     }
   ],
-  "last_updated": "2026-11-30 21:54",
+  "last_updated": "2026-11-30 22:51",
   "debug_notes": [],
   "github_sync": "✅ 已單次打包同步（全部更新 8 檔）"
 }
