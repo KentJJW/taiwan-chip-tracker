@@ -684,6 +684,56 @@ def _parse_zco_totals(html: str) -> tuple[float, float]:
     return b_sum, s_sum
 
 
+def _parse_zco_top_n(html: str, limit: int = 5) -> tuple[dict[str, int], dict[str, int]]:
+    """從 MoneyDJ zco.djhtm 解析全市場買超前 N 大與賣超前 N 大分點及淨買賣超張數"""
+    soup = BeautifulSoup(html, "html.parser")
+    buyers: dict[str, int] = {}
+    sellers: dict[str, int] = {}
+
+    for tr in soup.find_all("tr"):
+        tds = tr.find_all("td", recursive=False)
+        if len(tds) >= 4:
+            left_a = tds[0].find("a", href=True)
+            if left_a and "zco0" in left_a["href"].lower():
+                b_name = left_a.get_text(strip=True)
+                v = _to_clean_float(tds[3].get_text(strip=True))
+                if b_name and v is not None and abs(v) > 0 and b_name not in buyers and len(buyers) < limit:
+                    buyers[b_name] = int(round(abs(v)))
+        if len(tds) >= 9:
+            right_a = tds[5].find("a", href=True)
+            if right_a and "zco0" in right_a["href"].lower():
+                s_name = right_a.get_text(strip=True)
+                v = _to_clean_float(tds[8].get_text(strip=True))
+                if s_name and v is not None and abs(v) > 0 and s_name not in sellers and len(sellers) < limit:
+                    sellers[s_name] = -int(round(abs(v)))
+        if len(buyers) >= limit and len(sellers) >= limit:
+            break
+
+    return buyers, sellers
+
+
+def fetch_daily_market_top5(
+    stock_id: str,
+    target_date: str,
+    mirror: str = None,
+    limit: int = 5,
+    session: requests.Session | None = None,
+) -> dict:
+    """抓取指定單日之全市場買超／賣超前 N 大分點（純供看板排行榜顯示，不寫入 chips.csv 影響計分）"""
+    sess = session or _create_session()
+    d_fmt = _format_dj_date(target_date)
+    html, _, _ = _fetch_dj_html(
+        sess,
+        f"/z/zc/zco/zco.djhtm?a={stock_id}&e={d_fmt}&f={d_fmt}",
+        mirror,
+        timeout=6,
+    )
+    if not html:
+        return {"buyers": {}, "sellers": {}}
+    buyers, sellers = _parse_zco_top_n(html, limit=limit)
+    return {"buyers": buyers, "sellers": sellers}
+
+
 def fetch_period_concentration(stock_id: str, start_date: str, end_date: str, period_vol: float, mirror: str = None) -> dict:
     session = _create_session()
     s_fmt = _format_dj_date(start_date)
@@ -2808,7 +2858,7 @@ def update_stock_database(stock_id: str, incremental_days: int = None, sync_gith
         if target_brokers and fetched_count == 0:
             debug_notes.append(f"找到 {len(target_brokers)} 個分點連結，但明細回傳為空")
 
-    # 計算哪些交易日已具備有效分點明細（供集中度寫入防護使用）
+    # 計算哪些交易日已具備有效分點明細（供集中度與全市場前 5 大寫入防護使用）
     pure_cols_all = [c for c in df_chips.columns if c not in ("date", "投信")]
     valid_broker_dates: set[str] = set()
     if pure_cols_all and not df_price.empty:
@@ -2841,6 +2891,44 @@ def update_stock_database(stock_id: str, incremental_days: int = None, sync_gith
                 if pct_val is not None:
                     df_aux.loc[last_i, col] = pct_val
 
+    # 8.5 抓取近 5 個有效交易日之「全市場單日買賣超前 5 大」（純供排行榜顯示，不寫入 chips.csv 波段池）
+    saved_daily_top5 = saved_meta.get("daily_market_top5", {}) if isinstance(saved_meta, dict) else {}
+    daily_market_top5: dict[str, dict] = {}
+    if isinstance(saved_daily_top5, dict):
+        for k_dt, v_obj in saved_daily_top5.items():
+            if isinstance(v_obj, dict) and (v_obj.get("buyers") or v_obj.get("sellers")):
+                daily_market_top5[str(k_dt)] = {
+                    "buyers": dict(v_obj.get("buyers") or {}),
+                    "sellers": dict(v_obj.get("sellers") or {}),
+                }
+
+    if latest_dt_str and (latest_dt_str not in valid_broker_dates):
+        daily_market_top5.pop(latest_dt_str, None)
+
+    recent_5_dates = df_price["date"].tail(5).astype(str).tolist() if not df_price.empty else []
+    top5_dates_to_fetch = [
+        d for d in recent_5_dates
+        if (d in valid_broker_dates) and ((d not in daily_market_top5) or (d == latest_dt_str))
+    ]
+    if top5_dates_to_fetch:
+        with ThreadPoolExecutor(max_workers=min(5, len(top5_dates_to_fetch))) as executor:
+            fmap_top5 = {
+                executor.submit(fetch_daily_market_top5, stock_id, d, active_mirror, 5): d
+                for d in top5_dates_to_fetch
+            }
+            for fut in as_completed(fmap_top5):
+                d_key = fmap_top5[fut]
+                try:
+                    res_t5 = fut.result()
+                    if res_t5 and (res_t5.get("buyers") or res_t5.get("sellers")):
+                        daily_market_top5[d_key] = res_t5
+                except Exception:
+                    continue
+
+    if len(daily_market_top5) > 10:
+        keep_keys = sorted(daily_market_top5.keys())[-10:]
+        daily_market_top5 = {k: daily_market_top5[k] for k in keep_keys}
+
     # 9. 抓取最新一週 TDCC 集保大戶（共用快取）
     tdcc_history_old = saved_meta.get("tdcc_history", []) if isinstance(saved_meta, dict) else []
     tdcc_history = fetch_tdcc_snapshot(session, stock_id, tdcc_history_old)
@@ -2850,7 +2938,7 @@ def update_stock_database(stock_id: str, incremental_days: int = None, sync_gith
     df_chips.to_csv(chips_path, index=False, encoding="utf-8-sig")
     df_aux.to_csv(aux_path, index=False, encoding="utf-8-sig")
 
-    # 11. 產出摘要並持久化 tracked_brokers
+    # 11. 產出摘要並持久化 tracked_brokers 與 daily_market_top5
     meta = analyze_main_force(
         df_price,
         df_chips,
@@ -2871,6 +2959,7 @@ def update_stock_database(stock_id: str, incremental_days: int = None, sync_gith
         name: {"bhid": info["bhid"], "b": info["b"]}
         for name, info in merged_broker_map.items()
     }
+    meta["daily_market_top5"] = daily_market_top5
     meta["tdcc_history"] = tdcc_history
     meta["last_updated"] = now_tw.strftime("%Y-%m-%d %H:%M")
     meta["debug_notes"] = debug_notes
