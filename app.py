@@ -2500,6 +2500,9 @@ if target_stock:
             short_entry=active_bear_in,
             short_exit=raw_bear_out,
             round_trip_cost_pct=active_cost_pct,
+            confirm_days=active_confirm_days,
+            short_trend_max=-10,
+            short_stop_loss_pct=active_short_sl,
         )
         if has_health_series
         else None
@@ -2906,8 +2909,24 @@ if target_stock:
 
         if (
             sim_res is None
-            or (int(bt_long_in), int(bt_long_out), int(bt_short_in), int(bt_short_out), float(round_trip_cost))
-            != (active_bull_in, raw_bull_out, active_bear_in, raw_bear_out, active_cost_pct)
+            or (
+                int(bt_long_in),
+                int(bt_long_out),
+                int(bt_short_in),
+                int(bt_short_out),
+                float(round_trip_cost),
+                int(bt_confirm_days),
+                float(bt_short_sl),
+            )
+            != (
+                active_bull_in,
+                raw_bull_out,
+                active_bear_in,
+                raw_bear_out,
+                active_cost_pct,
+                active_confirm_days,
+                active_short_sl,
+            )
         ):
             sim_res = simulate_swing_backtest(
                 df_price_full=df_price_full,
@@ -2917,6 +2936,9 @@ if target_stock:
                 short_entry=int(bt_short_in),
                 short_exit=int(bt_short_out),
                 round_trip_cost_pct=float(round_trip_cost),
+                confirm_days=int(bt_confirm_days),
+                short_trend_max=-10,
+                short_stop_loss_pct=float(bt_short_sl),
             )
 
         for warn_msg in (sim_res.get("param_warnings") or []):
