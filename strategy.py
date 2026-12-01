@@ -1280,7 +1280,7 @@ def simulate_swing_backtest(
     round_trip_cost_pct: float = 0.5,
     confirm_days: int = 2,
     short_trend_max: int = -10,
-    short_stop_loss_pct: float = 12.0,
+    short_stop_loss_pct: float = 0.0,
 ) -> dict:
     """
     100% 純籌碼波段進出模擬回測引擎（次日開盤進出｜不含均線）：
