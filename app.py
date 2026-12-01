@@ -29,7 +29,7 @@ from data_engine import (
 
 TW_TZ = timezone(timedelta(hours=8))
 
-HARDCODED_GEMINI_API_KEY = "AQ.Ab8RN6LXUZxeJ821aogr8QD2pc_wJGzyN3TG-ozAVDyF05BZIA"
+HARDCODED_GEMINI_API_KEY = ""
 
 GEMINI_MODEL_OPTIONS = [
     ("Gemini 3.8 Flash", "gemini-3.8-flash"),
@@ -2849,7 +2849,7 @@ if target_stock:
         d2_low = float(fig.layout.yaxis3.domain[0]) if (fig.layout.yaxis3 and fig.layout.yaxis3.domain) else 0.0
 
         fig.update_layout(
-            height=720,
+            height=750,
             template="plotly_dark",
             hovermode="x unified",
             margin=dict(l=20, r=20, t=28, b=90),
@@ -2902,7 +2902,6 @@ if target_stock:
         with p_col5:
             round_trip_cost = st.number_input("來回交易成本 (%)", min_value=0.0, max_value=2.0, value=0.50, step=0.10, format="%.2f", help="單筆進出合計扣除之手續費與證交稅摩擦成本（預設 0.50%）", key="bt_cost_pct")
 
-        sim_res = simulate_swing_backtest(
             if (
             sim_res is None
             or (int(bt_long_in), int(bt_long_out), int(bt_short_in), int(bt_short_out), float(round_trip_cost))
@@ -2917,7 +2916,6 @@ if target_stock:
                 short_exit=int(bt_short_out),
                 round_trip_cost_pct=float(round_trip_cost),
             )
-        )
 
         for warn_msg in (sim_res.get("param_warnings") or []):
             st.warning(f"⚠️ 門檻設定提醒：{warn_msg}")
