@@ -2019,9 +2019,10 @@ def compute_daily_health_scores(
     純 NumPy 向量化回算每日「籌碼健康分數 (0~100)」與對應狀態：
     - 100% 對齊看板 analyze_main_force() 口徑（動態隔日沖過濾、Z-Score dropna/min_periods=10、融資/借券 dropna 5日變動、TDCC 天數差）
     - 若當日分點明細、5日集中度或近 3 日融資／借券尚未齊全，該日不計分 (NaN)
+    - 同步輸出 trend_score（中線趨勢面總分），供放空防軋空濾網使用
     """
     if df_price_full is None or df_price_full.empty or df_chips_full is None or df_chips_full.empty:
-        return pd.DataFrame(columns=["date", "health_score", "scenario_id", "sub_type"])
+        return pd.DataFrame(columns=["date", "health_score", "trend_score", "scenario_id", "sub_type"])
 
     df_p = df_price_full.sort_values("date").reset_index(drop=True)
     df_c = df_p[["date"]].merge(df_chips_full, on="date", how="left").fillna(0.0)
@@ -2033,11 +2034,11 @@ def compute_daily_health_scores(
 
     n = len(df_p)
     if n < min_warmup_days:
-        return pd.DataFrame(columns=["date", "health_score", "scenario_id", "sub_type"])
+        return pd.DataFrame(columns=["date", "health_score", "trend_score", "scenario_id", "sub_type"])
 
     pure_cols = [c for c in df_c.columns if c not in ("date", "投信")]
     if not pure_cols:
-        return pd.DataFrame(columns=["date", "health_score", "scenario_id", "sub_type"])
+        return pd.DataFrame(columns=["date", "health_score", "trend_score", "scenario_id", "sub_type"])
 
     n_brokers = len(pure_cols)
     pure_mat = df_c[pure_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0).to_numpy(dtype=float)
@@ -2132,7 +2133,7 @@ def compute_daily_health_scores(
     for i in range(n):
         dt_str = dates_str[i]
         if i + 1 < min_warmup_days:
-            records.append({"date": dt_str, "health_score": np.nan, "scenario_id": 0, "sub_type": ""})
+            records.append({"date": dt_str, "health_score": np.nan, "trend_score": np.nan, "scenario_id": 0, "sub_type": ""})
             continue
 
         is_recent_day = (i >= n - 3)
@@ -2142,7 +2143,7 @@ def compute_daily_health_scores(
         sbl_missing_i = is_recent_day and has_hist_sbl and np.isnan(sbl_arr[i])
         if broker_missing_i or conc5_missing_i or margin_missing_i or sbl_missing_i:
             sub_lbl = "結算中" if (is_recent_day or broker_missing_i) else ""
-            records.append({"date": dt_str, "health_score": np.nan, "scenario_id": 0, "sub_type": sub_lbl})
+            records.append({"date": dt_str, "health_score": np.nan, "trend_score": np.nan, "scenario_id": 0, "sub_type": sub_lbl})
             continue
 
         w_start = max(0, i - lb + 1)
@@ -2386,6 +2387,7 @@ def compute_daily_health_scores(
         records.append({
             "date": dt_str,
             "health_score": sc.get("conviction_score", 50),
+            "trend_score": (sc.get("score_breakdown") or {}).get("trend_total", 0),
             "scenario_id": sc.get("id", 0),
             "sub_type": sc.get("sub_type", ""),
         })
