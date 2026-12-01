@@ -2489,7 +2489,7 @@ if target_stock:
     active_bear_out = max(raw_bear_out, active_bear_in)
     active_cost_pct = float(st.session_state.get("bt_cost_pct", 0.50))
     active_confirm_days = int(st.session_state.get("bt_confirm_days", 2))
-    active_short_sl = float(st.session_state.get("bt_short_sl_pct", 12.0))
+    active_short_sl = float(st.session_state.get("bt_short_sl_pct", 0.0))
 
     sim_res = (
         simulate_swing_backtest(
@@ -2905,7 +2905,7 @@ if target_stock:
         with p_col6:
             bt_confirm_days = st.number_input("連續確認 (日)", min_value=1, max_value=5, value=2, step=1, help="連續 N 個交易日分數達標才執行進出，過濾單日鋸齒雜訊", key="bt_confirm_days")
         with p_col7:
-            bt_short_sl = st.number_input("放空停損 (%)", min_value=0.0, max_value=30.0, value=12.0, step=2.0, format="%.0f", help="放空未實現虧損達此上限時次日開盤強制回補（0=關閉）", key="bt_short_sl_pct")    
+            bt_short_sl = st.number_input("放空停損 (%)", min_value=0.0, max_value=30.0, value=0.0, step=2.0, format="%.0f", help="放空未實現虧損達此上限時次日開盤強制回補（0=關閉）", key="bt_short_sl_pct")    
 
         if (
             sim_res is None
