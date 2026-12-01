@@ -2508,27 +2508,27 @@ if target_stock:
         else None
     )
 
-    c_opt1, c_opt2, c_opt3, c_opt4, c_opt5 = st.columns([0.9, 0.9, 1.9, 1.05, 1.5])
+    c_opt1, c_opt2, c_opt3, c_opt4, c_opt5 = st.columns([0.95, 2.05, 1.05, 1.05, 1.05])
     with c_opt1:
         show_ma = st.checkbox("顯示 10/20MA", value=False, help="均線僅作主圖視覺對照，已完全排除於籌碼評分與回測之外")
     with c_opt2:
-        show_cost_line = st.checkbox("顯示成本線", value=True, help="在主圖顯示或隱藏所選分點的 VWAP 成本均價虛線")
-    with c_opt3:
         show_health_regime = st.checkbox(
             f"籌碼波段燈號 (多≥{active_bull_in}/<{active_bull_out} · 空≤{active_bear_in}/>{active_bear_out})",
             value=bool(has_health_series),
             disabled=not bool(has_health_series),
             help=f"模式 B 波段持倉區塊，與下方回測規則 100% 同步：站上 ≥{active_bull_in} 分持續亮紅底至跌破 <{active_bull_out} 分；跌破 ≤{active_bear_in} 分持續亮綠底至站上 >{active_bear_out} 分。",
         )
-    with c_opt4:
+    with c_opt3:
         show_trade_markers = st.checkbox(
             "顯示多空進出點",
             value=bool(has_health_series),
             disabled=not bool(has_health_series),
             help="依下方多空門檻設定，在主圖標註每次次日開盤之做多／放空進出場價位與反手點位",
         )
+    with c_opt4:
+        show_cost_60d = st.checkbox("60日波段成本", value=True, help="勾選顯示近 60 日主力 VWAP 波段成本線（橘色虛線）")
     with c_opt5:
-        cost_basis = st.radio("成本線計算基準", options=["近 60 日波段成本", "今年累計成本"], index=0, horizontal=True, label_visibility="collapsed")
+        show_cost_ytd = st.checkbox("今年累計成本", value=False, help="勾選顯示今年以來主力 VWAP 累計成本線（粉紅點虛線，可與 60 日同時疊圖比較）")
 
     if st.session_state["subchart_mode"] == "score" and not has_health_series:
         st.session_state["subchart_mode"] = "flow"
@@ -2559,8 +2559,16 @@ if target_stock:
 
         daily_net = df_plot[selected_brokers].sum(axis=1)
         cum_total = daily_net.cumsum()
-        win_days = STRATEGY_PARAMS["wave_lookback_days"] if cost_basis == "近 60 日波段成本" else None
-        cost_series, latest_cost, latest_inv = calculate_main_force_cost(df_plot, daily_net, window_days=win_days)
+        cost_60d_series, latest_cost_60d, latest_inv_60d = (
+            calculate_main_force_cost(df_plot, daily_net, window_days=STRATEGY_PARAMS["wave_lookback_days"])
+            if show_cost_60d
+            else (pd.Series(dtype=float), 0.0, 0.0)
+        )
+        cost_ytd_series, latest_cost_ytd, latest_inv_ytd = (
+            calculate_main_force_cost(df_plot, daily_net, window_days=None)
+            if show_cost_ytd
+            else (pd.Series(dtype=float), 0.0, 0.0)
+        )
 
         is_all_wave_selected = bool(wave_broker_names) and set(selected_brokers) == set(wave_broker_names)
         if len(selected_brokers) == 1:
@@ -2571,21 +2579,28 @@ if target_stock:
             target_label = f"所選 {len(selected_brokers)} 個分點合力"
 
         latest_full_close = float(df_plot.iloc[-1]["close"])
-        cost_mode_tag = "近 60 日 VWAP 成本" if win_days else "今年累計 VWAP 成本"
+        banner_lines = []
+        for is_on, mode_tag, l_cost, l_inv, accent_col in (
+            (show_cost_60d, "近 60 日 VWAP 成本", latest_cost_60d, latest_inv_60d, "#ffb74d"),
+            (show_cost_ytd, "今年累計 VWAP 成本", latest_cost_ytd, latest_inv_ytd, "#f472b6"),
+        ):
+            if not is_on:
+                continue
+            if l_cost > 0 and l_inv > 0:
+                sel_pnl = (latest_full_close - l_cost) / l_cost * 100.0
+                pnl_color = "#ef5350" if sel_pnl > 0 else ("#26a69a" if sel_pnl < 0 else "#cbd5e1")
+                banner_lines.append(
+                    f'💰 <b>{target_label}</b> {mode_tag}：'
+                    f'<b style="color:{accent_col};">{l_cost:,.2f} 元</b> ｜ '
+                    f'區間剩餘庫存：<b>{int(round(l_inv)):,} 張</b> ｜ '
+                    f'對照最新有效收盤價 ({latest_full_close:.2f} 元) 帳面損益：'
+                    f'<b style="color:{pnl_color};">{sel_pnl:+.2f}%</b>'
+                )
+            else:
+                banner_lines.append(f'💰 <b>{target_label}</b> 在「{mode_tag}」基準下剩餘庫存已歸零（無持有庫存）')
 
-        if latest_cost > 0 and latest_inv > 0:
-            sel_pnl = (latest_full_close - latest_cost) / latest_cost * 100.0
-            pnl_color = "#ef5350" if sel_pnl > 0 else ("#26a69a" if sel_pnl < 0 else "#cbd5e1")
-            st.markdown(
-                f'<div class="cost-banner">💰 <b>{target_label}</b> {cost_mode_tag}（純視覺參考）：'
-                f'<b style="color:#ffb74d;">{latest_cost:,.2f} 元</b> ｜ '
-                f'區間剩餘庫存：<b>{int(round(latest_inv)):,} 張</b> ｜ '
-                f'對照最新有效收盤價 ({latest_full_close:.2f} 元) 帳面損益：'
-                f'<b style="color:{pnl_color};">{sel_pnl:+.2f}%</b></div>',
-                unsafe_allow_html=True,
-            )
-        else:
-            st.markdown(f'<div class="cost-banner">💰 <b>{target_label}</b> 在「{cost_basis}」基準下剩餘庫存已歸零（無持有庫存）</div>', unsafe_allow_html=True)
+        if banner_lines:
+            st.markdown(f'<div class="cost-banner">{"<br>".join(banner_lines)}</div>', unsafe_allow_html=True)
 
         fig = make_subplots(
             rows=2,
@@ -2601,8 +2616,10 @@ if target_stock:
             fig.add_trace(go.Scatter(x=df_plot["date"], y=df_plot["ma10"], name="10MA", legend="legend", line=dict(color="rgba(56, 189, 248, 0.78)", width=1.3), hovertemplate="%{y:,.2f} 元<extra>10MA</extra>"), row=1, col=1, secondary_y=False)
             fig.add_trace(go.Scatter(x=df_plot["date"], y=df_plot["ma20"], name="20MA", legend="legend", line=dict(color="rgba(192, 132, 252, 0.85)", width=1.5), hovertemplate="%{y:,.2f} 元<extra>20MA</extra>"), row=1, col=1, secondary_y=False)
         
-        if show_cost_line and cost_series.notna().any():
-            fig.add_trace(go.Scatter(x=df_plot["date"], y=cost_series, name=f"{target_label} 成本線", legend="legend", line=dict(color="#FF9100", width=2.2, dash="dash"), connectgaps=False, hovertemplate="%{y:,.2f} 元<extra>主力成本均價</extra>"), row=1, col=1, secondary_y=False)
+        if show_cost_60d and cost_60d_series.notna().any():
+            fig.add_trace(go.Scatter(x=df_plot["date"], y=cost_60d_series, name=f"{target_label} 60日成本", legend="legend", line=dict(color="#FF9100", width=2.2, dash="dash"), connectgaps=False, hovertemplate="%{y:,.2f} 元<extra>60日成本均價</extra>"), row=1, col=1, secondary_y=False)
+        if show_cost_ytd and cost_ytd_series.notna().any():
+            fig.add_trace(go.Scatter(x=df_plot["date"], y=cost_ytd_series, name=f"{target_label} 今年成本", legend="legend", line=dict(color="#f472b6", width=2.2, dash="dashdot"), connectgaps=False, hovertemplate="%{y:,.2f} 元<extra>今年累計成本均價</extra>"), row=1, col=1, secondary_y=False)
 
         if show_health_regime and has_health_series:
             regime_bands, regime_list = _compute_health_regimes(
