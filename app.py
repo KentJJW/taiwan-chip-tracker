@@ -2653,10 +2653,10 @@ if target_stock:
             entry_by_date = {t["entry_date"]: t for t in both_trades}
             exit_by_date = {t["exit_date"]: t for t in both_trades if not t.get("is_open", False)}
 
-            long_in_x, long_in_y, long_in_txt, long_in_hover = [], [], [], []
-            short_in_x, short_in_y, short_in_txt, short_in_hover = [], [], [], []
-            long_out_x, long_out_y, long_out_txt, long_out_hover = [], [], [], []
-            short_out_x, short_out_y, short_out_txt, short_out_hover = [], [], [], []
+            long_in_x, long_in_y, long_in_hover = [], [], []
+            short_in_x, short_in_y, short_in_hover = [], [], []
+            long_out_x, long_out_y, long_out_hover = [], [], []
+            short_out_x, short_out_y, short_out_hover = [], [], []
 
             for t in both_trades:
                 e_dt = t["entry_date"]
@@ -2680,12 +2680,10 @@ if target_stock:
                 if t["direction"] == "做多":
                     long_in_x.append(e_dt)
                     long_in_y.append(e_px)
-                    long_in_txt.append("翻多" if is_rev else "多")
                     long_in_hover.append(f"開盤 {e_px:,.2f} 元｜觸發 {e_sc} 分（{extra_info}）")
                 else:
                     short_in_x.append(e_dt)
                     short_in_y.append(e_px)
-                    short_in_txt.append("翻空" if is_rev else "空")
                     short_in_hover.append(f"開盤 {e_px:,.2f} 元｜觸發 {e_sc} 分（{extra_info}）")
 
                 if not t.get("is_open", False):
@@ -2699,12 +2697,10 @@ if target_stock:
                         if t["direction"] == "做多":
                             long_out_x.append(x_dt)
                             long_out_y.append(x_px)
-                            long_out_txt.append("多出")
                             long_out_hover.append(f"開盤 {x_px:,.2f} 元｜淨報酬 {ret_s}（{reason_s}）")
                         else:
                             short_out_x.append(x_dt)
                             short_out_y.append(x_px)
-                            short_out_txt.append("空補")
                             short_out_hover.append(f"開盤 {x_px:,.2f} 元｜淨報酬 {ret_s}（{reason_s}）")
 
             if long_in_x:
@@ -2712,13 +2708,10 @@ if target_stock:
                     go.Scatter(
                         x=long_in_x,
                         y=long_in_y,
-                        mode="markers+text",
+                        mode="markers",
                         name="做多進場",
                         legend="legend",
-                        marker=dict(symbol="triangle-up", size=11, color="#ef5350", line=dict(color="#ffffff", width=1.1)),
-                        text=long_in_txt,
-                        textposition="bottom center",
-                        textfont=dict(size=10, color="#fca5a5"),
+                        marker=dict(symbol="triangle-up", size=16, color="#ff1744", line=dict(color="#ffffff", width=1.8)),
                         hovertext=long_in_hover,
                         hovertemplate="%{hovertext}<extra>▲ 做多進場</extra>",
                         cliponaxis=False,
@@ -2730,15 +2723,12 @@ if target_stock:
                     go.Scatter(
                         x=long_out_x,
                         y=long_out_y,
-                        mode="markers+text",
+                        mode="markers",
                         name="做多出場",
                         legend="legend",
-                        marker=dict(symbol="x", size=9, color="#fb923c", line=dict(color="#fff7ed", width=0.8)),
-                        text=long_out_txt,
-                        textposition="top center",
-                        textfont=dict(size=10, color="#fdba74"),
+                        marker=dict(symbol="diamond", size=13, color="#e879f9", line=dict(color="#ffffff", width=1.6)),
                         hovertext=long_out_hover,
-                        hovertemplate="%{hovertext}<extra>✕ 做多出場</extra>",
+                        hovertemplate="%{hovertext}<extra>◆ 做多出場</extra>",
                         cliponaxis=False,
                     ),
                     row=1, col=1, secondary_y=False,
@@ -2748,13 +2738,10 @@ if target_stock:
                     go.Scatter(
                         x=short_in_x,
                         y=short_in_y,
-                        mode="markers+text",
+                        mode="markers",
                         name="放空進場",
                         legend="legend",
-                        marker=dict(symbol="triangle-down", size=11, color="#26a69a", line=dict(color="#ffffff", width=1.1)),
-                        text=short_in_txt,
-                        textposition="top center",
-                        textfont=dict(size=10, color="#80cbc4"),
+                        marker=dict(symbol="triangle-down", size=16, color="#00e676", line=dict(color="#ffffff", width=1.8)),
                         hovertext=short_in_hover,
                         hovertemplate="%{hovertext}<extra>▼ 放空進場</extra>",
                         cliponaxis=False,
@@ -2766,15 +2753,12 @@ if target_stock:
                     go.Scatter(
                         x=short_out_x,
                         y=short_out_y,
-                        mode="markers+text",
+                        mode="markers",
                         name="放空回補",
                         legend="legend",
-                        marker=dict(symbol="x", size=9, color="#facc15", line=dict(color="#fefce8", width=0.8)),
-                        text=short_out_txt,
-                        textposition="bottom center",
-                        textfont=dict(size=10, color="#fde047"),
+                        marker=dict(symbol="diamond", size=13, color="#38bdf8", line=dict(color="#ffffff", width=1.6)),
                         hovertext=short_out_hover,
-                        hovertemplate="%{hovertext}<extra>✕ 放空回補</extra>",
+                        hovertemplate="%{hovertext}<extra>◆ 放空回補</extra>",
                         cliponaxis=False,
                     ),
                     row=1, col=1, secondary_y=False,
