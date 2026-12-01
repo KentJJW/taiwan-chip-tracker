@@ -1,6 +1,10 @@
 import os
 import re
+import ssl
 import json
+import time
+import urllib.request
+import urllib.error
 from datetime import datetime, timezone, timedelta
 import pandas as pd
 import streamlit as st
@@ -24,6 +28,16 @@ from data_engine import (
 )
 
 TW_TZ = timezone(timedelta(hours=8))
+
+HARDCODED_GEMINI_API_KEY = "AQ.Ab8RN6LXUZxeJ821aogr8QD2pc_wJGzyN3TG-ozAVDyF05BZIA"
+
+GEMINI_MODEL_OPTIONS = [
+    ("Gemini 3.8 Flash", "gemini-3.8-flash"),
+    ("Gemini 3.6 Flash", "gemini-3.6-flash"),
+    ("Gemini 4 Hydrogen", "gemini-4-hydrogen"),
+    ("Gemini 3 Flash", "gemini-3-flash-preview"),
+]
+DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 
 st.set_page_config(page_title="台股主力分點吃貨／出貨追蹤系統", layout="wide")
 
@@ -220,6 +234,581 @@ section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong span {
 }
 </style>
 """, unsafe_allow_html=True)
+
+
+# =====================================================================
+# AI 助理：金鑰讀取、個股與全資料庫上下文建構、Gemini API 呼叫
+# =====================================================================
+def get_gemini_api_key() -> str:
+    key = HARDCODED_GEMINI_API_KEY.strip()
+    if key and not key.startswith("AIzaSy在這裡"):
+        return key
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key:
+        try:
+            key = str(st.secrets.get("GEMINI_API_KEY", "")).strip()
+        except Exception:
+            pass
+    if not key and st.session_state.get("user_gemini_api_key"):
+        key = str(st.session_state["user_gemini_api_key"]).strip()
+    return key
+
+
+def _strip_html(text: str) -> str:
+    return re.sub(r"<[^>]+>", "", str(text or "")).strip()
+
+
+def build_chip_ai_context(
+    target_stock: str,
+    stock_title: str,
+    valid_anchor_date: str,
+    period_label: str,
+    display_close: float,
+    pct_change: float,
+    analysis: dict,
+    meta_saved: dict,
+    df_price_snap: pd.DataFrame,
+    df_chips_snap: pd.DataFrame,
+    df_aux_snap: pd.DataFrame | None,
+    df_health: pd.DataFrame | None,
+    sim_res: dict | None,
+    saved_list: list,
+) -> str:
+    """組裝目前檢視個股之完整籌碼資料庫與全自選股總覽，作為 AI 助理唯一數據依據"""
+    lines: list[str] = []
+    comp = analysis.get("completeness") or {}
+    sc = analysis.get("scenario") or {}
+    sb = sc.get("score_breakdown") or {}
+    broker_tags = analysis.get("broker_tags") or {}
+    pure_cols = [c for c in df_chips_snap.columns if c not in ("date", "投信")]
+
+    score_str = (
+        f"結算中（尚缺：{'、'.join(comp.get('missing_items') or [])}）"
+        if not comp.get("is_complete", True)
+        else f"{sc.get('conviction_score', 'N/A')} / 100 分"
+    )
+
+    lines.extend([
+        f"【目前檢視個股核心診斷】{stock_title}（代號 {target_stock}）",
+        f"- 籌碼基準日：{valid_anchor_date} ｜ 檢視區間：{period_label} ｜ 最新更新時間：{meta_saved.get('last_updated', 'N/A')}",
+        f"- 收盤價：{display_close:,.2f} 元（區間漲跌 {pct_change:+.2f}%）｜ 追蹤純券商分點數：{len(pure_cols)} 家",
+        f"- 籌碼健康分數：{score_str} ｜ 狀態定調：{sc.get('title', 'N/A')}",
+        f"- 狀態說明：{sc.get('desc', '')}",
+        f"- 籌碼解讀：{sc.get('action', '')}",
+    ])
+
+    if sb and comp.get("is_complete", True):
+        lines.append(
+            f"- 分數拆解（基準 50）：中線趨勢(60%) {sb.get('trend_total', 0):+d} "
+            f"[全體波段合力 {sb.get('trend_wave', 0):+d} / 10&20日集中 {sb.get('trend_conc', 0):+d} / 集保 {sb.get('trend_tdcc', 0):+d}] ｜ "
+            f"短線動能(40%) {sb.get('momentum_total', 0):+d} "
+            f"[5日集中&廣度 {sb.get('mom_conc_breadth', 0):+d} / 融資&借券 {sb.get('mom_credit_sbl', 0):+d}] ｜ "
+            f"隔日沖濾網 {sb.get('day_trade', 0):+d}"
+        )
+
+    sc_badges = sc.get("badges") or []
+    if sc_badges:
+        lines.append("- 觸發標籤：" + "；".join(f"{b.get('label', '')}（{b.get('detail', '')}）" for b in sc_badges))
+
+    div_alert = analysis.get("divergence_alert")
+    if div_alert:
+        lines.append(f"- 價量背離警示：{div_alert.get('title', '')} — {_strip_html(div_alert.get('desc', ''))}")
+
+    # --- 波段主力與全體波段合力 ---
+    lines.append("")
+    lines.append("【波段三大主力、全體波段合力與投信獨立追蹤】")
+    lines.append(f"- 最大波段主力：{_strip_html(analysis.get('main_force_html', 'N/A'))}")
+    if analysis.get("main_force_sub_lines"):
+        lines.append("- 主力補充：" + " ｜ ".join(_strip_html(x) for x in analysis["main_force_sub_lines"]))
+    lines.append(
+        f"- 三大波段主力（{', '.join(analysis.get('top3_names') or [])}）："
+        f"本區間合計 {analysis.get('top3_period_net', 0):+,} 張（控盤 {analysis.get('top3_period_ctrl_pct', 0.0):+.1f}%），"
+        f"近5日控盤 {analysis.get('top3_5d_ctrl_pct', 0.0):+.1f}%（Z={analysis.get('top3_5d_ctrl_z')}），"
+        f"60日合力成本 {analysis.get('top3_cost', 0.0):,.2f} 元"
+    )
+    for r in (analysis.get("top3_rows") or []):
+        wr_s = f"20日勝率 {r['win_rate']:.1f}% (均報 {r['avg_fwd_ret']:+.1f}%)" if r.get("win_rate") is not None else "勝率累積中"
+        lines.append(
+            f"  * {r['name']}（{'/'.join(r.get('tags') or []) or '波段分點'}）："
+            f"近60日 {r['net_60d']:+,}張、今年 {r['ytd']:+,}張、近20日 {r['d20']:+,}張、近10日 {r['d10']:+,}張、"
+            f"當日 {r['d1']:+,}張、連買賣 {r['streak']:+d}日、區間控盤 {r['ctrl_pct']:+.1f}%、週轉 {r.get('churn_ratio', 0):.1f}x、{wr_s}"
+        )
+
+    wave_agg = analysis.get("wave_agg_info")
+    if isinstance(wave_agg, dict):
+        ma_s = "站上20日庫存均線" if wave_agg.get("cum_above_ma20") is True else ("跌破20日庫存均線" if wave_agg.get("cum_above_ma20") is False else "貼近均線")
+        lines.append(
+            f"- 全體波段分點合力（排除隔日沖與投信，共 {wave_agg.get('broker_count', 0)} 家）："
+            f"當日 {wave_agg.get('net_1d', 0):+,}張、近5日 {wave_agg.get('net_5d', 0):+,}張、"
+            f"近20日 {wave_agg.get('net_20d', 0):+,}張（控盤 {wave_agg.get('ctrl_20d_pct', 0.0):+.2f}% / Z={wave_agg.get('ctrl_20d_z')}）、"
+            f"近60日 {wave_agg.get('net_60d', 0):+,}張（控盤 {wave_agg.get('ctrl_60d_pct', 0.0):+.2f}%）、{ma_s}"
+        )
+
+    trust = analysis.get("trust_info")
+    if isinstance(trust, dict):
+        ph = trust.get("phase") or {}
+        lines.append(
+            f"- 投信獨立追蹤（不重複計入總分，資料日 {trust.get('date', '')}）："
+            f"{ph.get('tier_label', '')} / {ph.get('momentum', '')} ｜ 連買賣 {trust.get('streak', 0):+d}日、"
+            f"當日 {trust.get('d1', 0):+,}張、近5日 {trust.get('d5', 0):+,}張、近20日 {trust.get('d20', 0):+,}張、"
+            f"今年 {trust.get('ytd', 0):+,}張、60日均價 {trust.get('cost', 0):,.2f}元（損益 {trust.get('pnl_pct')}%）"
+        )
+
+    # --- 四大輔助籌碼與全市場集中度 ---
+    lines.append("")
+    lines.append("【四大輔助籌碼與全市場前 15 大集中度】")
+    br = analysis.get("breadth_info")
+    if isinstance(br, dict):
+        lines.append(
+            f"- 主力分點廣度：近5日 {br.get('breadth_5d')}%（{br.get('buy_5d', 0)}買/{br.get('sell_5d', 0)}賣），"
+            f"外資5日 {br.get('foreign_breadth_5d')}%（{br.get('foreign_buy_5d', 0)}買/{br.get('foreign_sell_5d', 0)}賣），"
+            f"當日廣度 {br.get('breadth_1d')}%，少數硬撐={br.get('few_holding_up', False)}"
+        )
+    mg = analysis.get("margin_info")
+    if isinstance(mg, dict):
+        q_map = {1: "主力融資點火", 2: "散戶融資過熱", 3: "融資清洗", 4: "融資退場發散", 0: "信用中性"}
+        lines.append(
+            f"- 融資融券（象限：{q_map.get(mg.get('quadrant', 0), '中性')}）：餘額 {mg.get('latest_bal', 0):,}張、"
+            f"近5日 {mg.get('chg_5d', 0):+,}張（{mg.get('chg_5d_pct', 0.0):+.2f}% / 佔5日量 {mg.get('chg_5d_vol_pct')}%），"
+            f"融券 {mg.get('short_bal', 0):,}張、券資比 {mg.get('short_margin_ratio', 0.0):.2f}%"
+        )
+    sbl = analysis.get("sbl_info")
+    if isinstance(sbl, dict):
+        lines.append(
+            f"- 借券賣出餘額（模式：{sbl.get('sbl_mode', 'neutral')}）：餘額 {sbl.get('latest_bal', 0):,}張、"
+            f"當日 {sbl.get('chg_1d', 0):+,}張、近5日 {sbl.get('chg_5d', 0):+,}張（{sbl.get('chg_5d_pct', 0.0):+.2f}% / 佔5日量 {sbl.get('chg_5d_vol_pct')}%）"
+        )
+    tdcc = analysis.get("tdcc_info")
+    if isinstance(tdcc, dict):
+        lines.append(
+            f"- TDCC 集保大戶（資料日 {tdcc.get('date', '')}，距基準日 {tdcc.get('age_days')}天，逾期={tdcc.get('is_stale')}）："
+            f"千張 {tdcc.get('whale_1000_pct', 0):.2f}%（週 {tdcc.get('whale_1000_chg_1w')}%）、"
+            f"400張 {tdcc.get('whale_400_pct', 0):.2f}%（週 {tdcc.get('whale_400_chg_1w')}%）、"
+            f"總股東 {tdcc.get('total_holders', 0):,}人（週 {tdcc.get('holders_chg_1w')}人）"
+        )
+    tdcc_hist = meta_saved.get("tdcc_history") if isinstance(meta_saved, dict) else []
+    if isinstance(tdcc_hist, list) and len(tdcc_hist) >= 2:
+        hist_str = " → ".join(
+            f"{h.get('date', '')[5:]}:千張{h.get('whale_1000_pct', 0):.2f}%/股東{h.get('total_holders', 0):,}"
+            for h in tdcc_hist[-6:]
+        )
+        lines.append(f"- 集保近期週序列：{hist_str}")
+
+    conc = analysis.get("concentrations") or {}
+    c_parts = []
+    for k_c, lbl_c in (("d5", "5日"), ("d10", "10日"), ("d20", "20日")):
+        ci = conc.get(k_c) or {}
+        c_parts.append(f"{lbl_c} {ci.get('pct')}% (Z={ci.get('z_score')})")
+    lines.append("- 全市場前 15 大籌碼集中度：" + " ｜ ".join(c_parts))
+
+    # --- 排行榜與單日全市場前 5 大 ---
+    lines.append("")
+    lines.append("【分點排行榜、全市場單日前 5 大與贏家雷達】")
+
+    def _fmt_dict_rank(d: dict) -> str:
+        if not d:
+            return "無"
+        items = []
+        for k, v in d.items():
+            tags = broker_tags.get(k, [])
+            mark = "⚡" if ((k in DAY_TRADE_BROKERS) or any("隔日沖" in t for t in tags)) else ""
+            if any("贏家" in t for t in tags):
+                mark += "🏆"
+            items.append(f"{k}{mark}({v:+,})")
+        return "、".join(items)
+
+    daily_mkt = meta_saved.get("daily_market_top5") if isinstance(meta_saved, dict) else {}
+    if isinstance(daily_mkt, dict) and daily_mkt:
+        for d_k in sorted(daily_mkt.keys())[-5:]:
+            if d_k <= valid_anchor_date:
+                snap_m = daily_mkt[d_k] or {}
+                lines.append(
+                    f"- {d_k} 全市場真實前5大：買超[{_fmt_dict_rank(snap_m.get('buyers') or {})}] ｜ "
+                    f"賣超[{_fmt_dict_rank(snap_m.get('sellers') or {})}]"
+                )
+    else:
+        lines.append(f"- {valid_anchor_date} 追蹤池單日買超前5：{_fmt_dict_rank(analysis.get('today_buyers') or {})}")
+        lines.append(f"- {valid_anchor_date} 追蹤池單日賣超前5：{_fmt_dict_rank(analysis.get('today_sellers') or {})}")
+
+    lines.append(f"- 近 60 日買超前 5：{_fmt_dict_rank(analysis.get('top_buyers') or {})}")
+    lines.append(f"- 近 60 日賣超前 5：{_fmt_dict_rank(analysis.get('top_sellers') or {})}")
+    lines.append(f"- 今年累計買超前 5：{_fmt_dict_rank(analysis.get('ytd_top_buyers') or {})}")
+    lines.append(f"- 今年累計賣超前 5：{_fmt_dict_rank(analysis.get('ytd_top_sellers') or {})}")
+    lines.append(f"- 近 10 日新崛起波段分點：{_fmt_dict_rank(analysis.get('recent_10d_rising') or {})}")
+
+    winners = analysis.get("winner_brokers") or []
+    if winners:
+        w_txt = "；".join(
+            f"{w['name']}(20日勝率{w['win_rate']:.0f}%/{w['buy_signals']}次/均報{w['avg_fwd_ret']:+.1f}%/5日{w['net_5d']:+,}/60日{w['net_60d']:+,})"
+            for w in winners
+        )
+        lines.append(f"- 歷史高勝率贏家分點：{w_txt}")
+
+    # 追蹤池主要分點速查表（依近 60 日絕對進出前 20 大，方便使用者直接查詢任意核心分點）
+    if pure_cols and not df_chips_snap.empty:
+        sub60 = df_chips_snap.tail(60)[pure_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
+        sub20 = df_chips_snap.tail(20)[pure_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
+        sub5 = df_chips_snap.tail(5)[pure_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
+        sub1 = df_chips_snap.tail(1)[pure_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
+        sub_all = df_chips_snap[pure_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
+        top_active_cols = sub60.sum().abs().sort_values(ascending=False).head(20).index.tolist()
+        lines.append("")
+        lines.append("【追蹤池主要分點明細（近 60 日最活躍前 20 家｜單位：張）】")
+        lines.append("分點名稱 | 標籤 | 當日 | 近5日 | 近20日 | 近60日 | 今年累計")
+        for col_b in top_active_cols:
+            t_lbl = "/".join(broker_tags.get(col_b, [])) or ("⚡隔日沖" if col_b in DAY_TRADE_BROKERS else "波段")
+            lines.append(
+                f"{col_b} | {t_lbl} | {int(round(sub1[col_b].sum())):+,} | {int(round(sub5[col_b].sum())):+,} | "
+                f"{int(round(sub20[col_b].sum())):+,} | {int(round(sub60[col_b].sum())):+,} | {int(round(sub_all[col_b].sum())):+,}"
+            )
+
+    # --- 近 15 個交易日價量、籌碼分數與關鍵籌碼序列 ---
+    if not df_price_snap.empty:
+        df_seq = df_price_snap[["date", "close", "volume"]].copy()
+        df_seq["date"] = df_seq["date"].astype(str)
+        if df_health is not None and not df_health.empty:
+            df_h_sub = df_health[["date", "health_score", "sub_type"]].copy()
+            df_h_sub["date"] = df_h_sub["date"].astype(str)
+            df_seq = df_seq.merge(df_h_sub, on="date", how="left")
+        if df_aux_snap is not None and not df_aux_snap.empty:
+            a_cols = [c for c in ["date", "conc_5d", "conc_10d", "conc_20d", "margin_bal", "sbl_bal"] if c in df_aux_snap.columns]
+            df_a_sub = df_aux_snap[a_cols].drop_duplicates(subset=["date"], keep="last").copy()
+            df_a_sub["date"] = df_a_sub["date"].astype(str)
+            df_seq = df_seq.merge(df_a_sub, on="date", how="left")
+
+        df_c_seq = df_chips_snap.copy()
+        df_c_seq["date"] = df_c_seq["date"].astype(str)
+        wave_names = [n for n in (analysis.get("wave_broker_names") or []) if n in df_c_seq.columns]
+        top3_valid = [n for n in (analysis.get("top3_names") or []) if n in df_c_seq.columns]
+        df_c_calc = pd.DataFrame({"date": df_c_seq["date"]})
+        df_c_calc["trust_net"] = pd.to_numeric(df_c_seq["投信"], errors="coerce").fillna(0.0) if "投信" in df_c_seq.columns else 0.0
+        df_c_calc["wave_net"] = df_c_seq[wave_names].apply(pd.to_numeric, errors="coerce").fillna(0.0).sum(axis=1) if wave_names else 0.0
+        df_c_calc["top3_net"] = df_c_seq[top3_valid].apply(pd.to_numeric, errors="coerce").fillna(0.0).sum(axis=1) if top3_valid else 0.0
+        df_seq = df_seq.merge(df_c_calc, on="date", how="left")
+
+        lines.append("")
+        lines.append("【近 15 個交易日價量、籌碼分數與關鍵籌碼序列（由舊到新）】")
+        lines.append("日期 | 收盤 | 成交量(張) | 籌碼分數 | 狀態 | 波段合力(張) | 三大主力(張) | 投信(張) | 5日集中% | 20日集中% | 融資餘額 | 借券餘額")
+        for _, r in df_seq.tail(15).iterrows():
+            sc_v = f"{r['health_score']:.0f}" if ("health_score" in r and pd.notna(r["health_score"])) else "結算中"
+            st_v = str(r.get("sub_type", "") or "")
+            c5_v = f"{r['conc_5d']:+.2f}" if ("conc_5d" in r and pd.notna(r["conc_5d"])) else "-"
+            c20_v = f"{r['conc_20d']:+.2f}" if ("conc_20d" in r and pd.notna(r["conc_20d"])) else "-"
+            m_v = f"{r['margin_bal']:,.0f}" if ("margin_bal" in r and pd.notna(r["margin_bal"])) else "-"
+            sbl_v = f"{r['sbl_bal']:,.0f}" if ("sbl_bal" in r and pd.notna(r["sbl_bal"])) else "-"
+            lines.append(
+                f"{r['date']} | {float(r['close']):,.2f} | {float(r['volume']):,.0f} | {sc_v} | {st_v} | "
+                f"{int(round(r.get('wave_net', 0) or 0)):+,} | {int(round(r.get('top3_net', 0) or 0)):+,} | "
+                f"{int(round(r.get('trust_net', 0) or 0)):+,} | {c5_v} | {c20_v} | {m_v} | {sbl_v}"
+            )
+
+    # --- 波段模擬回測摘要 ---
+    if isinstance(sim_res, dict) and sim_res.get("valid"):
+        lines.append("")
+        lines.append(f"【100% 籌碼波段模擬回測摘要（{sim_res['start_date']} ~ {sim_res['end_date']}，共 {sim_res['total_days']} 日）】")
+        lines.append(f"- 總結：{_strip_html(sim_res.get('summary_text', ''))}")
+        for sk in (sim_res.get("strategy_order") or []):
+            s_obj = sim_res["strategies"][sk]
+            lines.append(
+                f"- {s_obj['label']}：{s_obj['trade_count']}筆、勝率 {s_obj.get('win_rate')}%、賺賠比 {s_obj.get('payoff_ratio')}、"
+                f"累積淨報酬 {s_obj.get('total_ret_pct'):+.2f}%、MDD {s_obj.get('mdd_pct'):.1f}% ｜ 狀態：{s_obj.get('next_signal', '')}"
+            )
+        main_trades = (sim_res["strategies"].get("both_pure") or {}).get("trades") or []
+        if main_trades:
+            lines.append("- 多空雙向近期交易明細（最近 6 筆）：")
+            for t in main_trades[-6:]:
+                lines.append(
+                    f"  * #{t['no']} {t['direction']}：{t['entry_date']}開盤 {t['entry_price']:,.2f}（{t['entry_score']}分）→ "
+                    f"{t['exit_date']} {t['exit_price']:,.2f}（持有{t['hold_days']}日 / 淨報 {t['net_ret_pct']:+.2f}% / {t['exit_reason']}）"
+                )
+
+    # --- 全資料庫自選股總覽 ---
+    if saved_list:
+        lines.append("")
+        lines.append(f"【全資料庫已存自選股總覽（共 {len(saved_list)} 檔，支援跨股篩選與比較）】")
+        lines.append("代號名稱 | 基準日 | 籌碼分數 | 狀態 | 5日/20日集中% | 波段20日控盤% | 投信連買賣 | 集保千張週變動 | 更新時間")
+        for sid in saved_list:
+            m_path = os.path.join(DB_DIR, f"{sid}_meta.json")
+            if not os.path.exists(m_path):
+                continue
+            try:
+                with open(m_path, "r", encoding="utf-8") as f:
+                    mo = json.load(f)
+                s_name = str(mo.get("stock_name", "")).strip()
+                s_lbl = f"{sid} {s_name}".strip()
+                sc_o = mo.get("scenario") or {}
+                comp_o = mo.get("completeness") or {}
+                s_dt = comp_o.get("anchor_date") or str(mo.get("last_updated", ""))[:10]
+                if sc_o.get("is_incomplete") or sc_o.get("conviction_score") is None:
+                    s_sc = get_stock_sidebar_score(sid)
+                    s_sub = "結算中"
+                else:
+                    s_sc = str(int(round(float(sc_o["conviction_score"]))))
+                    s_sub = sc_o.get("sub_type", "")
+                c_o = mo.get("concentrations") or {}
+                c5_s = f"{c_o.get('d5', {}).get('pct'):+.1f}%" if c_o.get("d5", {}).get("pct") is not None else "-"
+                c20_s = f"{c_o.get('d20', {}).get('pct'):+.1f}%" if c_o.get("d20", {}).get("pct") is not None else "-"
+                w_o = mo.get("wave_agg_info") or {}
+                w20_s = f"{w_o.get('ctrl_20d_pct'):+.1f}%" if w_o.get("ctrl_20d_pct") is not None else "-"
+                t_o = mo.get("trust_info") or {}
+                t_st = f"{t_o.get('streak', 0):+d}日" if t_o else "-"
+                td_o = mo.get("tdcc_info") or {}
+                td_s = f"{td_o.get('whale_1000_chg_1w'):+.2f}%" if td_o.get("whale_1000_chg_1w") is not None else "-"
+                lines.append(
+                    f"{s_lbl} | {s_dt} | {s_sc} | {s_sub} | {c5_s}/{c20_s} | {w20_s} | {t_st} | {td_s} | {mo.get('last_updated', '')}"
+                )
+            except Exception:
+                continue
+
+    return "\n".join(lines)
+
+
+def call_gemini_chip_assistant(
+    api_key: str,
+    chip_context: str,
+    stock_title: str,
+    anchor_date: str,
+    chat_messages: list[dict],
+    selected_model: str | None = None,
+) -> tuple[str, str | None]:
+    system_prompt = (
+        "你是專屬於「台股主力分點吃貨／出貨追蹤系統」的首席量化與分點籌碼分析師。\n"
+        "你必須嚴格根據下方提供的【個股與全資料庫即時資料】進行拆解與問答，絕不可憑空編造任何數字或分點；"
+        "語氣精煉專業、直接給結論，善用條列與粗體標出關鍵數據（注意：粗體標記 `**文字**` 內側不可留空格）。\n"
+        "排版規範：每個標題與條列項目之間務必換行（使用標準 `- ` 條列），嚴禁把多個項目擠在同一行。\n\n"
+        f"目前檢視標的為「{stock_title}」，籌碼基準日為「{anchor_date}」。\n"
+        "- **若使用者點擊「今日總結」要求產出籌碼深度總結**：請完整輸出以下 3 個標題，每段精簡扼要控制在 2～3 個條列（全篇約 550～850 字），避免單純複誦畫面數字，重點放在「表象與內裡對照」與「資金結構判讀」：\n"
+        "### 1. 🔍 主力真實動向與籌碼表裡拆解\n"
+        "- 對照「全體波段分點合力」、「三大波段主力」、「單日全市場前 5 大」與「隔日沖濾網」，指出今日價量背後到底是真波段吃貨、假拉抬真倒貨，還是隔日沖鎖碼灌水。\n"
+        "- 結合投信獨立追蹤、外資廣度與主力 60 日成本盈虧，判斷大資金目前是獲利抱單、逢高調節還是套牢護盤。\n"
+        "### 2. 📈 近 15 日籌碼演變與輔助指標共振檢視\n"
+        "- 根據近 15 個交易日籌碼分數、集中度（5/10/20 日與 Z-Score）、融資四象限、借券餘額與集保大戶週變化，說明籌碼正在加速集中、築底沉澱，還是持續發散給散戶。\n"
+        "### 3. 🎯 關鍵轉折觀察點與風險提醒\n"
+        "- 結合目前分數與回測多空門檻（做多 ≥60 / <40、放空 ≤30 / >50）及主力成本線，點出接下來需要觀察的具體翻多／轉弱驗證條件與短線隔日沖風險。\n"
+        "- **若使用者直接提出具體問題（包含查詢特定分點、日期、歷史回測或跨檔比較全資料庫自選股）**：請直接針對問題引用資料庫精準回答，無需硬套上述三段總結格式。\n\n"
+        "=== 系統即時與全資料庫內容 ===\n"
+        f"{chip_context}"
+    )
+
+    contents = []
+    for msg in chat_messages[-6:]:
+        role = "user" if msg["role"] == "user" else "model"
+        contents.append({"role": role, "parts": [{"text": msg["content"]}]})
+
+    ssl_ctx = ssl.create_default_context()
+    ssl_ctx.check_hostname = False
+    ssl_ctx.verify_mode = ssl.CERT_NONE
+
+    base_ids = [m_id for _, m_id in GEMINI_MODEL_OPTIONS]
+    primary_model = selected_model if (selected_model and selected_model in base_ids) else DEFAULT_GEMINI_MODEL
+
+    expanded_priority = []
+    for m in [primary_model] + [x for x in base_ids if x != primary_model]:
+        if m not in expanded_priority:
+            expanded_priority.append(m)
+        if not m.endswith("-preview") and f"{m}-preview" not in expanded_priority:
+            expanded_priority.append(f"{m}-preview")
+
+    def _send_req(model_name: str, use_thinking_budget: bool = True) -> str:
+        gen_cfg = {
+            "temperature": 0.35,
+            "maxOutputTokens": 8192,
+        }
+        if use_thinking_budget:
+            gen_cfg["thinkingConfig"] = {"thinkingBudget": 1024}
+
+        payload = {
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
+            "contents": contents,
+            "generationConfig": gen_cfg,
+        }
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=85, context=ssl_ctx) as resp:
+            res_json = json.loads(resp.read().decode("utf-8", errors="replace"))
+            cands = res_json.get("candidates", [])
+            if cands:
+                parts = cands[0].get("content", {}).get("parts", [])
+                reply_text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+                if reply_text:
+                    return reply_text
+        return ""
+
+    err_logs = []
+    st.session_state["ai_last_fallback_err"] = ""
+
+    for model_name in expanded_priority:
+        max_tries = 2 if model_name in (primary_model, f"{primary_model}-preview") else 1
+        for attempt in range(max_tries):
+            if attempt > 0:
+                time.sleep(2.5)
+            try:
+                reply_text = _send_req(model_name, use_thinking_budget=True)
+                if reply_text:
+                    if err_logs:
+                        st.session_state["ai_last_fallback_err"] = err_logs[0]
+                    return reply_text, model_name
+            except urllib.error.HTTPError as e:
+                err_body = e.read().decode("utf-8", errors="ignore").strip()
+                if e.code == 400:
+                    try:
+                        reply_text = _send_req(model_name, use_thinking_budget=False)
+                        if reply_text:
+                            if err_logs:
+                                st.session_state["ai_last_fallback_err"] = err_logs[0]
+                            return reply_text, model_name
+                    except urllib.error.HTTPError as e2:
+                        err_body2 = e2.read().decode("utf-8", errors="ignore").strip()
+                        err_logs.append(f"{model_name} HTTP {e2.code}: {err_body2[:120]}")
+                        break
+                    except Exception as e2:
+                        err_logs.append(f"{model_name}: {str(e2)[:120]}")
+                        break
+                err_logs.append(f"{model_name} HTTP {e.code}: {err_body[:120]}")
+                if e.code in (403, 404):
+                    break
+            except Exception as e:
+                err_logs.append(f"{model_name}: {str(e)[:120]}")
+
+    full_err_msg = "\n\n".join(err_logs) if err_logs else "未知連線錯誤"
+    return f"⚠️ Gemini API 連線失敗（完整錯誤明細）：\n\n{full_err_msg}\n\n請稍後點擊「📊 今日總結」再試。", None
+
+
+@st.dialog("🤖 AI助理", width="large")
+def show_ai_chip_dialog(
+    target_stock: str,
+    stock_title: str,
+    valid_anchor_date: str,
+    period_label: str,
+    display_close: float,
+    pct_change: float,
+    analysis: dict,
+    meta_saved: dict,
+    df_price_snap: pd.DataFrame,
+    df_chips_snap: pd.DataFrame,
+    df_aux_snap: pd.DataFrame | None,
+    df_health: pd.DataFrame | None,
+    sim_res: dict | None,
+    saved_list: list,
+):
+    gemini_key = get_gemini_api_key()
+    n_days = len(df_price_snap) if df_price_snap is not None else 0
+    n_brokers = len([c for c in df_chips_snap.columns if c not in ("date", "投信")]) if df_chips_snap is not None else 0
+    st.caption(
+        f"已載入 **{stock_title}**（基準日 **{valid_anchor_date}**｜{n_days} 交易日｜追蹤 {n_brokers} 分點）"
+        f"與 **全資料庫 {len(saved_list)} 檔自選股總覽**"
+    )
+
+    if not gemini_key:
+        st.warning("🔑 尚未偵測到 `GEMINI_API_KEY`。請貼上 Google AI Studio 金鑰立即啟用（或寫入 Streamlit Secrets：`GEMINI_API_KEY`）：")
+        key_in = st.text_input("貼上 Gemini API Key：", type="password", placeholder="AIzaSy...", key="modal_gemini_key_in")
+        if key_in:
+            st.session_state["user_gemini_api_key"] = key_in.strip()
+        return
+
+    chip_ctx = build_chip_ai_context(
+        target_stock=target_stock,
+        stock_title=stock_title,
+        valid_anchor_date=valid_anchor_date,
+        period_label=period_label,
+        display_close=display_close,
+        pct_change=pct_change,
+        analysis=analysis,
+        meta_saved=meta_saved,
+        df_price_snap=df_price_snap,
+        df_chips_snap=df_chips_snap,
+        df_aux_snap=df_aux_snap,
+        df_health=df_health,
+        sim_res=sim_res,
+        saved_list=saved_list,
+    )
+
+    model_ids = [m_id for _, m_id in GEMINI_MODEL_OPTIONS]
+    model_labels = {m_id: f"{title} ({m_id})" for title, m_id in GEMINI_MODEL_OPTIONS}
+    if "ai_selected_model" not in st.session_state or st.session_state["ai_selected_model"] not in model_ids:
+        st.session_state["ai_selected_model"] = DEFAULT_GEMINI_MODEL
+
+    act_c0, act_c1, act_c2 = st.columns([0.85, 2.25, 1.1])
+    act_c0.markdown(
+        "<div style='padding-top:8px; font-size:13.5px; color:#cbd5e1; font-weight:600;'>🤖 選擇模型：</div>",
+        unsafe_allow_html=True,
+    )
+    selected_model = act_c1.selectbox(
+        "選擇 Gemini 模型",
+        options=model_ids,
+        format_func=lambda x: model_labels.get(x, x),
+        key="ai_selected_model",
+        label_visibility="collapsed",
+    )
+    summary_clicked = act_c2.button("📊 今日總結", width="stretch", type="primary")
+
+    msg_key = f"ai_modal_messages_{target_stock}"
+    used_model_key = f"ai_modal_model_{target_stock}"
+    if msg_key not in st.session_state:
+        st.session_state[msg_key] = []
+
+    if summary_clicked:
+        init_q = (
+            f"請針對 {stock_title}（基準日 {valid_anchor_date}）產生「今日總結」，直接依規定輸出三段分析："
+            f"1. 主力真實動向與籌碼表裡拆解；"
+            f"2. 近 15 日籌碼演變與輔助指標共振檢視；"
+            f"3. 關鍵轉折觀察點與風險提醒。"
+        )
+        with st.spinner(f"正在使用 {model_labels.get(selected_model, selected_model)} 讀取籌碼資料庫並產生今日總結..."):
+            summary_md, used_model = call_gemini_chip_assistant(
+                gemini_key,
+                chip_ctx,
+                stock_title,
+                valid_anchor_date,
+                [{"role": "user", "content": init_q}],
+                selected_model=selected_model,
+            )
+        st.session_state[used_model_key] = used_model or selected_model
+        st.session_state[msg_key] = [{"role": "assistant", "content": summary_md}]
+
+    init_used = st.session_state.get(used_model_key)
+    fb_err = st.session_state.get("ai_last_fallback_err", "")
+    if st.session_state[msg_key] and init_used and init_used != selected_model:
+        reason_txt = f"（原選 `{selected_model}` 跳轉原因：`{fb_err}`）" if fb_err else ""
+        st.caption(f"💡 總結由 `{init_used}` 產生{reason_txt}")
+
+    msg_box = st.container(height=410)
+    with msg_box:
+        if not st.session_state[msg_key]:
+            st.info(
+                "👋 請先在上方選擇模型，點擊「📊 今日總結」產生本檔個股籌碼深度診斷，"
+                "或直接在下方提問（例如：資料庫裡現在哪幾檔籌碼分數最強？這檔今天隔日沖有哪些分點？）。"
+            )
+        else:
+            for msg in st.session_state[msg_key]:
+                with st.chat_message(msg["role"]):
+                    st.markdown(msg["content"])
+
+    follow_q = st.chat_input("輸入問題或追問（可問個股分點、近期走勢、回測或跨檔比較全資料庫個股）")
+    if follow_q:
+        st.session_state[msg_key].append({"role": "user", "content": follow_q})
+        with msg_box:
+            with st.chat_message("user"):
+                st.markdown(follow_q)
+            with st.chat_message("assistant"):
+                with st.spinner(f"正在使用 {model_labels.get(selected_model, selected_model)} 查詢資料庫分析中..."):
+                    ans_md, used_follow_model = call_gemini_chip_assistant(
+                        gemini_key,
+                        chip_ctx,
+                        stock_title,
+                        valid_anchor_date,
+                        st.session_state[msg_key],
+                        selected_model=selected_model,
+                    )
+                    if used_follow_model and used_follow_model != selected_model:
+                        ans_md = f"*（⚠️ `{selected_model}` 暫時無法連線，已自動切換為 `{used_follow_model}` 回覆）*\n\n{ans_md}"
+                st.markdown(ans_md)
+        st.session_state[msg_key].append({"role": "assistant", "content": ans_md})
 
 
 def get_saved_stocks() -> list:
@@ -1023,7 +1612,12 @@ def _compute_health_regimes(
     return bands, regimes
 
 
-st.markdown("### 📈 台股籌碼追蹤")
+# --- 頁面頂部標題列與右上角 AI 助理按鈕 ---
+hdr_col1, hdr_col2 = st.columns([4.5, 1.0], vertical_alignment="center")
+with hdr_col1:
+    st.markdown("### 📈 台股籌碼追蹤")
+with hdr_col2:
+    open_ai_modal = st.button("🤖 AI助理", key="btn_open_ai_modal", width="stretch", type="primary")
 
 tw_now = datetime.now(TW_TZ)
 tw_today = tw_now.strftime("%Y-%m-%d")
@@ -2116,6 +2710,7 @@ if target_stock:
     # =====================================================================
     # 區塊三：100% 籌碼波段進出模擬回測與門檻敏感度對照
     # =====================================================================
+    sim_res = None
     if has_health_series:
         st.divider()
         col_bt_title, col_bt_toggle = st.columns([4.2, 1.15], vertical_alignment="bottom")
@@ -2169,5 +2764,26 @@ if target_stock:
                     key=f"trade_log_sel_{target_stock}",
                 )
                 st.markdown(_render_trade_list_html(strats[sel_strat_key]["trades"]), unsafe_allow_html=True)
+
+    # --- 觸發右上角 AI 助理彈窗 ---
+    if open_ai_modal:
+        show_ai_chip_dialog(
+            target_stock=target_stock,
+            stock_title=stock_title,
+            valid_anchor_date=valid_anchor_date,
+            period_label=period_label,
+            display_close=display_close,
+            pct_change=pct_change,
+            analysis=analysis,
+            meta_saved=meta_saved,
+            df_price_snap=df_price_snap,
+            df_chips_snap=df_chips_snap,
+            df_aux_snap=df_aux_snap,
+            df_health=df_health,
+            sim_res=sim_res,
+            saved_list=saved_list,
+        )
 else:
+    if open_ai_modal:
+        st.warning("請先在左側新增至少一檔個股後，再開啟 AI 助理。")
     st.info("👈 請在左側輸入上市或上櫃股票代號（例如 `6488`、`2330`）新增建檔。")
