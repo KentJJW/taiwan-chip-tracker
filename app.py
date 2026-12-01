@@ -2470,11 +2470,28 @@ if target_stock:
     )
 
     active_bull_in = int(st.session_state.get("bt_long_entry_std", bull_min))
-    active_bull_out = min(int(st.session_state.get("bt_long_exit_std", long_exit_default)), active_bull_in)
+    raw_bull_out = int(st.session_state.get("bt_long_exit_std", long_exit_default))
+    active_bull_out = min(raw_bull_out, active_bull_in)
     active_bear_in = int(st.session_state.get("bt_short_entry_std", bear_max))
-    active_bear_out = max(int(st.session_state.get("bt_short_exit_std", short_exit_default)), active_bear_in)
+    raw_bear_out = int(st.session_state.get("bt_short_exit_std", short_exit_default))
+    active_bear_out = max(raw_bear_out, active_bear_in)
+    active_cost_pct = float(st.session_state.get("bt_cost_pct", 0.50))
 
-    c_opt1, c_opt2, c_opt3 = st.columns([1.2, 2.3, 1.7])
+    sim_res = (
+        simulate_swing_backtest(
+            df_price_full=df_price_full,
+            df_health=df_health,
+            long_entry=active_bull_in,
+            long_exit=raw_bull_out,
+            short_entry=active_bear_in,
+            short_exit=raw_bear_out,
+            round_trip_cost_pct=active_cost_pct,
+        )
+        if has_health_series
+        else None
+    )
+
+    c_opt1, c_opt2, c_opt3, c_opt4 = st.columns([1.05, 1.95, 1.15, 1.55])
     with c_opt1:
         show_ma = st.checkbox("顯示 10/20MA (純參考)", value=False, help="均線僅作主圖視覺對照，已完全排除於籌碼評分與回測之外")
     with c_opt2:
@@ -2485,6 +2502,13 @@ if target_stock:
             help=f"模式 B 波段持倉區塊，與下方回測規則 100% 同步：站上 ≥{active_bull_in} 分持續亮紅底至跌破 <{active_bull_out} 分；跌破 ≤{active_bear_in} 分持續亮綠底至站上 >{active_bear_out} 分。",
         )
     with c_opt3:
+        show_trade_markers = st.checkbox(
+            "顯示多空進出點",
+            value=bool(has_health_series),
+            disabled=not bool(has_health_series),
+            help="依下方多空門檻設定，在主圖標註每次次日開盤之做多／放空進出場價位與反手點位",
+        )
+    with c_opt4:
         cost_basis = st.radio("成本線計算基準", options=["近 60 日波段成本", "今年累計成本"], index=0, horizontal=True, label_visibility="collapsed")
 
     if st.session_state["subchart_mode"] == "score" and not has_health_series:
@@ -2548,7 +2572,7 @@ if target_stock:
             rows=2,
             cols=1,
             shared_xaxes=True,
-            vertical_spacing=0.145,
+            vertical_spacing=0.175,
             row_heights=[0.56, 0.44],
             specs=[[{"secondary_y": True}], [{"secondary_y": True}]],
         )
@@ -2626,6 +2650,137 @@ if target_stock:
             fig.add_trace(go.Scatter(x=df_plot["date"], y=df_plot["close"], name="收盤價 (元)", legend="legend", line=dict(color="#FFD700", width=2.6), text=price_hover_texts, hovertemplate="%{text}<extra>收盤價</extra>"), row=1, col=1, secondary_y=False)
 
         fig.update_yaxes(row=1, col=1, secondary_y=True, visible=False)
+        if show_trade_markers and isinstance(sim_res, dict) and sim_res.get("valid"):
+            both_trades = (sim_res.get("strategies", {}).get("both_pure") or {}).get("trades") or []
+            entry_by_date = {t["entry_date"]: t for t in both_trades}
+            exit_by_date = {t["exit_date"]: t for t in both_trades if not t.get("is_open", False)}
+
+            long_in_x, long_in_y, long_in_txt, long_in_hover = [], [], [], []
+            short_in_x, short_in_y, short_in_txt, short_in_hover = [], [], [], []
+            long_out_x, long_out_y, long_out_txt, long_out_hover = [], [], [], []
+            short_out_x, short_out_y, short_out_txt, short_out_hover = [], [], [], []
+
+            for t in both_trades:
+                e_dt = t["entry_date"]
+                e_px = float(t["entry_price"])
+                e_sc = t["entry_score"]
+                t_no = t["no"]
+                prev_closed = exit_by_date.get(e_dt)
+                is_rev = (prev_closed is not None) and (prev_closed["no"] != t_no)
+
+                info_parts = []
+                if is_rev:
+                    rev_tag = "空翻多" if t["direction"] == "做多" else "多翻空"
+                    prev_dir = prev_closed["direction"]
+                    info_parts.append(f"{rev_tag}｜前筆{prev_dir} {prev_closed['net_ret_pct']:+.2f}%")
+                if t.get("is_open", False):
+                    info_parts.append(f"持倉中｜未實現 {t['net_ret_pct']:+.2f}%")
+                elif not is_rev:
+                    info_parts.append(f"筆次 #{t_no}")
+                extra_info = "；".join(info_parts)
+
+                if t["direction"] == "做多":
+                    long_in_x.append(e_dt)
+                    long_in_y.append(e_px)
+                    long_in_txt.append("翻多" if is_rev else "多")
+                    long_in_hover.append(f"開盤 {e_px:,.2f} 元｜觸發 {e_sc} 分（{extra_info}）")
+                else:
+                    short_in_x.append(e_dt)
+                    short_in_y.append(e_px)
+                    short_in_txt.append("翻空" if is_rev else "空")
+                    short_in_hover.append(f"開盤 {e_px:,.2f} 元｜觸發 {e_sc} 分（{extra_info}）")
+
+                if not t.get("is_open", False):
+                    x_dt = t["exit_date"]
+                    next_ent = entry_by_date.get(x_dt)
+                    is_direct_rev = (next_ent is not None) and (next_ent["no"] != t_no)
+                    if not is_direct_rev:
+                        x_px = float(t["exit_price"])
+                        ret_s = f"{t['net_ret_pct']:+.2f}%"
+                        reason_s = t.get("exit_reason", "")
+                        if t["direction"] == "做多":
+                            long_out_x.append(x_dt)
+                            long_out_y.append(x_px)
+                            long_out_txt.append("多出")
+                            long_out_hover.append(f"開盤 {x_px:,.2f} 元｜淨報酬 {ret_s}（{reason_s}）")
+                        else:
+                            short_out_x.append(x_dt)
+                            short_out_y.append(x_px)
+                            short_out_txt.append("空補")
+                            short_out_hover.append(f"開盤 {x_px:,.2f} 元｜淨報酬 {ret_s}（{reason_s}）")
+
+            if long_in_x:
+                fig.add_trace(
+                    go.Scatter(
+                        x=long_in_x,
+                        y=long_in_y,
+                        mode="markers+text",
+                        name="做多進場",
+                        legend="legend",
+                        marker=dict(symbol="triangle-up", size=11, color="#ef5350", line=dict(color="#ffffff", width=1.1)),
+                        text=long_in_txt,
+                        textposition="bottom center",
+                        textfont=dict(size=10, color="#fca5a5"),
+                        hovertext=long_in_hover,
+                        hovertemplate="%{hovertext}<extra>▲ 做多進場</extra>",
+                        cliponaxis=False,
+                    ),
+                    row=1, col=1, secondary_y=False,
+                )
+            if long_out_x:
+                fig.add_trace(
+                    go.Scatter(
+                        x=long_out_x,
+                        y=long_out_y,
+                        mode="markers+text",
+                        name="做多出場",
+                        legend="legend",
+                        marker=dict(symbol="x", size=9, color="#fb923c", line=dict(color="#fff7ed", width=0.8)),
+                        text=long_out_txt,
+                        textposition="top center",
+                        textfont=dict(size=10, color="#fdba74"),
+                        hovertext=long_out_hover,
+                        hovertemplate="%{hovertext}<extra>✕ 做多出場</extra>",
+                        cliponaxis=False,
+                    ),
+                    row=1, col=1, secondary_y=False,
+                )
+            if short_in_x:
+                fig.add_trace(
+                    go.Scatter(
+                        x=short_in_x,
+                        y=short_in_y,
+                        mode="markers+text",
+                        name="放空進場",
+                        legend="legend",
+                        marker=dict(symbol="triangle-down", size=11, color="#26a69a", line=dict(color="#ffffff", width=1.1)),
+                        text=short_in_txt,
+                        textposition="top center",
+                        textfont=dict(size=10, color="#80cbc4"),
+                        hovertext=short_in_hover,
+                        hovertemplate="%{hovertext}<extra>▼ 放空進場</extra>",
+                        cliponaxis=False,
+                    ),
+                    row=1, col=1, secondary_y=False,
+                )
+            if short_out_x:
+                fig.add_trace(
+                    go.Scatter(
+                        x=short_out_x,
+                        y=short_out_y,
+                        mode="markers+text",
+                        name="放空回補",
+                        legend="legend",
+                        marker=dict(symbol="x", size=9, color="#facc15", line=dict(color="#fefce8", width=0.8)),
+                        text=short_out_txt,
+                        textposition="bottom center",
+                        textfont=dict(size=10, color="#fde047"),
+                        hovertext=short_out_hover,
+                        hovertemplate="%{hovertext}<extra>✕ 放空回補</extra>",
+                        cliponaxis=False,
+                    ),
+                    row=1, col=1, secondary_y=False,
+                )
         fig.update_yaxes(title_text="股價／成本 (元)", row=1, col=1, secondary_y=False, showgrid=True)
 
         # --- Row 2：依切換按鈕顯示「籌碼分數走勢」／「主力買賣超」／「融資與借券餘額」 ---
@@ -2724,7 +2879,6 @@ if target_stock:
     # =====================================================================
     # 區塊三：100% 籌碼波段進出模擬回測與門檻敏感度對照
     # =====================================================================
-    sim_res = None
     if has_health_series:
         st.divider()
         col_bt_title, col_bt_toggle = st.columns([4.2, 1.15], vertical_alignment="bottom")
@@ -2749,13 +2903,20 @@ if target_stock:
             round_trip_cost = st.number_input("來回交易成本 (%)", min_value=0.0, max_value=2.0, value=0.50, step=0.10, format="%.2f", help="單筆進出合計扣除之手續費與證交稅摩擦成本（預設 0.50%）", key="bt_cost_pct")
 
         sim_res = simulate_swing_backtest(
-            df_price_full=df_price_full,
-            df_health=df_health,
-            long_entry=int(bt_long_in),
-            long_exit=int(bt_long_out),
-            short_entry=int(bt_short_in),
-            short_exit=int(bt_short_out),
-            round_trip_cost_pct=float(round_trip_cost),
+            if (
+            sim_res is None
+            or (int(bt_long_in), int(bt_long_out), int(bt_short_in), int(bt_short_out), float(round_trip_cost))
+            != (active_bull_in, raw_bull_out, active_bear_in, raw_bear_out, active_cost_pct)
+        ):
+            sim_res = simulate_swing_backtest(
+                df_price_full=df_price_full,
+                df_health=df_health,
+                long_entry=int(bt_long_in),
+                long_exit=int(bt_long_out),
+                short_entry=int(bt_short_in),
+                short_exit=int(bt_short_out),
+                round_trip_cost_pct=float(round_trip_cost),
+            )
         )
 
         for warn_msg in (sim_res.get("param_warnings") or []):
