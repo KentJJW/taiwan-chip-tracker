@@ -1576,33 +1576,47 @@ def _render_rank_table(
 
 def _compute_health_regimes(
     scores: pd.Series,
+    trend_scores: pd.Series | None = None,
     long_entry: int = 60,
     long_exit: int = 40,
     short_entry: int = 30,
     short_exit: int = 50,
+    confirm_days: int = 2,
+    short_trend_max: int = -10,
 ):
-    """模式 B 波段持倉區塊：完整連動四項進出門檻（含交叉防呆），與波段模擬回測 100% 對齊"""
+    """模式 B 波段持倉區塊：同步連 N 日確認與放空趨勢濾網，與波段模擬回測 100% 對齊"""
     safe_l_out = min(long_exit, long_entry)
     safe_s_out = max(short_exit, short_entry)
+    eff_confirm = max(1, int(confirm_days))
     n = len(scores)
     s_vals = scores.to_numpy(dtype=float) if scores is not None else [float("nan")] * n
+    t_vals = trend_scores.to_numpy(dtype=float) if trend_scores is not None else [float("nan")] * n
 
     regimes = []
     pos = 0
+    c_lin = c_lout = c_sin = c_sout = 0
+
     for i in range(n):
         sc = s_vals[i]
+        tr = t_vals[i]
         if pd.notna(sc):
-            can_long = (sc >= long_entry) and (long_entry > short_entry)
-            can_short = (sc <= short_entry) and (long_entry > short_entry)
+            trend_ok = True if pd.isna(tr) else (tr <= short_trend_max)
+            c_lin = c_lin + 1 if ((sc >= long_entry) and (long_entry > short_entry)) else 0
+            c_lout = c_lout + 1 if (sc < safe_l_out) else 0
+            c_sin = c_sin + 1 if ((sc <= short_entry) and trend_ok and (long_entry > short_entry)) else 0
+            c_sout = c_sout + 1 if (sc > safe_s_out) else 0
+
+            can_long = c_lin >= eff_confirm
+            can_short = c_sin >= eff_confirm
             if pos == 1:
                 if can_short:
                     pos = -1
-                elif sc < safe_l_out:
+                elif c_lout >= eff_confirm:
                     pos = 0
             elif pos == -1:
                 if can_long:
                     pos = 1
-                elif sc > safe_s_out:
+                elif c_sout >= eff_confirm:
                     pos = 0
             else:
                 if can_long:
@@ -2474,6 +2488,8 @@ if target_stock:
     raw_bear_out = int(st.session_state.get("bt_short_exit_std", short_exit_default))
     active_bear_out = max(raw_bear_out, active_bear_in)
     active_cost_pct = float(st.session_state.get("bt_cost_pct", 0.50))
+    active_confirm_days = int(st.session_state.get("bt_confirm_days", 2))
+    active_short_sl = float(st.session_state.get("bt_short_sl_pct", 12.0))
 
     sim_res = (
         simulate_swing_backtest(
@@ -2586,10 +2602,13 @@ if target_stock:
         if show_health_regime and has_health_series:
             regime_bands, regime_list = _compute_health_regimes(
                 df_plot["health_score"],
+                trend_scores=df_plot.get("trend_score"),
                 long_entry=active_bull_in,
                 long_exit=active_bull_out,
                 short_entry=active_bear_in,
                 short_exit=active_bear_out,
+                confirm_days=active_confirm_days,
+                short_trend_max=-10,
             )
             reg_label_map = {"bull": "🔴 波段偏多", "bear": "🟢 波段偏空", "neutral": "🟡 空手觀望"}
             price_hover_texts = [
@@ -2652,6 +2671,7 @@ if target_stock:
             both_trades = (sim_res.get("strategies", {}).get("both_pure") or {}).get("trades") or []
             entry_by_date = {t["entry_date"]: t for t in both_trades}
             exit_by_date = {t["exit_date"]: t for t in both_trades if not t.get("is_open", False)}
+            close_by_date = dict(zip(df_plot["date"].astype(str), pd.to_numeric(df_plot["close"], errors="coerce")))
 
             long_in_x, long_in_y, long_in_hover = [], [], []
             short_in_x, short_in_y, short_in_hover = [], [], []
@@ -2660,7 +2680,7 @@ if target_stock:
 
             for t in both_trades:
                 e_dt = t["entry_date"]
-                e_px = float(t["entry_price"])
+                e_px = float(close_by_date.get(e_dt, t["entry_price"]))
                 e_sc = t["entry_score"]
                 t_no = t["no"]
                 prev_closed = exit_by_date.get(e_dt)
@@ -2691,7 +2711,7 @@ if target_stock:
                     next_ent = entry_by_date.get(x_dt)
                     is_direct_rev = (next_ent is not None) and (next_ent["no"] != t_no)
                     if not is_direct_rev:
-                        x_px = float(t["exit_price"])
+                        x_px = float(close_by_date.get(x_dt, t["exit_price"]))
                         ret_s = f"{t['net_ret_pct']:+.2f}%"
                         reason_s = t.get("exit_reason", "")
                         if t["direction"] == "做多":
@@ -2868,7 +2888,7 @@ if target_stock:
                 st.session_state["show_bt_summary"] = not st.session_state["show_bt_summary"]
                 st.rerun()
 
-        p_col1, p_col2, p_col3, p_col4, p_col5 = st.columns(5)
+        p_col1, p_col2, p_col3, p_col4, p_col5, p_col6, p_col7 = st.columns(7)
         with p_col1:
             bt_long_in = st.number_input("做多進場分數 (≥)", min_value=45, max_value=85, value=bull_min, step=5, key="bt_long_entry_std")
         with p_col2:
@@ -2879,6 +2899,10 @@ if target_stock:
             bt_short_out = st.number_input("放空出場分數 (>)", min_value=30, max_value=75, value=short_exit_default, step=5, key="bt_short_exit_std")
         with p_col5:
             round_trip_cost = st.number_input("來回交易成本 (%)", min_value=0.0, max_value=2.0, value=0.50, step=0.10, format="%.2f", help="單筆進出合計扣除之手續費與證交稅摩擦成本（預設 0.50%）", key="bt_cost_pct")
+        with p_col6:
+            bt_confirm_days = st.number_input("連續確認 (日)", min_value=1, max_value=5, value=2, step=1, help="連續 N 個交易日分數達標才執行進出，過濾單日鋸齒雜訊", key="bt_confirm_days")
+        with p_col7:
+            bt_short_sl = st.number_input("放空停損 (%)", min_value=0.0, max_value=30.0, value=12.0, step=2.0, format="%.0f", help="放空未實現虧損達此上限時次日開盤強制回補（0=關閉）", key="bt_short_sl_pct")    
 
         if (
             sim_res is None
