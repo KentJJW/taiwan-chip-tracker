@@ -232,6 +232,24 @@ section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong span {
 [class*="st-key-btn_snap_"] button[data-testid="stBaseButton-primary"] strong {
     color: #fef08a !important;
 }
+/* AI 助理按鈕：科技藍紫漸層，與紅色基準日按鈕區隔 */
+[class*="st-key-btn_open_ai_modal"] button {
+    background: linear-gradient(135deg, #2563eb 0%, #6366f1 100%) !important;
+    border: 1px solid #60a5fa !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    box-shadow: 0 2px 10px rgba(59, 130, 246, 0.28);
+    transition: all 0.18s ease;
+}
+[class*="st-key-btn_open_ai_modal"] button:hover {
+    background: linear-gradient(135deg, #3b82f6 0%, #818cf8 100%) !important;
+    border-color: #93c5fd !important;
+    box-shadow: 0 4px 14px rgba(99, 102, 241, 0.42);
+}
+[class*="st-key-btn_open_ai_modal"] button p {
+    color: #ffffff !important;
+    font-weight: 700 !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -1612,12 +1630,8 @@ def _compute_health_regimes(
     return bands, regimes
 
 
-# --- 頁面頂部標題列與右上角 AI 助理按鈕 ---
-hdr_col1, hdr_col2 = st.columns([4.5, 1.0], vertical_alignment="center")
-with hdr_col1:
-    st.markdown("### 📈 台股籌碼追蹤")
-with hdr_col2:
-    open_ai_modal = st.button("🤖 AI助理", key="btn_open_ai_modal", width="stretch", type="primary")
+st.markdown("### 📈 台股籌碼追蹤")
+open_ai_modal = False
 
 tw_now = datetime.now(TW_TZ)
 tw_today = tw_now.strftime("%Y-%m-%d")
@@ -1969,8 +1983,9 @@ if target_stock:
     if meta_saved.get("github_sync"):
         st.caption(f"雲端資料庫狀態：{meta_saved['github_sync']}")
 
-    # --- 基準日快速切換列 ---
-    snap_cols = st.columns([1.15] + [1.65] * len(snap_options) + [2.1])
+    # --- 基準日快速切換列（最右側放置 AI 助理按鈕） ---
+    spacer_w = max(0.6, 5.8 - 1.65 * len(snap_options))
+    snap_cols = st.columns([1.15] + [1.65] * len(snap_options) + [spacer_w, 1.25])
     with snap_cols[0]:
         st.markdown('<div class="snap-bar-label">📅 籌碼基準日：</div>', unsafe_allow_html=True)
     for idx_opt, (off_val, rel_lbl, dt_val, is_incomp, sc_val) in enumerate(snap_options):
@@ -1982,6 +1997,8 @@ if target_stock:
             if st.button(btn_txt, key=f"btn_snap_{target_stock}_{off_val}", type="primary" if is_sel else "secondary", width="stretch"):
                 st.session_state[snap_key] = off_val
                 st.rerun()
+    with snap_cols[-1]:
+        open_ai_modal = st.button("🤖 AI助理", key="btn_open_ai_modal", width="stretch", type="secondary")
 
     # =====================================================================
     # 區塊一：核心決策總結看板（100% 籌碼｜趨勢 60% ＋ 動能 40%）
