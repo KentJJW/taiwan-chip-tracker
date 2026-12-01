@@ -15,8 +15,8 @@
   },
   "main_force_html": "臺銀（近60日 <span style=\"color:#ef5350; font-weight:700;\">+6,034 張</span>）",
   "main_force_sub_lines": [
-    "今年累計 <span style=\"color:#ef5350; font-weight:700;\">+4,057 張</span> ｜ 單一均價 <b style='color:#e2e8f0;'>3,742.86 元</b>",
-    "三大主力合計成本：<b style='color:#ffb74d;'>3,838.01 元</b>（帳面 <span style=\"color:#ef5350; font-weight:700;\">+8.39%</span>）"
+    "今年累計 <span style=\"color:#ef5350; font-weight:700;\">+4,057 張</span> ｜ 單一均價 <b style='color:#e2e8f0;'>3,777.11 元</b>",
+    "三大主力合計成本：<b style='color:#ffb74d;'>3,845.31 元</b>（帳面 <span style=\"color:#ef5350; font-weight:700;\">+8.18%</span>）"
   ],
   "status_html": "🔴 區間內三大波段主力吃貨中（<span style=\"color:#ef5350; font-weight:700;\">+28,479 張</span>）",
   "status_sub": "近 60 日波段三大主力：臺銀, 永豐金證券, 元大證券",
@@ -26,7 +26,7 @@
     "type": "neutral",
     "sub_type": "籌碼中性",
     "title": "⚪ 純籌碼狀態：3. 籌碼中性／換手觀望（31～59 分）",
-    "desc": "全體波段分點 20 日合計 -2,739 張（控盤 -0.9%／庫存站上20日均線）；全市場集中度 5/10/20 日分別為 N/A / N/A / N/A，主力廣度累積中，多空力道大致平衡（趨勢 -3 ／ 動能 +0）。",
+    "desc": "全體波段分點 20 日合計 -2,739 張（控盤 -1.0%／庫存站上20日均線）；全市場集中度 5/10/20 日分別為 N/A / N/A / N/A，主力廣度累積中，多空力道大致平衡（趨勢 -3 ／ 動能 +0）。",
     "action": "大資金尚未展現單邊波段傾向，宜等待全體波段分點庫存方向表態。",
     "badges": [],
     "conviction_score": null,
@@ -200,9 +200,9 @@
     "net_10d": 1674,
     "net_20d": -2739,
     "net_60d": -34993,
-    "ctrl_5d_pct": 0.8,
-    "ctrl_20d_pct": -0.91,
-    "ctrl_60d_pct": -5.19,
+    "ctrl_5d_pct": 0.86,
+    "ctrl_20d_pct": -0.99,
+    "ctrl_60d_pct": -5.42,
     "ctrl_20d_z": 0.46,
     "cum_now": -37332,
     "cum_ma20": -39515,
@@ -243,11 +243,11 @@
     "元大證券"
   ],
   "top3_period_net": 28479,
-  "top3_period_ctrl_pct": 1.1,
+  "top3_period_ctrl_pct": 1.2,
   "top3_5d_ctrl_pct": -0.5,
-  "top3_5d_ctrl_z": -0.89,
+  "top3_5d_ctrl_z": -0.9,
   "top3_5d_float_pct": -0.02,
-  "top3_cost": 3838.01,
+  "top3_cost": 3845.31,
   "top3_rows": [
     {
       "name": "臺銀",
@@ -310,9 +310,9 @@
     "d20": 9906,
     "streak": 5,
     "ctrl_pct": 0.4,
-    "cost": 3988.45,
+    "cost": 3982.56,
     "inv": 18632,
-    "pnl_pct": 4.3,
+    "pnl_pct": 4.46,
     "holding_pct": 7.23,
     "phase": {
       "tier_label": "中高水位 (7.23%)",
@@ -350,9 +350,9 @@
       "is_foreign": false,
       "is_day_trader": false,
       "is_winner": true,
-      "win_rate": 71.4,
-      "avg_fwd_ret": 16.82,
-      "buy_signals": 7,
+      "win_rate": 75.0,
+      "avg_fwd_ret": 16.37,
+      "buy_signals": 8,
       "tags": [
         "🏆 贏家"
       ]
@@ -692,7 +692,7 @@
       "total_holders": 834323
     }
   ],
-  "last_updated": "2026-12-01 15:49",
+  "last_updated": "2026-12-01 16:53",
   "debug_notes": [],
-  "github_sync": "✅ 已單次打包同步 4 個檔案至 GitHub database/"
+  "github_sync": "✅ 已單次打包同步（全部更新 9 檔）"
 }
