@@ -11,8 +11,8 @@
   },
   "main_force_html": "美商高盛（近60日 <span style=\"color:#ef5350; font-weight:700;\">+762 張</span>）",
   "main_force_sub_lines": [
-    "今年累計 <span style=\"color:#ef5350; font-weight:700;\">+2,055 張</span> ｜ 單一均價 <b style='color:#e2e8f0;'>4,398.63 元</b>",
-    "三大主力合計成本：<b style='color:#ffb74d;'>5,184.86 元</b>（帳面 <span style=\"color:#26a69a; font-weight:700;\">-11.47%</span>）",
+    "今年累計 <span style=\"color:#ef5350; font-weight:700;\">+2,055 張</span> ｜ 單一均價 <b style='color:#e2e8f0;'>4,412.66 元</b>",
+    "三大主力合計成本：<b style='color:#ffb74d;'>5,182.91 元</b>（帳面 <span style=\"color:#26a69a; font-weight:700;\">-11.44%</span>）",
     "⚡ 已自動過濾短沖：凱基-台北"
   ],
   "status_html": "🔴 區間內三大波段主力吃貨中（<span style=\"color:#ef5350; font-weight:700;\">+3,537 張</span>）",
@@ -23,13 +23,13 @@
     "type": "bull",
     "sub_type": "偏多吸籌",
     "title": "📈 純籌碼狀態：2. 偏多吸籌／沉澱區（60～69 分）",
-    "desc": "全體波段分點 20 日合計 +1,027 張（控盤 +2.0%／庫存站上20日均線）；全市場集中度 5/10/20 日分別為 +3.8% / +1.4% / +0.2%，主力廣度 46%，整體籌碼偏向大戶端集中（趨勢 +12 ／ 動能 +4）。",
+    "desc": "全體波段分點 20 日合計 +1,027 張（控盤 +2.1%／庫存站上20日均線）；全市場集中度 5/10/20 日分別為 +3.9% / +1.5% / +0.2%，主力廣度 46%，整體籌碼偏向大戶端集中（趨勢 +12 ／ 動能 +4）。",
     "action": "波段籌碼結構偏多且尚未過熱，可持續觀察集中度與外資廣度是否續強。",
     "badges": [
       {
         "label": "🔥 多週期集中共振",
         "level": "bull",
-        "detail": "全市場 5/10/20 日集中度同步為正（+3.8% / +1.4% / +0.2%）。"
+        "detail": "全市場 5/10/20 日集中度同步為正（+3.9% / +1.5% / +0.2%）。"
       }
     ],
     "conviction_score": 66,
@@ -58,23 +58,23 @@
   },
   "concentrations": {
     "d5": {
-      "pct": 3.75,
+      "pct": 3.94,
       "net": 419,
       "buy15": 1769,
       "sell15": 1350,
-      "z_score": 1.48,
+      "z_score": 1.52,
       "z_samples": 215
     },
     "d10": {
-      "pct": 1.38,
+      "pct": 1.46,
       "net": 362,
       "buy15": 2204,
       "sell15": 1842,
-      "z_score": 1.07,
+      "z_score": 1.1,
       "z_samples": 210
     },
     "d20": {
-      "pct": 0.17,
+      "pct": 0.18,
       "net": 88,
       "buy15": 2466,
       "sell15": 2378,
@@ -191,10 +191,10 @@
     "net_10d": 741,
     "net_20d": 1027,
     "net_60d": -3844,
-    "ctrl_5d_pct": 4.25,
-    "ctrl_20d_pct": 1.99,
-    "ctrl_60d_pct": -2.51,
-    "ctrl_20d_z": 1.15,
+    "ctrl_5d_pct": 4.47,
+    "ctrl_20d_pct": 2.11,
+    "ctrl_60d_pct": -2.57,
+    "ctrl_20d_z": 1.18,
     "cum_now": -3536,
     "cum_ma20": -4195,
     "cum_above_ma20": true
@@ -239,10 +239,10 @@
   ],
   "top3_period_net": 3537,
   "top3_period_ctrl_pct": 0.8,
-  "top3_5d_ctrl_pct": 3.2,
-  "top3_5d_ctrl_z": 0.82,
+  "top3_5d_ctrl_pct": 3.3,
+  "top3_5d_ctrl_z": 0.85,
   "top3_5d_float_pct": 0.27,
-  "top3_cost": 5184.86,
+  "top3_cost": 5182.91,
   "top3_rows": [
     {
       "name": "美商高盛",
@@ -253,7 +253,7 @@
       "d10": 872,
       "d20": 940,
       "streak": 1,
-      "ctrl_pct": 0.4,
+      "ctrl_pct": 0.5,
       "tags": [
         "🌐 外資"
       ],
@@ -305,9 +305,9 @@
     "d20": -151,
     "streak": -3,
     "ctrl_pct": 1.3,
-    "cost": 6096.21,
+    "cost": 6087.51,
     "inv": 1846,
-    "pnl_pct": -24.71,
+    "pnl_pct": -24.6,
     "holding_pct": 9.44,
     "phase": {
       "tier_label": "中高水位 (9.44%)",
@@ -343,7 +343,7 @@
     "chg_5d": 39,
     "chg_5d_pct": 1.97,
     "chg_5d_z": 0.37,
-    "chg_5d_vol_pct": 0.35,
+    "chg_5d_vol_pct": 0.37,
     "short_bal": 33,
     "short_margin_ratio": 1.63,
     "quadrant": 0,
@@ -357,7 +357,7 @@
     "chg_5d": -226,
     "chg_5d_pct": -3.61,
     "chg_5d_z": -0.21,
-    "chg_5d_vol_pct": 2.02,
+    "chg_5d_vol_pct": 2.13,
     "chg_1d": 24,
     "sbl_mode": "neutral"
   },
@@ -785,7 +785,7 @@
       "total_holders": 156058
     }
   ],
-  "last_updated": "2026-11-30 22:58",
+  "last_updated": "2026-12-01 08:09",
   "debug_notes": [],
-  "github_sync": "✅ 已單次打包同步（全部更新 8 檔）"
+  "github_sync": "✅ GitHub Actions 自動滾動同步（近 22 日）"
 }
