@@ -258,9 +258,6 @@ section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong span {
 # AI 助理：金鑰讀取、個股與全資料庫上下文建構、Gemini API 呼叫
 # =====================================================================
 def get_gemini_api_key() -> str:
-    key = HARDCODED_GEMINI_API_KEY.strip()
-    if key and not key.startswith("AIzaSy在這裡"):
-        return key
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not key:
         try:
