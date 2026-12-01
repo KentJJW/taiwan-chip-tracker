@@ -1273,19 +1273,25 @@ def compute_score_backtest(
 def simulate_swing_backtest(
     df_price_full: pd.DataFrame,
     df_health: pd.DataFrame,
-    long_entry: int = 55,
+    long_entry: int = 60,
     long_exit: int = 40,
-    short_entry: int = 35,
+    short_entry: int = 30,
     short_exit: int = 50,
     round_trip_cost_pct: float = 0.5,
+    confirm_days: int = 2,
+    short_trend_max: int = -10,
+    short_stop_loss_pct: float = 12.0,
 ) -> dict:
     """
-    100% 純籌碼波段進出模擬回測引擎（次日開盤進出｜附門檻交叉防呆）：
-    - 自動防呆不合理門檻（如 做多出場 > 做多進場、放空出場 < 放空進場、放空進場 ≥ 做多進場）並回傳 param_warnings
+    100% 純籌碼波段進出模擬回測引擎（次日開盤進出｜不含均線）：
+    - confirm_days: 連續 N 日達標才觸發進出場，過濾單日鋸齒雜訊
+    - short_trend_max: 放空須同時滿足中線趨勢面 <= short_trend_max（預設 -10）
+    - short_stop_loss_pct: 放空收盤未實現虧損達此上限時，次日開盤強制回補防軋空（0=關閉）
     """
     param_warnings = []
     eff_long_exit = int(long_exit)
     eff_short_exit = int(short_exit)
+    eff_confirm = max(1, int(confirm_days))
 
     if eff_long_exit > long_entry:
         param_warnings.append(
@@ -1314,6 +1320,9 @@ def simulate_swing_backtest(
             "long_exit": eff_long_exit,
             "short_entry": short_entry,
             "short_exit": eff_short_exit,
+            "confirm_days": eff_confirm,
+            "short_trend_max": short_trend_max,
+            "short_stop_loss_pct": short_stop_loss_pct,
         },
         "param_warnings": param_warnings,
         "bh": {"total_ret_pct": 0.0, "mdd_pct": 0.0, "equity_curve": []},
@@ -1326,16 +1335,21 @@ def simulate_swing_backtest(
         return empty_res
 
     price_cols = ["date", "close"] + (["open"] if "open" in df_price_full.columns else [])
+    health_cols = ["date", "health_score"] + (["trend_score"] if "trend_score" in df_health.columns else [])
     df = (
         df_price_full[price_cols]
         .sort_values("date")
-        .merge(df_health[["date", "health_score"]], on="date", how="left")
+        .merge(df_health[health_cols], on="date", how="left")
         .reset_index(drop=True)
     )
     df["close"] = pd.to_numeric(df["close"], errors="coerce")
     df["open"] = pd.to_numeric(df["open"], errors="coerce") if "open" in df.columns else df["close"]
     df["open"] = df["open"].where(df["open"] > 0, df["close"])
     df["health_score"] = pd.to_numeric(df["health_score"], errors="coerce")
+    if "trend_score" in df.columns:
+        df["trend_score"] = pd.to_numeric(df["trend_score"], errors="coerce")
+    else:
+        df["trend_score"] = np.nan
 
     valid_idx = df.index[df["health_score"].notna() & df["close"].notna() & (df["close"] > 0)].tolist()
     if len(valid_idx) < 5:
@@ -1349,6 +1363,7 @@ def simulate_swing_backtest(
     open_arr = sub["open"].to_numpy(dtype=float)
     close_arr = sub["close"].to_numpy(dtype=float)
     score_arr = sub["health_score"].to_numpy(dtype=float)
+    trend_arr = sub["trend_score"].to_numpy(dtype=float)
 
     base_px = close_arr[0] if close_arr[0] > 0 else 1.0
     bh_curve = (100.0 * (close_arr / base_px)).tolist()
@@ -1359,6 +1374,7 @@ def simulate_swing_backtest(
 
     cost_dec = max(0.0, float(round_trip_cost_pct)) / 100.0
     half_cost = cost_dec / 2.0
+    sl_dec = (float(short_stop_loss_pct) / 100.0) if (short_stop_loss_pct and float(short_stop_loss_pct) > 0) else 0.0
 
     def _run_pure_sim(
         key: str,
@@ -1381,6 +1397,12 @@ def simulate_swing_backtest(
         pending_action = None
         trades = []
         eq_curve = []
+
+        # 連續達標天數計數器（抗單日鋸齒）
+        cnt_long_in = 0
+        cnt_long_out = 0
+        cnt_short_in = 0
+        cnt_short_out = 0
 
         for i in range(n):
             exec_px = float(open_arr[i]) if (pd.notna(open_arr[i]) and open_arr[i] > 0) else float(close_arr[i])
@@ -1433,29 +1455,44 @@ def simulate_swing_backtest(
                 eq_curve.append(round(max(0.0, realized_eq * (1.0 + unr)), 2))
 
             sc_i = score_arr[i]
+            tr_i = trend_arr[i]
             if pd.isna(sc_i):
                 continue
 
-            can_long = (mode in ("long_only", "both")) and (sc_i >= l_in) and (l_in > s_in or mode == "long_only")
-            can_short = (mode in ("short_only", "both")) and (sc_i <= s_in) and (l_in > s_in or mode == "short_only")
+            # 更新各條件連續達標天數
+            trend_short_ok = True if pd.isna(tr_i) else (tr_i <= short_trend_max)
+            cond_long_in = (mode in ("long_only", "both")) and (sc_i >= l_in) and (l_in > s_in or mode == "long_only")
+            cond_long_out = sc_i < safe_l_out
+            cond_short_in = (mode in ("short_only", "both")) and (sc_i <= s_in) and trend_short_ok and (l_in > s_in or mode == "short_only")
+            cond_short_out = sc_i > safe_s_out
+
+            cnt_long_in = cnt_long_in + 1 if cond_long_in else 0
+            cnt_long_out = cnt_long_out + 1 if cond_long_out else 0
+            cnt_short_in = cnt_short_in + 1 if cond_short_in else 0
+            cnt_short_out = cnt_short_out + 1 if cond_short_out else 0
+
+            can_long = cnt_long_in >= eff_confirm
+            can_short = cnt_short_in >= eff_confirm
 
             if pos == 1:
-                if sc_i < safe_l_out or can_short:
-                    if can_short:
-                        pending_action = ("rev_to_short", f"分數翻空 (≤{s_in})", sc_i)
-                    else:
-                        pending_action = ("exit", f"籌碼轉弱 (<{safe_l_out})", sc_i)
+                if can_short:
+                    pending_action = ("rev_to_short", f"連{eff_confirm}日翻空 (≤{s_in}且趨勢≤{short_trend_max})", sc_i)
+                elif cnt_long_out >= eff_confirm:
+                    pending_action = ("exit", f"連{eff_confirm}日轉弱 (<{safe_l_out})", sc_i)
             elif pos == -1:
-                if sc_i > safe_s_out or can_long:
-                    if can_long:
-                        pending_action = ("rev_to_long", f"分數翻多 (≥{l_in})", sc_i)
-                    else:
-                        pending_action = ("exit", f"籌碼轉強 (>{safe_s_out})", sc_i)
+                short_unr_raw = (entry_px - cl_i) / entry_px if entry_px > 0 else 0.0
+                hit_short_sl = (sl_dec > 0.0) and (short_unr_raw <= -sl_dec)
+                if can_long:
+                    pending_action = ("rev_to_long", f"連{eff_confirm}日翻多 (≥{l_in})", sc_i)
+                elif hit_short_sl:
+                    pending_action = ("exit", f"放空停損 (≤-{short_stop_loss_pct:.0f}%)", sc_i)
+                elif cnt_short_out >= eff_confirm:
+                    pending_action = ("exit", f"連{eff_confirm}日轉強 (>{safe_s_out})", sc_i)
             else:
                 if can_long:
-                    pending_action = ("enter_long", f"純籌碼 ≥{l_in} 分", sc_i)
+                    pending_action = ("enter_long", f"連{eff_confirm}日 ≥{l_in} 分", sc_i)
                 elif can_short:
-                    pending_action = ("enter_short", f"純籌碼 ≤{s_in} 分", sc_i)
+                    pending_action = ("enter_short", f"連{eff_confirm}日 ≤{s_in} 分且趨勢≤{short_trend_max}", sc_i)
 
         has_open = False
         open_dir_txt = "空手觀望"
@@ -1593,8 +1630,10 @@ def simulate_swing_backtest(
     pr_txt = "全勝" if (main_s["payoff_ratio"] is None and main_s["trade_count"] > 0) else (
         f"{main_s['payoff_ratio']:.2f}" if main_s["payoff_ratio"] is not None else "—"
     )
+    sl_tag = f"｜放空停損 -{short_stop_loss_pct:.0f}%" if sl_dec > 0 else ""
     summary_text = (
-        f"純籌碼多空雙向（多≥{long_entry} / 空≤{short_entry}）累積淨報酬 <b>{main_s['total_ret_pct']:+.1f}%</b>"
+        f"純籌碼多空雙向（連{eff_confirm}日確認｜多≥{long_entry} / 空≤{short_entry}且趨勢≤{short_trend_max}{sl_tag}）"
+        f"累積淨報酬 <b>{main_s['total_ret_pct']:+.1f}%</b>"
         f"（交易 {main_s['trade_count']} 筆｜賺賠比 <b>{pr_txt}</b>｜MDD <b>{main_s['mdd_pct']:.1f}%</b>），"
         f"其中純做多 <b>{long_s['total_ret_pct']:+.1f}%</b>、純放空 <b>{short_s['total_ret_pct']:+.1f}%</b>，"
         f"對比同期買進持有 <b>{bh_total_ret:+.1f}%</b>（MDD {bh_mdd:.1f}%）。"
@@ -1612,6 +1651,9 @@ def simulate_swing_backtest(
             "long_exit": eff_long_exit,
             "short_entry": short_entry,
             "short_exit": eff_short_exit,
+            "confirm_days": eff_confirm,
+            "short_trend_max": short_trend_max,
+            "short_stop_loss_pct": short_stop_loss_pct,
         },
         "param_warnings": param_warnings,
         "bh": {
