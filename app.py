@@ -2508,24 +2508,26 @@ if target_stock:
         else None
     )
 
-    c_opt1, c_opt2, c_opt3, c_opt4 = st.columns([1.05, 1.95, 1.15, 1.55])
+    c_opt1, c_opt2, c_opt3, c_opt4, c_opt5 = st.columns([0.9, 0.9, 1.9, 1.05, 1.5])
     with c_opt1:
         show_ma = st.checkbox("顯示 10/20MA", value=False, help="均線僅作主圖視覺對照，已完全排除於籌碼評分與回測之外")
     with c_opt2:
+        show_cost_line = st.checkbox("顯示成本線", value=True, help="在主圖顯示或隱藏所選分點的 VWAP 成本均價虛線")
+    with c_opt3:
         show_health_regime = st.checkbox(
             f"籌碼波段燈號 (多≥{active_bull_in}/<{active_bull_out} · 空≤{active_bear_in}/>{active_bear_out})",
             value=bool(has_health_series),
             disabled=not bool(has_health_series),
             help=f"模式 B 波段持倉區塊，與下方回測規則 100% 同步：站上 ≥{active_bull_in} 分持續亮紅底至跌破 <{active_bull_out} 分；跌破 ≤{active_bear_in} 分持續亮綠底至站上 >{active_bear_out} 分。",
         )
-    with c_opt3:
+    with c_opt4:
         show_trade_markers = st.checkbox(
             "顯示多空進出點",
             value=bool(has_health_series),
             disabled=not bool(has_health_series),
             help="依下方多空門檻設定，在主圖標註每次次日開盤之做多／放空進出場價位與反手點位",
         )
-    with c_opt4:
+    with c_opt5:
         cost_basis = st.radio("成本線計算基準", options=["近 60 日波段成本", "今年累計成本"], index=0, horizontal=True, label_visibility="collapsed")
 
     if st.session_state["subchart_mode"] == "score" and not has_health_series:
@@ -2599,7 +2601,7 @@ if target_stock:
             fig.add_trace(go.Scatter(x=df_plot["date"], y=df_plot["ma10"], name="10MA", legend="legend", line=dict(color="rgba(56, 189, 248, 0.78)", width=1.3), hovertemplate="%{y:,.2f} 元<extra>10MA</extra>"), row=1, col=1, secondary_y=False)
             fig.add_trace(go.Scatter(x=df_plot["date"], y=df_plot["ma20"], name="20MA", legend="legend", line=dict(color="rgba(192, 132, 252, 0.85)", width=1.5), hovertemplate="%{y:,.2f} 元<extra>20MA</extra>"), row=1, col=1, secondary_y=False)
         
-        if cost_series.notna().any():
+        if show_cost_line and cost_series.notna().any():
             fig.add_trace(go.Scatter(x=df_plot["date"], y=cost_series, name=f"{target_label} 成本線", legend="legend", line=dict(color="#FF9100", width=2.2, dash="dash"), connectgaps=False, hovertemplate="%{y:,.2f} 元<extra>主力成本均價</extra>"), row=1, col=1, secondary_y=False)
 
         if show_health_regime and has_health_series:
