@@ -2491,7 +2491,7 @@ if target_stock:
 
     c_opt1, c_opt2, c_opt3, c_opt4 = st.columns([1.05, 1.95, 1.15, 1.55])
     with c_opt1:
-        show_ma = st.checkbox("顯示 10/20MA (純參考)", value=False, help="均線僅作主圖視覺對照，已完全排除於籌碼評分與回測之外")
+        show_ma = st.checkbox("顯示 10/20MA", value=False, help="均線僅作主圖視覺對照，已完全排除於籌碼評分與回測之外")
     with c_opt2:
         show_health_regime = st.checkbox(
             f"籌碼波段燈號 (多≥{active_bull_in}/<{active_bull_out} · 空≤{active_bear_in}/>{active_bear_out})",
@@ -2577,9 +2577,9 @@ if target_stock:
 
         # --- Row 1：單色收盤價折線、選配 10/20MA、主力成本線與波段紅綠背景區塊 ---
         if show_ma:
-            fig.add_trace(go.Scatter(x=df_plot["date"], y=df_plot["ma10"], name="10MA (純參考)", legend="legend", line=dict(color="rgba(56, 189, 248, 0.78)", width=1.3), hovertemplate="%{y:,.2f} 元<extra>10MA</extra>"), row=1, col=1, secondary_y=False)
-            fig.add_trace(go.Scatter(x=df_plot["date"], y=df_plot["ma20"], name="20MA (純參考)", legend="legend", line=dict(color="rgba(192, 132, 252, 0.85)", width=1.5), hovertemplate="%{y:,.2f} 元<extra>20MA</extra>"), row=1, col=1, secondary_y=False)
-
+            fig.add_trace(go.Scatter(x=df_plot["date"], y=df_plot["ma10"], name="10MA", legend="legend", line=dict(color="rgba(56, 189, 248, 0.78)", width=1.3), hovertemplate="%{y:,.2f} 元<extra>10MA</extra>"), row=1, col=1, secondary_y=False)
+            fig.add_trace(go.Scatter(x=df_plot["date"], y=df_plot["ma20"], name="20MA", legend="legend", line=dict(color="rgba(192, 132, 252, 0.85)", width=1.5), hovertemplate="%{y:,.2f} 元<extra>20MA</extra>"), row=1, col=1, secondary_y=False)
+        
         if cost_series.notna().any():
             fig.add_trace(go.Scatter(x=df_plot["date"], y=cost_series, name=f"{target_label} 成本線", legend="legend", line=dict(color="#FF9100", width=2.2, dash="dash"), connectgaps=False, hovertemplate="%{y:,.2f} 元<extra>主力成本均價</extra>"), row=1, col=1, secondary_y=False)
 
@@ -2711,9 +2711,9 @@ if target_stock:
                         mode="markers",
                         name="做多進場",
                         legend="legend",
-                        marker=dict(symbol="triangle-up", size=16, color="#ff1744", line=dict(color="#ffffff", width=1.8)),
+                        marker=dict(symbol="circle", size=13, color="#ff1744", line=dict(color="#ffffff", width=1.8)),
                         hovertext=long_in_hover,
-                        hovertemplate="%{hovertext}<extra>▲ 做多進場</extra>",
+                        hovertemplate="%{hovertext}<extra>● 做多進場</extra>",
                         cliponaxis=False,
                     ),
                     row=1, col=1, secondary_y=False,
@@ -2726,9 +2726,9 @@ if target_stock:
                         mode="markers",
                         name="做多出場",
                         legend="legend",
-                        marker=dict(symbol="diamond", size=13, color="#e879f9", line=dict(color="#ffffff", width=1.6)),
+                        marker=dict(symbol="circle", size=13, color="#00e676", line=dict(color="#ffffff", width=1.8)),
                         hovertext=long_out_hover,
-                        hovertemplate="%{hovertext}<extra>◆ 做多出場</extra>",
+                        hovertemplate="%{hovertext}<extra>● 做多出場</extra>",
                         cliponaxis=False,
                     ),
                     row=1, col=1, secondary_y=False,
@@ -2754,11 +2754,11 @@ if target_stock:
                         x=short_out_x,
                         y=short_out_y,
                         mode="markers",
-                        name="放空回補",
+                        name="放空出場",
                         legend="legend",
-                        marker=dict(symbol="diamond", size=13, color="#38bdf8", line=dict(color="#ffffff", width=1.6)),
+                        marker=dict(symbol="triangle-up", size=16, color="#ff1744", line=dict(color="#ffffff", width=1.8)),
                         hovertext=short_out_hover,
-                        hovertemplate="%{hovertext}<extra>◆ 放空回補</extra>",
+                        hovertemplate="%{hovertext}<extra>▲ 放空出場</extra>",
                         cliponaxis=False,
                     ),
                     row=1, col=1, secondary_y=False,
