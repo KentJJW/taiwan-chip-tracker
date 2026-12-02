@@ -2275,12 +2275,6 @@ if target_stock:
 
         sc_type = scenario.get("type", "neutral")
         hero_cls = "hero-bull" if sc_type == "bull" else ("hero-bear" if sc_type == "bear" else "hero-neutral")
-        sc_desc_html = (
-            f'<div class="hero-body-desc"><b style="color:#f8fafc;">📊 籌碼分數（50 → {conv_score} 分）：</b>{scenario.get("desc", "")}</div>'
-            if scenario.get("desc")
-            else ""
-        )
-        sc_action_html = f'<div class="hero-body-action">🧭 <b>籌碼格局：</b>{scenario["action"]}</div>' if scenario.get("action") else ""
 
         sb = scenario.get("score_breakdown") or {}
         breakdown_html = ""
@@ -2294,7 +2288,7 @@ if target_stock:
             m_cs = int(sb.get("mom_credit_sbl", sb.get("credit_sbl", 0)))
             dt_val = int(sb.get("day_trade", 0))
             breakdown_html = (
-                f'<div class="score-breakdown-row">'
+                f'<div class="score-breakdown-row" style="margin-top:4px; margin-bottom:8px;">'
                 f'  <span class="sb-pill">基準 <b>{sb.get("base", 50)}</b></span>'
                 f'  <span class="sb-pill">🌊 趨勢(60%) {_span_delta_score(t_tot)}'
                 f'    <span class="sb-pill-sub">(合力{t_wave:+d} · 10/20集中{t_conc:+d} · 集保{t_tdcc:+d})</span></span>'
@@ -2303,6 +2297,23 @@ if target_stock:
                 f'  <span class="sb-pill">隔日沖濾網 {_span_delta_score(dt_val)}</span>'
                 f'</div>'
             )
+
+        sc_desc_html = (
+            f'<div class="hero-body-desc">'
+            f'  <div style="font-weight:700; color:#f8fafc; margin-bottom:2px;">📊 籌碼分數（50 → {conv_score} 分）</div>'
+            f'  <div style="padding-left:6px;">{scenario.get("desc", "")}</div>'
+            f'</div>'
+            if scenario.get("desc")
+            else ""
+        )
+        sc_action_html = (
+            f'<div class="hero-body-action">'
+            f'  <div style="font-weight:700; color:#fde68a; margin-bottom:2px;">🧭 籌碼格局</div>'
+            f'  <div style="padding-left:6px; color:#fef3c7;">{scenario["action"]}</div>'
+            f'</div>'
+            if scenario.get("action")
+            else ""
+        )
 
         badges_html = ""
         sc_badges = list(scenario.get("badges") or [])
@@ -2339,8 +2350,7 @@ if target_stock:
             f'  </div>'
             f'  <div>'
             f'    <div class="hero-body-title">{scenario.get("title", "")}</div>'
-            f'    {sc_desc_html}'
-            f'    {sc_action_html}{breakdown_html}{badges_html}'
+            f'    {breakdown_html}{sc_desc_html}{sc_action_html}{badges_html}'
             f'  </div>'
             f'</div>',
             unsafe_allow_html=True,
