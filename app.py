@@ -10,7 +10,12 @@ import pandas as pd
 import streamlit as st
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
-from strategy import DAY_TRADE_BROKERS, build_z_tooltip_html, simulate_swing_backtest
+from strategy import (
+    DAY_TRADE_BROKERS,
+    build_z_tooltip_html,
+    simulate_swing_backtest,
+    extract_swing_status,
+)
 from data_engine import (
     DB_DIR,
     SCENARIO_MATRIX,
@@ -42,7 +47,8 @@ st.set_page_config(page_title="台股主力分點吃貨／出貨追蹤系統", l
 st.markdown("""
 <style>
 .block-container { padding-top: 2.2rem !important; }
-.hero-panel { display: grid; grid-template-columns: 225px 1fr; gap: 16px; background-color: #161b26; border: 1px solid #2e374b; border-radius: 10px; padding: 14px 18px; margin-top: 6px; margin-bottom: 10px; align-items: center; }
+.hero-panel { display: grid; grid-template-columns: 210px 1fr 215px; gap: 16px; background-color: #161b26; border: 1px solid #2e374b; border-radius: 10px; padding: 14px 18px; margin-top: 6px; margin-bottom: 10px; align-items: center; }
+@media (max-width: 1120px) { .hero-panel { grid-template-columns: 1fr; } .hero-score-box { border-right: none !important; border-bottom: 1px solid #2d364a; padding-right: 0 !important; padding-bottom: 10px; } .hero-right-box { border-left: none !important; border-top: 1px solid #2d364a; padding-left: 0 !important; padding-top: 10px; } }
 .hero-bull { border-left: 5px solid #ef5350; background: linear-gradient(90deg, rgba(239, 83, 80, 0.10) 0%, #161b26 35%); }
 .hero-bear { border-left: 5px solid #26a69a; background: linear-gradient(90deg, rgba(38, 166, 154, 0.10) 0%, #161b26 35%); }
 .hero-neutral { border-left: 5px solid #64748b; background: linear-gradient(90deg, rgba(100, 116, 139, 0.10) 0%, #161b26 35%); }
@@ -55,32 +61,37 @@ st.markdown("""
 .hero-body-title { font-size: 1.02rem; font-weight: 700; color: #f8fafc; margin-bottom: 4px; }
 .hero-body-desc { font-size: 0.85rem; color: #cbd5e1; line-height: 1.48; }
 .hero-body-action { font-size: 0.85rem; color: #fde68a; margin-top: 5px; line-height: 1.45; }
+.hero-right-box { border-left: 1px solid #2d364a; padding-left: 16px; display: flex; flex-direction: column; justify-content: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.hero-price-lbl { font-size: 0.78rem; color: #94a3b8; }
+.hero-price-val { font-size: 1.48rem; font-weight: 800; color: #f8fafc; line-height: 1.18; }
+.hero-price-sub { font-size: 0.79rem; color: #94a3b8; line-height: 1.4; }
+.swing-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; font-weight: 700; padding: 4px 10px; border-radius: 6px; margin-top: 4px; width: fit-content; border: 1px solid transparent; }
+.swing-bull { background-color: rgba(239, 83, 80, 0.16); border-color: rgba(239, 83, 80, 0.45); color: #fca5a5; }
+.swing-bear { background-color: rgba(38, 166, 154, 0.16); border-color: rgba(38, 166, 154, 0.45); color: #80cbc4; }
+.swing-warn { background-color: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.52); color: #fde68a; }
+.swing-info { background-color: rgba(148, 163, 184, 0.14); border-color: rgba(148, 163, 184, 0.35); color: #cbd5e1; }
 .score-breakdown-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 7px; font-size: 0.75rem; font-variant-numeric: tabular-nums; color: #94a3b8; }
 .sb-pill { background-color: #111622; border: 1px solid #283247; border-radius: 5px; padding: 2px 7px; }
 .sb-pill-sub { color: #64748b; margin-left: 3px; font-size: 0.72rem; }
-.div-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-radius: 7px; padding: 8px 14px; margin-bottom: 10px; font-size: 0.85rem; line-height: 1.4; }
+.div-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-radius: 7px; padding: 8px 14px; margin-bottom: 10px; font-size: 0.85rem; line-height: 1.45; }
 .div-strip-bull { background-color: rgba(239, 83, 80, 0.12); border: 1px solid rgba(239, 83, 80, 0.35); border-left: 4px solid #ef5350; color: #f8fafc; }
 .div-strip-bear { background-color: rgba(38, 166, 154, 0.12); border: 1px solid rgba(38, 166, 154, 0.35); border-left: 4px solid #26a69a; color: #f8fafc; }
-.div-strip-warn { background-color: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-left: 4px solid #f59e0b; color: #fef3c7; }
-.summary-card { background-color: #1c202a; border: 1px solid #2e3444; border-radius: 10px; padding: 13px 16px; height: 100%; position: relative; overflow: visible; }
-.card-label { font-size: 0.82rem; color: #9aa4b2; margin-bottom: 5px; display: flex; align-items: center; gap: 4px; }
-.card-value { font-size: 1.08rem; font-weight: 700; color: #f3f4f6; line-height: 1.38; word-break: break-word; }
-.card-sub { font-size: 0.8rem; color: #94a3b8; margin-top: 6px; line-height: 1.45; }
-.trust-bar { background-color: #181d28; border: 1px solid #2f3b52; border-left: 4px solid #38bdf8; border-radius: 8px; padding: 10px 14px; margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; color: #e2e8f0; }
+.div-strip-warn { background-color: rgba(245, 158, 11, 0.13); border: 1px solid rgba(245, 158, 11, 0.42); border-left: 4px solid #f59e0b; color: #fef3c7; }
+.trust-bar { background-color: #181d28; border: 1px solid #2f3b52; border-left: 4px solid #38bdf8; border-radius: 8px; padding: 10px 14px; margin-top: 10px; margin-bottom: 6px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; color: #e2e8f0; }
 .trust-title { font-weight: 700; font-size: 0.9rem; color: #f8fafc; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .trust-tag { font-size: 0.74rem; color: #cbd5e1; background-color: #232a3b; padding: 2px 8px; border-radius: 4px; font-weight: 600; }
 .trust-metrics-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-variant-numeric: tabular-nums; }
 .trust-primary { display: inline-flex; align-items: center; gap: 10px; background-color: #111622; border: 1px solid #2b354b; border-radius: 6px; padding: 4px 10px; font-size: 0.92rem; }
 .trust-secondary { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 11px; font-size: 0.8rem; color: #94a3b8; }
 .trust-lbl { color: #94a3b8; font-size: 0.78rem; margin-right: 3px; }
-.aux-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; }
+.aux-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 6px; }
 .aux-card { background-color: #161b26; border: 1px solid #2a3347; border-radius: 8px; padding: 10px 13px; font-variant-numeric: tabular-nums; }
 .aux-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 6px; }
-.aux-title { font-size: 0.82rem; font-weight: 700; color: #cbd5e1; display: inline-flex; align-items: center; }
+.aux-title { font-size: 0.82rem; font-weight: 700; color: #cbd5e1; display: inline-flex; align-items: center; white-space: nowrap; }
 .aux-badge { font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; white-space: nowrap; }
-.aux-main { font-size: 1.05rem; font-weight: 700; color: #f8fafc; line-height: 1.35; }
+.aux-main { font-size: 1.03rem; font-weight: 700; color: #f8fafc; line-height: 1.35; }
 .aux-sub { font-size: 0.78rem; color: #94a3b8; margin-top: 4px; line-height: 1.4; }
-.conc-panel { background-color: #161a23; border: 1px solid #2d3548; border-radius: 10px; padding: 12px 16px; margin-top: 10px; margin-bottom: 6px; }
+.conc-panel { background-color: #161a23; border: 1px solid #2d3548; border-radius: 10px; padding: 12px 16px; margin-top: 10px; margin-bottom: 10px; }
 .conc-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 9px; gap: 8px; }
 .conc-title { font-size: 0.9rem; font-weight: 700; color: #e2e8f0; display: inline-flex; align-items: center; flex-wrap: wrap; }
 .conc-sub-tag { font-size: 0.76rem; color: #94a3b8; background-color: #232938; padding: 2px 8px; border-radius: 4px; margin-left: 8px; font-weight: 400; }
@@ -99,6 +110,27 @@ st.markdown("""
 .res-bear { background-color: rgba(38, 166, 154, 0.16); border-color: rgba(38, 166, 154, 0.4); color: #80cbc4; }
 .res-warn { background-color: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
 .res-info { background-color: rgba(148, 163, 184, 0.14); border-color: rgba(148, 163, 184, 0.35); color: #cbd5e1; }
+.mf-panel { background-color: #161b26; border: 1px solid #2d364a; border-radius: 10px; padding: 12px 16px; margin-top: 4px; margin-bottom: 8px; overflow: visible; }
+.mf-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid #263044; }
+.mf-panel-status { font-size: 0.96rem; font-weight: 700; color: #f8fafc; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.mf-panel-stats { font-size: 0.82rem; color: #cbd5e1; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.mf-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 0.8rem; color: #94a3b8; margin: 7px 0 6px 0; font-variant-numeric: tabular-nums; }
+.mf-meta-pill { background-color: #111622; border: 1px solid #283247; border-radius: 5px; padding: 2px 8px; color: #cbd5e1; }
+.mf-list { margin: 2px 0 4px 4px; overflow: visible; }
+.mf-row { display: grid; grid-template-columns: 205px 136px 128px 110px 124px 124px 86px 128px; align-items: center; padding: 5px 0; font-size: 0.88rem; font-variant-numeric: tabular-nums; white-space: nowrap; color: #e2e8f0; border-bottom: 1px dashed rgba(51, 65, 85, 0.45); }
+.mf-row-7col { grid-template-columns: 215px 142px 118px 132px 132px 92px 134px; }
+.mf-row:last-child { border-bottom: none; }
+.mf-name { font-weight: 700; color: #f8fafc; padding-right: 8px; display: inline-flex; align-items: center; gap: 4px; }
+.mf-tag-pill { font-size: 0.7rem; font-weight: 600; padding: 1px 5px; border-radius: 4px; background-color: rgba(251, 191, 36, 0.16); color: #fcd34d; }
+.mf-cell { display: flex; justify-content: space-between; align-items: center; padding: 0 9px; border-left: 1px solid #334155; }
+.mf-lbl { color: #94a3b8; font-size: 0.8rem; margin-right: 5px; display: inline-flex; align-items: center; }
+.smart-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 12px; margin: 10px 0 4px 0; }
+.smart-panel { background-color: #161b26; border: 1px solid #2b3448; border-radius: 8px; padding: 10px 13px; }
+.smart-title { font-size: 0.84rem; font-weight: 700; color: #e2e8f0; margin-bottom: 5px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.smart-summary { font-size: 0.78rem; color: #cbd5e1; background-color: #111622; border: 1px solid #263044; border-radius: 5px; padding: 4px 9px; margin-bottom: 7px; font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.resonance-row td { background-color: rgba(245, 158, 11, 0.14) !important; border-top-color: rgba(245, 158, 11, 0.35) !important; }
+.resonance-row td:first-child { border-left: 3px solid #f59e0b; }
+.res-pill-gold { display: inline-block; font-size: 0.68rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: rgba(245, 158, 11, 0.22); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.55); margin-left: 6px; vertical-align: middle; }
 .bt-panel { background-color: #161b26; border: 1px solid #2d364a; border-radius: 10px; padding: 13px 16px; margin-top: 6px; margin-bottom: 10px; }
 .bt-sub-title { font-size: 0.87rem; font-weight: 700; color: #f1f5f9; margin: 14px 0 8px 0; }
 .bt-verdict { background-color: #111622; border: 1px solid #293349; border-left: 3px solid #f59e0b; border-radius: 6px; padding: 8px 12px; font-size: 0.83rem; color: #e2e8f0; margin-bottom: 10px; line-height: 1.5; }
@@ -118,16 +150,6 @@ st.markdown("""
 .trade-table td { padding: 7px 9px; border-top: 1px solid #232b3d; text-align: right; color: #e2e8f0; white-space: nowrap; }
 .trade-table td:nth-child(1), .trade-table td:nth-child(2), .trade-table td:nth-child(3), .trade-table td:nth-child(6), .trade-table td:last-child { text-align: left; }
 .trade-row-open td { background-color: rgba(251, 191, 36, 0.08); }
-.top3-header-line { font-size: 0.94rem; color: #f1f5f9; margin: 4px 0 6px 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.mf-list { margin: 2px 0 8px 16px; overflow: visible; }
-.mf-row { display: grid; grid-template-columns: 205px 140px 130px 112px 128px 128px 88px 132px; align-items: center; padding: 5px 0; font-size: 0.89rem; font-variant-numeric: tabular-nums; white-space: nowrap; color: #e2e8f0; border-bottom: 1px dashed rgba(51, 65, 85, 0.45); }
-.mf-name { font-weight: 700; color: #f8fafc; padding-right: 8px; display: inline-flex; align-items: center; gap: 4px; }
-.mf-tag-pill { font-size: 0.7rem; font-weight: 600; padding: 1px 5px; border-radius: 4px; background-color: rgba(251, 191, 36, 0.16); color: #fcd34d; }
-.mf-cell { display: flex; justify-content: space-between; align-items: center; padding: 0 9px; border-left: 1px solid #334155; }
-.mf-lbl { color: #94a3b8; font-size: 0.81rem; margin-right: 5px; display: inline-flex; align-items: center; }
-.smart-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 12px; margin: 10px 0 4px 0; }
-.smart-panel { background-color: #161b26; border: 1px solid #2b3448; border-radius: 8px; padding: 10px 13px; }
-.smart-title { font-size: 0.84rem; font-weight: 700; color: #e2e8f0; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; }
 .tip-wrap { position: relative; display: inline-flex; align-items: center; cursor: help; margin-left: 4px; color: #94a3b8; font-size: 0.85rem; font-weight: 400; }
 .tip-wrap:hover { color: #f8fafc; }
 .tip-box { visibility: hidden; opacity: 0; position: absolute; z-index: 99999; width: 340px; background-color: #0f172a; color: #e2e8f0; border: 1px solid #475569; border-radius: 7px; padding: 10px 12px; font-size: 0.79rem; font-weight: 400; line-height: 1.55; white-space: normal; text-align: left; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72); transition: opacity 0.15s ease; pointer-events: none; }
@@ -151,22 +173,33 @@ st.markdown("""
 .matrix-active-bear td { background-color: rgba(38, 166, 154, 0.14); color: #ffffff; border-top: 1px solid rgba(38, 166, 154, 0.45); border-bottom: 1px solid rgba(38, 166, 154, 0.45); }
 .matrix-active-neutral td { background-color: rgba(245, 158, 11, 0.13); color: #ffffff; border-top: 1px solid rgba(245, 158, 11, 0.45); border-bottom: 1px solid rgba(245, 158, 11, 0.45); }
 .sidebar-help-box { background-color: #1a1f2b; border: 1px solid #2d3548; border-radius: 6px; padding: 7px 10px; font-size: 0.78rem; color: #94a3b8; line-height: 1.5; margin-bottom: 8px; }
+.sidebar-legend { font-size: 0.73rem; color: #94a3b8; margin: 4px 0 8px 2px; line-height: 1.45; }
 .snap-bar-label { font-size: 0.82rem; color: #94a3b8; padding-top: 8px; font-weight: 600; }
-/* 左側已存個股清單：分數置於最左側、股號對齊、選中改冰藍底框 */
+/* 左側已存個股清單：波段色點＋分數對齊、選中冰藍框、明日訊號琥珀框 */
 section[data-testid="stSidebar"] [class*="st-key-sel_"] button {
     display: flex !important;
     justify-content: flex-start !important;
     align-items: center !important;
     text-align: left !important;
-    padding-left: 10px !important;
+    padding-left: 9px !important;
     padding-right: 8px !important;
     font-variant-numeric: tabular-nums;
+}
+section[data-testid="stSidebar"] [class*="st-key-sel_pending_"] button {
+    border-color: rgba(245, 158, 11, 0.65) !important;
+    background-color: rgba(245, 158, 11, 0.08) !important;
 }
 section[data-testid="stSidebar"] [class*="st-key-sel_active_"] button {
     background-color: rgba(56, 189, 248, 0.16) !important;
     border-color: #38bdf8 !important;
     border-left: 4px solid #38bdf8 !important;
-    padding-left: 7px !important;
+    padding-left: 6px !important;
+}
+section[data-testid="stSidebar"] [class*="st-key-sel_active_pending_"] button {
+    background-color: rgba(56, 189, 248, 0.16) !important;
+    border-color: #f59e0b !important;
+    border-left: 4px solid #38bdf8 !important;
+    padding-left: 6px !important;
 }
 section[data-testid="stSidebar"] [class*="st-key-sel_active_"] button:hover {
     background-color: rgba(56, 189, 248, 0.22) !important;
@@ -188,8 +221,8 @@ section[data-testid="stSidebar"] [class*="st-key-sel_"] button p {
 }
 section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong {
     display: inline-block;
-    min-width: 2.3rem;
-    margin-right: 0.55rem;
+    min-width: 2.0rem;
+    margin-right: 0.4rem;
     text-align: left;
 }
 section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong,
@@ -294,6 +327,7 @@ def build_chip_ai_context(
     sb = sc.get("score_breakdown") or {}
     broker_tags = analysis.get("broker_tags") or {}
     pure_cols = [c for c in df_chips_snap.columns if c not in ("date", "投信")]
+    sw_status = extract_swing_status(sim_res)
 
     score_str = (
         f"結算中（尚缺：{'、'.join(comp.get('missing_items') or [])}）"
@@ -306,6 +340,7 @@ def build_chip_ai_context(
         f"- 籌碼基準日：{valid_anchor_date} ｜ 檢視區間：{period_label} ｜ 最新更新時間：{meta_saved.get('last_updated', 'N/A')}",
         f"- 收盤價：{display_close:,.2f} 元（區間漲跌 {pct_change:+.2f}%）｜ 追蹤純券商分點數：{len(pure_cols)} 家",
         f"- 籌碼健康分數：{score_str} ｜ 狀態定調：{sc.get('title', 'N/A')}",
+        f"- 波段策略狀態：{sw_status.get('badge_label', 'N/A')}（{sw_status.get('next_signal', '')}）",
         f"- 狀態說明：{sc.get('desc', '')}",
         f"- 籌碼解讀：{sc.get('action', '')}",
     ])
@@ -457,7 +492,6 @@ def build_chip_ai_context(
         )
         lines.append(f"- 歷史高勝率贏家分點：{w_txt}")
 
-    # 追蹤池主要分點速查表（依近 60 日絕對進出前 20 大，方便使用者直接查詢任意核心分點）
     if pure_cols and not df_chips_snap.empty:
         sub60 = df_chips_snap.tail(60)[pure_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
         sub20 = df_chips_snap.tail(20)[pure_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
@@ -475,7 +509,6 @@ def build_chip_ai_context(
                 f"{int(round(sub20[col_b].sum())):+,} | {int(round(sub60[col_b].sum())):+,} | {int(round(sub_all[col_b].sum())):+,}"
             )
 
-    # --- 近 15 個交易日價量、籌碼分數與關鍵籌碼序列 ---
     if not df_price_snap.empty:
         df_seq = df_price_snap[["date", "close", "volume"]].copy()
         df_seq["date"] = df_seq["date"].astype(str)
@@ -515,7 +548,6 @@ def build_chip_ai_context(
                 f"{int(round(r.get('trust_net', 0) or 0)):+,} | {c5_v} | {c20_v} | {m_v} | {sbl_v}"
             )
 
-    # --- 波段模擬回測摘要 ---
     if isinstance(sim_res, dict) and sim_res.get("valid"):
         lines.append("")
         lines.append(f"【100% 籌碼波段模擬回測摘要（{sim_res['start_date']} ~ {sim_res['end_date']}，共 {sim_res['total_days']} 日）】")
@@ -535,11 +567,10 @@ def build_chip_ai_context(
                     f"{t['exit_date']} {t['exit_price']:,.2f}（持有{t['hold_days']}日 / 淨報 {t['net_ret_pct']:+.2f}% / {t['exit_reason']}）"
                 )
 
-    # --- 全資料庫自選股總覽 ---
     if saved_list:
         lines.append("")
         lines.append(f"【全資料庫已存自選股總覽（共 {len(saved_list)} 檔，支援跨股篩選與比較）】")
-        lines.append("代號名稱 | 基準日 | 籌碼分數 | 狀態 | 5日/20日集中% | 波段20日控盤% | 投信連買賣 | 集保千張週變動 | 更新時間")
+        lines.append("代號名稱 | 基準日 | 籌碼分數 | 波段狀態 | 狀態 | 5日/20日集中% | 波段20日控盤% | 投信連買賣 | 集保千張週變動 | 更新時間")
         for sid in saved_list:
             m_path = os.path.join(DB_DIR, f"{sid}_meta.json")
             if not os.path.exists(m_path):
@@ -558,6 +589,8 @@ def build_chip_ai_context(
                 else:
                     s_sc = str(int(round(float(sc_o["conviction_score"]))))
                     s_sub = sc_o.get("sub_type", "")
+                sw_o = get_stock_sidebar_swing(sid)
+                sw_lbl = sw_o.get("badge_label", "-")
                 c_o = mo.get("concentrations") or {}
                 c5_s = f"{c_o.get('d5', {}).get('pct'):+.1f}%" if c_o.get("d5", {}).get("pct") is not None else "-"
                 c20_s = f"{c_o.get('d20', {}).get('pct'):+.1f}%" if c_o.get("d20", {}).get("pct") is not None else "-"
@@ -568,7 +601,7 @@ def build_chip_ai_context(
                 td_o = mo.get("tdcc_info") or {}
                 td_s = f"{td_o.get('whale_1000_chg_1w'):+.2f}%" if td_o.get("whale_1000_chg_1w") is not None else "-"
                 lines.append(
-                    f"{s_lbl} | {s_dt} | {s_sc} | {s_sub} | {c5_s}/{c20_s} | {w20_s} | {t_st} | {td_s} | {mo.get('last_updated', '')}"
+                    f"{s_lbl} | {s_dt} | {s_sc} | {sw_lbl} | {s_sub} | {c5_s}/{c20_s} | {w20_s} | {t_st} | {td_s} | {mo.get('last_updated', '')}"
                 )
             except Exception:
                 continue
@@ -1014,6 +1047,64 @@ def _get_prev_complete_score_cached(stock_id: str, cache_key: str) -> int | None
     return None
 
 
+@st.cache_data(show_spinner=False)
+def _get_sidebar_swing_cached(stock_id: str, cache_key: str) -> dict:
+    """舊版 meta.json 尚未存有 swing_status 時，依現行波段參數回算並依 mtime 快取"""
+    try:
+        df_price_raw, df_chips_raw, df_aux_raw, meta_saved = _load_stock_data_cached(stock_id, cache_key)
+        if df_price_raw is None or df_price_raw.empty or df_chips_raw is None or df_chips_raw.empty:
+            return extract_swing_status(None)
+        df_p_full = df_price_raw.sort_values("date").reset_index(drop=True)
+        df_c_full = df_chips_raw.sort_values("date").reset_index(drop=True)
+        df_a_full = (
+            df_aux_raw.sort_values("date").reset_index(drop=True)
+            if (df_aux_raw is not None and not df_aux_raw.empty)
+            else None
+        )
+        tdcc_hist = meta_saved.get("tdcc_history", []) if isinstance(meta_saved, dict) else []
+        issued_lots = float(meta_saved.get("issued_lots", 0.0) or 0.0) if isinstance(meta_saved, dict) else 0.0
+        df_h = _compute_daily_health_cached(
+            stock_id=stock_id,
+            cache_key=cache_key,
+            _df_price_full=df_p_full,
+            _df_chips_full=df_c_full,
+            _df_aux_full=df_a_full,
+            _tdcc_history=tdcc_hist,
+            issued_lots=issued_lots,
+        )
+        sim_r = simulate_swing_backtest(
+            df_price_full=df_p_full,
+            df_health=df_h,
+            long_entry=int(STRATEGY_PARAMS.get("bull_score_min", 60)),
+            long_exit=int(STRATEGY_PARAMS.get("long_exit_score", 40)),
+            short_entry=int(STRATEGY_PARAMS.get("bear_score_max", 30)),
+            short_exit=int(STRATEGY_PARAMS.get("short_exit_score", 50)),
+            round_trip_cost_pct=0.5,
+            confirm_days=2,
+            short_trend_max=-10,
+            short_stop_loss_pct=0.0,
+        )
+        return extract_swing_status(sim_r)
+    except Exception:
+        return extract_swing_status(None)
+
+
+def get_stock_sidebar_swing(stock_id: str) -> dict:
+    """讀取個股波段狀態色點：優先讀 meta.json 零延遲快取，舊檔自動回算一次"""
+    meta_path = os.path.join(DB_DIR, f"{stock_id}_meta.json")
+    if os.path.exists(meta_path):
+        try:
+            with open(meta_path, "r", encoding="utf-8") as f:
+                meta_data = json.load(f)
+            sw = meta_data.get("swing_status") if isinstance(meta_data, dict) else None
+            if isinstance(sw, dict) and sw.get("valid"):
+                return sw
+        except Exception:
+            pass
+    cache_key = _get_stock_cache_key(stock_id)
+    return _get_sidebar_swing_cached(stock_id, cache_key)
+
+
 def get_stock_sidebar_score(stock_id: str) -> str:
     """最新日已結算直接顯示分數；結算中自動顯示前一個完整日『前日:XX』，無完整歷史才顯示 TBD"""
     meta_path = os.path.join(DB_DIR, f"{stock_id}_meta.json")
@@ -1245,31 +1336,31 @@ def _render_aux_dashboard(
         quad = int(margin_info.get("quadrant", 0) or 0)
 
         if quad == 1:
-            m_badge, inv_col = _aux_badge("🔥 主力融資點火", "bull"), False
+            m_badge, inv_col = _aux_badge("🔥 主力點火", "bull"), False
         elif quad == 2:
-            m_badge, inv_col = _aux_badge("⚠️ 散戶融資過熱", "bear"), True
+            m_badge, inv_col = _aux_badge("⚠️ 融資過熱", "bear"), True
         elif quad == 3:
             m_badge, inv_col = _aux_badge("🧹 融資清洗", "bull"), True
         elif quad == 4:
-            m_badge, inv_col = _aux_badge("💨 融資退場發散", "bear"), False
+            m_badge, inv_col = _aux_badge("💨 融資退場", "bear"), False
         else:
             m_badge, inv_col = _aux_badge("⚪ 信用中性", "info"), True
 
-        vol_seg = f" ｜ 佔量 <b>{m_vol_pct:.1f}%</b>" if m_vol_pct is not None else ""
+        vol_seg = f" ｜ 佔量<b>{m_vol_pct:.1f}%</b>" if m_vol_pct is not None else ""
         margin_card = (
             f'<div class="aux-card">'
             f'  <div class="aux-head">'
-            f'    <span class="aux-title">🧹 融資四象限／券資比<span class="tip-wrap tip-down">ⓘ<span class="tip-box tip-box-wide">{margin_tip}</span></span></span>'
+            f'    <span class="aux-title">🧹 融資／券資比<span class="tip-wrap tip-down">ⓘ<span class="tip-box tip-box-wide">{margin_tip}</span></span></span>'
             f'    {m_badge}'
             f'  </div>'
-            f'  <div class="aux-main">5日 {_span_num(m_5d, " 張", invert_color=inv_col)} ({_span_float(m_5d_pct, "%", invert_color=inv_col)})</div>'
-            f'  <div class="aux-sub">餘額 <b>{m_bal:,}</b> 張{vol_seg} ｜ 券資比 <b style="color:#fbbf24;">{sm_rat:.1f}%</b> ({s_bal:,}張)</div>'
+            f'  <div class="aux-main">5日 {_span_num(m_5d, "張", invert_color=inv_col)} ({_span_float(m_5d_pct, "%", invert_color=inv_col)})</div>'
+            f'  <div class="aux-sub">餘額 <b>{m_bal:,}</b>張{vol_seg} ｜ 券資比 <b style="color:#fbbf24;">{sm_rat:.1f}%</b> ({s_bal:,}張)</div>'
             f'</div>'
         )
     else:
         margin_card = (
             f'<div class="aux-card">'
-            f'  <div class="aux-head"><span class="aux-title">🧹 融資四象限／券資比<span class="tip-wrap tip-down">ⓘ<span class="tip-box tip-box-wide">{margin_tip}</span></span></span>{_aux_badge("⏳ 待更新", "warn")}</div>'
+            f'  <div class="aux-head"><span class="aux-title">🧹 融資／券資比<span class="tip-wrap tip-down">ⓘ<span class="tip-box tip-box-wide">{margin_tip}</span></span></span>{_aux_badge("⏳ 待更新", "warn")}</div>'
             f'  <div class="aux-main" style="color:#94a3b8;">待更新</div>'
             f'  <div class="aux-sub">尚未公布</div>'
             f'</div>'
@@ -1292,19 +1383,19 @@ def _render_aux_dashboard(
         sbl_vol_ok = True if sbl_vol_pct is None else (sbl_vol_pct >= p["credit_vol_ratio_min"])
 
         if sbl_mode == "profit_cover":
-            sbl_badge = _aux_badge("ℹ️ 獲利回補 (0分)", "info")
-            main_sbl_html = f'5日 <span style="color:#cbd5e1; font-weight:700;">{sbl_5d:+,} 張</span> (<span style="color:#cbd5e1; font-weight:700;">{sbl_pct:+.2f}%</span>)'
+            sbl_badge = _aux_badge("ℹ️ 獲利回補", "info")
+            main_sbl_html = f'5日 <span style="color:#cbd5e1; font-weight:700;">{sbl_5d:+,}張</span> (<span style="color:#cbd5e1; font-weight:700;">{sbl_pct:+.2f}%</span>)'
         elif sbl_mode == "bull_cover" or (not sbl_mode and sbl_vol_ok and sbl_5d < 0 and (sbl_pct <= p["sbl_cover_5d_pct"] or (sbl_z is not None and sbl_z <= p["z_bear_max"]))):
             sbl_badge = _aux_badge("🚀 借券回補", "bull")
-            main_sbl_html = f'5日 {_span_num(sbl_5d, " 張", invert_color=True)} ({_span_float(sbl_pct, "%", invert_color=True)})'
+            main_sbl_html = f'5日 {_span_num(sbl_5d, "張", invert_color=True)} ({_span_float(sbl_pct, "%", invert_color=True)})'
         elif sbl_mode == "bear_surge" or (not sbl_mode and sbl_vol_ok and sbl_5d > 0 and (sbl_pct >= p["sbl_surge_5d_pct"] or (sbl_z is not None and sbl_z >= p["z_bull_min"]))):
             sbl_badge = _aux_badge("🐻 空單加壓", "bear")
-            main_sbl_html = f'5日 {_span_num(sbl_5d, " 張", invert_color=True)} ({_span_float(sbl_pct, "%", invert_color=True)})'
+            main_sbl_html = f'5日 {_span_num(sbl_5d, "張", invert_color=True)} ({_span_float(sbl_pct, "%", invert_color=True)})'
         else:
             sbl_badge = _aux_badge("⚪ 空單持平", "info")
-            main_sbl_html = f'5日 {_span_num(sbl_5d, " 張", invert_color=True)} ({_span_float(sbl_pct, "%", invert_color=True)})'
+            main_sbl_html = f'5日 {_span_num(sbl_5d, "張", invert_color=True)} ({_span_float(sbl_pct, "%", invert_color=True)})'
 
-        vol_seg = f" ｜ 佔量 <b>{sbl_vol_pct:.1f}%</b>" if sbl_vol_pct is not None else ""
+        vol_seg = f" ｜ 佔量<b>{sbl_vol_pct:.1f}%</b>" if sbl_vol_pct is not None else ""
         sbl_card = (
             f'<div class="aux-card">'
             f'  <div class="aux-head">'
@@ -1312,7 +1403,7 @@ def _render_aux_dashboard(
             f'    {sbl_badge}'
             f'  </div>'
             f'  <div class="aux-main">{main_sbl_html}</div>'
-            f'  <div class="aux-sub">餘額 <b>{sbl_bal:,}</b> 張{vol_seg} ｜ {day_word} {_span_num(sbl_1d, " 張", invert_color=True)}</div>'
+            f'  <div class="aux-sub">餘額 <b>{sbl_bal:,}</b>張{vol_seg} ｜ {day_word} {_span_num(sbl_1d, "張", invert_color=True)}</div>'
             f'</div>'
         )
     else:
@@ -1334,7 +1425,7 @@ def _render_aux_dashboard(
         t_dt = tdcc_info.get("date", "")
         is_stale = bool(tdcc_info.get("is_stale", False))
         chg_txt = _span_float(w1000_chg, "%") if w1000_chg is not None else '<span style="color:#94a3b8;">首週</span>'
-        h_chg_txt = _span_num(h_chg, " 人", invert_color=True) if h_chg is not None else "—"
+        h_chg_txt = _span_num(h_chg, "人", invert_color=True) if h_chg is not None else "—"
         if is_stale:
             t_badge = _aux_badge("⚠️ 逾期 (0分)", "warn")
         elif w1000_chg is not None and w1000_chg >= 0.2 and (h_chg is None or h_chg < 0):
@@ -1350,7 +1441,7 @@ def _render_aux_dashboard(
             f'    {t_badge}'
             f'  </div>'
             f'  <div class="aux-main">千張 <b>{w1000:.2f}%</b>（週 {chg_txt}）</div>'
-            f'  <div class="aux-sub">400張 <b>{w400:.2f}%</b> ｜ 股東 <b>{holders:,}</b> 人（{h_chg_txt}）</div>'
+            f'  <div class="aux-sub">400張 <b>{w400:.2f}%</b> ｜ 股東 <b>{holders:,}</b>人（{h_chg_txt}）</div>'
             f'</div>'
         )
     else:
@@ -1413,6 +1504,7 @@ def _render_swing_summary_html(sim_res: dict) -> str:
     l_out = int(params.get("long_exit", 40))
     s_in = int(params.get("short_entry", 30))
     s_out = int(params.get("short_exit", 50))
+    c_days = int(params.get("confirm_days", 2))
     main_s = strategies.get("both_pure") or strategies[order[0]]
 
     rows_html = []
@@ -1479,8 +1571,8 @@ def _render_swing_summary_html(sim_res: dict) -> str:
         )
 
     rules_note = (
-        f"規則說明（100% 籌碼，不含均線與停損）：當日盤後算出籌碼分數 → <b>次日開盤價</b>執行進出，每筆來回扣除 <b>{sim_res['cost_pct']:.2f}%</b> 摩擦成本。"
-        f"目前設定：做多 ≥ {l_in} 分進場、&lt; {l_out} 分出場（或直接翻空）；放空 ≤ {s_in} 分進場、&gt; {s_out} 分回補（或直接翻多）。"
+        f"規則說明（100% 籌碼，不含均線）：連續 <b>{c_days}</b> 個交易日盤後達標 → <b>次日開盤價</b>執行進出，每筆來回扣除 <b>{sim_res['cost_pct']:.2f}%</b> 摩擦成本。"
+        f"目前設定：做多 ≥ {l_in} 分進場、&lt; {l_out} 分出場（或直接翻空）；放空 ≤ {s_in} 分且中線趨勢 ≤ -10 進場、&gt; {s_out} 分回補（或直接翻多）。"
         "「賺賠比」＝平均獲利交易報酬 ÷ 平均虧損交易幅度（≥ 1.5 代表大賺小賠）。"
     )
 
@@ -1638,7 +1730,6 @@ def _compute_health_regimes(
 
     return bands, regimes
 
-
 st.markdown("### 📈 台股籌碼追蹤")
 open_ai_modal = False
 
@@ -1652,23 +1743,25 @@ if "active_stock" not in st.session_state:
 if "sort_mode" not in st.session_state:
     st.session_state["sort_mode"] = False
 if "show_bt_summary" not in st.session_state:
-    st.session_state["show_bt_summary"] = False
+    st.session_state["show_bt_summary"] = True
 if "subchart_mode" not in st.session_state:
     st.session_state["subchart_mode"] = "score"
 
-# --- 側邊欄：新增個股、統計區間與已存個股管理 ---
+# --- 側邊欄：新增個股、分點統計區間與已存個股管理（含波段狀態色點） ---
 with st.sidebar:
     st.header("🔍 新增個股")
     input_stock = st.text_input("輸入台股代號", value="", placeholder="輸入 4 碼上市櫃代號").strip()
     btn_add = st.button("➕ 新增 (2026/01/02起)", type="primary", width="stretch")
 
     st.divider()
-    st.subheader("📅 統計區間")
+    st.subheader("📅 分點統計區間")
+    st.caption("僅聯動「分點與主力動向」區間數據與收盤區間漲跌，不影響籌碼總分與波段燈號")
     range_type = st.radio(
         "選擇檢視範圍",
         options=["今日", "5日", "10日", "20日", "60日", "全部", "指定日期"],
         index=0,
         horizontal=True,
+        label_visibility="collapsed",
     )
 
     custom_start_str = "20260102"
@@ -1748,6 +1841,7 @@ with st.sidebar:
                 _compute_daily_health_cached.clear()
                 _get_snap_date_score_cached.clear()
                 _get_prev_complete_score_cached.clear()
+                _get_sidebar_swing_cached.clear()
                 prog.progress(1.0, text="全部滾動更新完成！")
                 st.rerun()
 
@@ -1786,15 +1880,30 @@ with st.sidebar:
                         save_stock_order(new_list, sync_github=False)
                         st.rerun()
         else:
+            st.markdown(
+                '<div class="sidebar-legend">🔴持多 🟢持空 ⚪空手 ｜ 🔺🔻🟡明日開盤訊號</div>',
+                unsafe_allow_html=True,
+            )
             for sid in saved_list:
                 col_s, col_del = st.columns([4.25, 0.75])
                 display_name = get_stock_display_label(sid)
                 score_txt = get_stock_sidebar_score(sid)
+                sw_info = get_stock_sidebar_swing(sid)
+                sw_dot = sw_info.get("sidebar_dot", "⚪")
+                sw_pending = bool(sw_info.get("has_pending", False))
+                sw_help = f"{sw_info.get('badge_label', '')}｜{sw_info.get('next_signal', '')}" if sw_info.get("valid") else "波段資料累積中"
                 with col_s:
                     is_current = (sid == st.session_state.get("active_stock"))
-                    btn_label = f":orange[**{score_txt}**] {display_name}"
-                    btn_key = f"sel_active_{sid}" if is_current else f"sel_{sid}"
-                    if st.button(btn_label, key=btn_key, width="stretch"):
+                    btn_label = f"{sw_dot} :orange[**{score_txt}**] {display_name}"
+                    if is_current and sw_pending:
+                        btn_key = f"sel_active_pending_{sid}"
+                    elif is_current:
+                        btn_key = f"sel_active_{sid}"
+                    elif sw_pending:
+                        btn_key = f"sel_pending_{sid}"
+                    else:
+                        btn_key = f"sel_{sid}"
+                    if st.button(btn_label, key=btn_key, help=sw_help, width="stretch"):
                         st.session_state["active_stock"] = sid
                         st.rerun()
                 with col_del:
@@ -1805,6 +1914,7 @@ with st.sidebar:
                             _compute_daily_health_cached.clear()
                             _get_snap_date_score_cached.clear()
                             _get_prev_complete_score_cached.clear()
+                            _get_sidebar_swing_cached.clear()
                             remaining = get_saved_stocks()
                             st.session_state["active_stock"] = remaining[0] if remaining else ""
                         st.rerun()
@@ -1840,6 +1950,7 @@ if target_stock:
             _compute_daily_health_cached.clear()
             _get_snap_date_score_cached.clear()
             _get_prev_complete_score_cached.clear()
+            _get_sidebar_swing_cached.clear()
             st.rerun()
 
     cache_key = _get_stock_cache_key(target_stock)
@@ -1924,11 +2035,10 @@ if target_stock:
         st.stop()
 
     display_close = float(df_price.iloc[-1]["close"])
-    display_close_label = "最新收盤價與區間漲跌" if valid_anchor_date == tw_today else f"{snap_rel_name}收盤價與區間漲跌"
+    display_close_label = "最新收盤價" if valid_anchor_date == tw_today else f"{snap_rel_name}收盤價"
     prior_rows = df_price_snap[df_price_snap["date"] < start_filter]
     base_close = float(prior_rows.iloc[-1]["close"]) if not prior_rows.empty else float(df_price.iloc[0]["close"])
     pct_change = ((display_close - base_close) / base_close * 100.0) if base_close else 0.0
-    pct_prefix = "區間漲跌："
 
     if pct_change > 0:
         pct_html = f'<span style="color:#ef5350; font-weight:700;">▲ {pct_change:+.2f}%</span>'
@@ -1970,6 +2080,76 @@ if target_stock:
     top3_names = analysis.get("top3_names", [])
     winner_brokers = analysis.get("winner_brokers") or []
 
+    # --- 提前計算每日籌碼健康分數與波段回測（供主診斷卡、主走勢圖與回測分頁 100% 同步） ---
+    bull_min = int(STRATEGY_PARAMS.get("bull_score_min", 60))
+    strong_bull_min = int(STRATEGY_PARAMS.get("strong_bull_score_min", 70))
+    bear_max = int(STRATEGY_PARAMS.get("bear_score_max", 30))
+    long_exit_default = int(STRATEGY_PARAMS.get("long_exit_score", 40))
+    short_exit_default = int(STRATEGY_PARAMS.get("short_exit_score", 50))
+
+    df_health = _compute_daily_health_cached(
+        stock_id=target_stock,
+        cache_key=cache_key,
+        _df_price_full=df_price_full,
+        _df_chips_full=df_chips_full,
+        _df_aux_full=df_aux_full,
+        _tdcc_history=tdcc_history_saved,
+        issued_lots=issued_lots_saved,
+    )
+    has_health_series = (not df_health.empty) and df_health["health_score"].notna().any()
+    has_aux_series = (
+        df_aux_full is not None
+        and (
+            ("margin_bal" in df_aux_full.columns and df_aux_full["margin_bal"].notna().any())
+            or ("sbl_bal" in df_aux_full.columns and df_aux_full["sbl_bal"].notna().any())
+        )
+    )
+
+    active_bull_in = int(st.session_state.get("bt_long_entry_std", bull_min))
+    raw_bull_out = int(st.session_state.get("bt_long_exit_std", long_exit_default))
+    active_bull_out = min(raw_bull_out, active_bull_in)
+    active_bear_in = int(st.session_state.get("bt_short_entry_std", bear_max))
+    raw_bear_out = int(st.session_state.get("bt_short_exit_std", short_exit_default))
+    active_bear_out = max(raw_bear_out, active_bear_in)
+    active_cost_pct = float(st.session_state.get("bt_cost_pct", 0.50))
+    active_confirm_days = int(st.session_state.get("bt_confirm_days", 2))
+    active_short_sl = float(st.session_state.get("bt_short_sl_pct", 0.0))
+
+    sim_res = (
+        simulate_swing_backtest(
+            df_price_full=df_price_full,
+            df_health=df_health,
+            long_entry=active_bull_in,
+            long_exit=raw_bull_out,
+            short_entry=active_bear_in,
+            short_exit=raw_bear_out,
+            round_trip_cost_pct=active_cost_pct,
+            confirm_days=active_confirm_days,
+            short_trend_max=-10,
+            short_stop_loss_pct=active_short_sl,
+        )
+        if has_health_series
+        else None
+    )
+
+    if valid_anchor_date != latest_trade_date and has_health_series:
+        df_h_snap = df_health[df_health["date"].astype(str) <= valid_anchor_date].reset_index(drop=True)
+        sim_res_hero = simulate_swing_backtest(
+            df_price_full=df_price_snap,
+            df_health=df_h_snap,
+            long_entry=active_bull_in,
+            long_exit=raw_bull_out,
+            short_entry=active_bear_in,
+            short_exit=raw_bear_out,
+            round_trip_cost_pct=active_cost_pct,
+            confirm_days=active_confirm_days,
+            short_trend_max=-10,
+            short_stop_loss_pct=active_short_sl,
+        )
+    else:
+        sim_res_hero = sim_res
+    swing_status = extract_swing_status(sim_res_hero)
+
     if broker_count == 0 and meta_saved.get("debug_notes"):
         st.warning(f"⚠️ 分點明細未取得（{'；'.join(meta_saved['debug_notes'])}）")
 
@@ -2010,14 +2190,8 @@ if target_stock:
         open_ai_modal = st.button("🤖 AI助理", key="btn_open_ai_modal", width="stretch", type="secondary")
 
     # =====================================================================
-    # 區塊一：核心決策總結看板（100% 籌碼｜趨勢 60% ＋ 動能 40%）
+    # 第一屏頂部：核心決策總結看板（整合收盤價、波段持倉燈號與價量背離警示）
     # =====================================================================
-    bull_min = int(STRATEGY_PARAMS.get("bull_score_min", 60))
-    strong_bull_min = int(STRATEGY_PARAMS.get("strong_bull_score_min", 70))
-    bear_max = int(STRATEGY_PARAMS.get("bear_score_max", 30))
-    long_exit_default = int(STRATEGY_PARAMS.get("long_exit_score", 40))
-    short_exit_default = int(STRATEGY_PARAMS.get("short_exit_score", 50))
-
     score_tip_html = (
         f"<b>100% 籌碼健康分數（0～100 分｜趨勢 60% ＋ 動能 40%｜不含技術面）</b><br>"
         "以 <b>50 分</b>為多空中性基準，分兩層累計加減（最高 ±50 分）：<br>"
@@ -2029,7 +2203,7 @@ if target_stock:
         "&nbsp;&nbsp;◦ 5 日集中度 (±4) ＋ 主力分點廣度比含外資共識 (±6)<br>"
         "&nbsp;&nbsp;◦ 融資四象限 (±5) ＋ 情境借券賣出 (±5；空頭背景回補不加分)<br>"
         "• <b>三、當日隔日沖灌水濾網（偏多時單向扣分）：</b>0 ～ -10 分<br>"
-        "<span style='color:#94a3b8;'>※ 投信下單已涵蓋於本土券商分點與集中度中，為免重複計分改於下方獨立追蹤。</span>"
+        "<span style='color:#94a3b8;'>※ 投信下單已涵蓋於本土券商分點與集中度中，為免重複計分改於分頁獨立追蹤。</span>"
         '<table class="tip-mini-tbl">'
         '  <thead><tr><th>分數區間</th><th>燈號狀態</th><th>籌碼含義</th></tr></thead>'
         '  <tbody>'
@@ -2049,6 +2223,24 @@ if target_stock:
     else:
         prev_btn_name = "前一日"
 
+    sw_cls_map = {"bull": "swing-bull", "bear": "swing-bear", "warn": "swing-warn", "info": "swing-info"}
+    sw_pill_cls = sw_cls_map.get(swing_status.get("badge_level", "info"), "swing-info")
+    sw_tip_attr = str(swing_status.get("next_signal", "")).replace('"', "&quot;")
+    sw_pill_html = (
+        f'<div class="swing-pill {sw_pill_cls}" title="{sw_tip_attr}">'
+        f'{swing_status.get("sidebar_dot", "⚪")} {swing_status.get("badge_label", "波段空手觀望")}'
+        f'</div>'
+    )
+    chip_dt_note = f"基準日：{valid_anchor_date}" if is_chip_complete else f"基準日：{valid_anchor_date}（結算中）"
+    hero_right_html = (
+        f'<div class="hero-right-box">'
+        f'  <div class="hero-price-lbl">{display_close_label}</div>'
+        f'  <div class="hero-price-val">{display_close:,.2f} <span style="font-size:0.86rem; font-weight:500; color:#94a3b8;">元</span></div>'
+        f'  <div class="hero-price-sub">區間漲跌：{pct_html}<br>{chip_dt_note}</div>'
+        f'  {sw_pill_html}'
+        f'</div>'
+    )
+
     conv_score = None
     if not is_chip_complete:
         missing_txt = "、".join(missing_chip_items)
@@ -2063,8 +2255,9 @@ if target_stock:
             f'  <div>'
             f'    <div class="hero-body-title">⏳ {valid_anchor_date} 籌碼尚未齊全，暫不計算當日分數</div>'
             f'    <div class="hero-body-desc">今日尚缺以下必備日頻籌碼，等待公布：<b style="color:#fbbf24;">{missing_txt}</b>。為避免缺漏項目以空值或 0 張計分造成誤判，待資料齊全並更新後再自動顯示總分與狀態定調。</div>'
-            f'    <div class="hero-body-action">💡 下方已公布之單項卡片（收盤價、投信、集保大戶等）照常顯示；如需檢視最新完整評分，請點擊上方「<b>{prev_btn_name}</b>」。</div>'
+            f'    <div class="hero-body-action">💡 已公布之單項資料照常顯示於下方分頁；如需檢視最新完整評分，請點擊上方「<b>{prev_btn_name}</b>」。</div>'
             f'  </div>'
+            f'  {hero_right_html}'
             f'</div>',
             unsafe_allow_html=True,
         )
@@ -2128,6 +2321,7 @@ if target_stock:
             f'    <div class="hero-body-desc">{scenario.get("desc", "")}</div>'
             f'    {sc_action_html}{breakdown_html}{badges_html}'
             f'  </div>'
+            f'  {hero_right_html}'
             f'</div>',
             unsafe_allow_html=True,
         )
@@ -2138,7 +2332,7 @@ if target_stock:
             strip_cls = "div-strip-bull" if alert_type == "bull" else ("div-strip-warn" if alert_type == "warn" else "div-strip-bear")
             raw_desc_lines = str(div_alert.get("desc", "")).split("<br>")
             compact_desc = raw_desc_lines[0] if raw_desc_lines else ""
-            full_tip_desc = str(div_alert.get("desc", "")) + "<br><span style='color:#94a3b8;'>（此項僅作價量對照參考，不參與籌碼健康評分）</span>"
+            full_tip_desc = str(div_alert.get("desc", "")) + "<br><span style='color:#94a3b8;'>（此項僅作價量背離警示，不參與純籌碼健康評分）</span>"
             st.markdown(
                 f'<div class="div-strip {strip_cls}">'
                 f'  <div><b>{div_alert["title"]}</b><span class="tip-wrap tip-down" style="margin:0 6px 0 4px;">ⓘ 詳情<span class="tip-box tip-box-wide">{full_tip_desc}</span></span>｜ {compact_desc}</div>'
@@ -2146,287 +2340,8 @@ if target_stock:
                 unsafe_allow_html=True,
             )
 
-    # --- 三大核心卡片 ---
-    ctrl5 = float(analysis.get("top3_5d_ctrl_pct", 0.0) or 0.0)
-    z5 = analysis.get("top3_5d_ctrl_z")
-    z_tip_html = build_z_tooltip_html(stock_title, ctrl5, z5)
-
-    raw_status_html = analysis.get("status_html", "N/A")
-    top3_period_net = int(analysis.get("top3_period_net", 0))
-    if "吃貨中" in raw_status_html:
-        if is_chip_complete and conv_score is not None and conv_score <= bear_max:
-            display_status_html = f'🟡 區間逆勢承接（{_span_num(top3_period_net)}｜整體籌碼偏發散）'
-        elif z5 is not None and abs(z5) < 1.0:
-            display_status_html = f'🟡 區間小幅買超（{_span_num(top3_period_net)}｜屬日常波動）'
-        else:
-            display_status_html = raw_status_html
-    else:
-        display_status_html = raw_status_html
-
-    wave_agg_info = analysis.get("wave_agg_info")
-    c1, c2, c3 = st.columns([2.3, 2.2, 1.2])
-    with c1:
-        sub_lines_c1 = list(analysis.get("main_force_sub_lines", []))
-        if not has_broker_today:
-            sub_lines_c1.append(f'<span style="color:#fbbf24;">⏳ 尚不含 {valid_anchor_date} 未公布之分點明細</span>')
-        sub_html = "".join([f'<div class="card-sub">{line}</div>' for line in sub_lines_c1])
-        st.markdown(f'<div class="summary-card"><div class="card-label">近 60 日最大波段分點主力（已濾除隔日沖）</div><div class="card-value">{analysis.get("main_force_html", "N/A")}</div>{sub_html}</div>', unsafe_allow_html=True)
-    with c2:
-        if not has_broker_today:
-            st.markdown(
-                f'<div class="summary-card">'
-                f'  <div class="card-label"><span>區間內三大波段主力狀態</span><span class="tip-wrap tip-down">ⓘ<span class="tip-box tip-box-wide">{z_tip_html}</span></span></div>'
-                f'  <div class="card-value" style="color:#94a3b8;">⏳ {valid_anchor_date} 主力分點待公布</div>'
-                f'  <div class="card-sub">{analysis.get("status_sub", "")}<br>待今日分點明細公布後自動更新，或點擊上方「{prev_btn_name}」檢視前日狀態</div>'
-                f'</div>',
-                unsafe_allow_html=True,
-            )
-        else:
-            flt5 = analysis.get("top3_5d_float_pct")
-            extra_stat_parts = [f"近5日控盤 {ctrl5:+.1f}%"]
-            if z5 is not None:
-                extra_stat_parts.append(f"Z:{z5:+.1f}σ")
-            if flt5 is not None:
-                extra_stat_parts.append(f"佔股本 {flt5:+.2f}%")
-            wave_agg_line = ""
-            if isinstance(wave_agg_info, dict):
-                w20_n = int(wave_agg_info.get("net_20d", 0) or 0)
-                w20_c = float(wave_agg_info.get("ctrl_20d_pct", 0.0) or 0.0)
-                w_cnt = int(wave_agg_info.get("broker_count", 0) or 0)
-                wave_agg_line = f'<br>🌐 全體波段({w_cnt}家) 20日 {_span_num(w20_n)}（控盤 {_span_ctrl(w20_c)}）'
-            status_sub_html = f'<div class="card-sub">{analysis.get("status_sub", "")}<br><span style="color:#cbd5e1;">{" ｜ ".join(extra_stat_parts)}</span>{wave_agg_line}</div>'
-            st.markdown(f'<div class="summary-card"><div class="card-label"><span>區間內三大波段主力狀態</span><span class="tip-wrap tip-down">ⓘ<span class="tip-box tip-box-wide">{z_tip_html}</span></span></div><div class="card-value">{display_status_html}</div>{status_sub_html}</div>', unsafe_allow_html=True)
-    with c3:
-        chip_dt_note = f"籌碼日：{valid_anchor_date}" if is_chip_complete else f"籌碼日：{valid_anchor_date}（結算中）"
-        st.markdown(f'<div class="summary-card"><div class="card-label">{display_close_label}</div><div class="card-value">{display_close:.2f} 元</div><div class="card-sub">{pct_prefix}{pct_html}<br>{chip_dt_note}</div></div>', unsafe_allow_html=True)
-
-    # --- 投信獨立追蹤列（今日未公布時自動沿用前一日統計並標記待公布，防連買賣歸零） ---
-    trust_info = analysis.get("trust_info")
-    if trust_info:
-        trust_tip = (
-            "投信下單分散於各大本土券商法人專戶中，其買賣流向已反映於分點明細與全市場集中度；"
-            "為避免重複計權，本區採獨立追蹤（不計入籌碼健康總分），專供監控投信連買賣動能與真實持股水位"
-            "（0.5%～5% 且 5 日／20 日同步買超時為認養加碼期，10% 以上須留意結帳賣壓）。"
-        )
-        t_is_pending = bool(trust_info.get("is_pending", False))
-        t_day_word = "前日" if t_is_pending else day_word
-        t_pend_dt = str(trust_info.get("pending_date", ""))
-        t_eff_dt = str(trust_info.get("date", ""))
-        t_pend_short = t_pend_dt[5:].replace("-", "/") if len(t_pend_dt) >= 10 else t_pend_dt
-        t_eff_short = t_eff_dt[5:].replace("-", "/") if len(t_eff_dt) >= 10 else t_eff_dt
-        pending_pill = (
-            f'<span class="trust-tag" style="color:#fcd34d; background:rgba(245,158,11,0.16); border:1px solid rgba(245,158,11,0.45);">'
-            f'⏳ {t_pend_short} 投信待公布（沿用 {t_eff_short}）</span>'
-            if t_is_pending else ""
-        )
-
-        phase = trust_info.get("phase") or {}
-        tier_style_map = {
-            "bull": ("#fca5a5", "rgba(239,83,80,0.14)", "rgba(239,83,80,0.45)"),
-            "warn": ("#fcd34d", "rgba(245,158,11,0.15)", "rgba(245,158,11,0.45)"),
-            "info": ("#cbd5e1", "#232a3b", "#334155"),
-        }
-        mom_style_map = {
-            "bull": ("#ef5350", "rgba(239,83,80,0.16)", "rgba(239,83,80,0.55)"),
-            "bear": ("#26a69a", "rgba(38,166,154,0.16)", "rgba(38,166,154,0.55)"),
-            "info": ("#94a3b8", "#232a3b", "#334155"),
-        }
-        t_col, t_bg, t_bd = tier_style_map.get(phase.get("tier_level", "info"), tier_style_map["info"])
-        m_col, m_bg, m_bd = mom_style_map.get(phase.get("momentum_level", "info"), mom_style_map["info"])
-        tier_pill = f'<span class="trust-tag" style="color:{t_col}; background:{t_bg}; border:1px solid {t_bd};">{phase.get("tier_label", "")}</span>' if phase.get("tier_label") else ""
-        mom_pill = f'<span class="trust-tag" style="color:{m_col}; background:{m_bg}; border:1px solid {m_bd};">{phase.get("momentum", "")}</span>' if phase.get("momentum") else ""
-        cost_seg = ""
-        if trust_info.get("cost", 0) > 0 and trust_info.get("pnl_pct") is not None:
-            p_val = trust_info["pnl_pct"]
-            p_col = "#ef5350" if p_val > 0 else ("#26a69a" if p_val < 0 else "#cbd5e1")
-            cost_seg = f'<span><span class="trust-lbl">60日均價</span><b style="color:#ffb74d;">{trust_info["cost"]:,.2f}</b> (<span style="color:{p_col}; font-weight:700;">{p_val:+.1f}%</span>)</span>'
-
-        st.markdown(
-            f'<div class="trust-bar">'
-            f'  <div class="trust-title">🏦 投信獨立追蹤<span class="tip-wrap tip-right">ⓘ<span class="tip-box">{trust_tip}</span></span>{pending_pill}{tier_pill}{mom_pill}</div>'
-            f'  <div class="trust-metrics-wrap">'
-            f'    <div class="trust-primary"><span>{_span_streak(trust_info["streak"])}</span><span style="color:#475569;">｜</span><span><span class="trust-lbl">近 5 日</span>{_span_num(trust_info.get("d5", 0))}</span></div>'
-            f'    <div class="trust-secondary"><span><span class="trust-lbl">{t_day_word}</span>{_span_num(trust_info["d1"])}</span><span><span class="trust-lbl">區間</span>{_span_num(trust_info["period"])}</span><span><span class="trust-lbl">近 20 日</span>{_span_num(trust_info["d20"])}</span><span><span class="trust-lbl">今年</span>{_span_num(trust_info["ytd"])}</span><span><span class="trust-lbl">控盤</span>{_span_ctrl(trust_info["ctrl_pct"])}</span>{cost_seg}</div>'
-            f'  </div>'
-            f'</div>',
-            unsafe_allow_html=True,
-        )
-
-    # --- 四大輔助籌碼儀表板 ---
-    st.markdown(
-        _render_aux_dashboard(
-            analysis.get("breadth_info"),
-            analysis.get("margin_info"),
-            analysis.get("sbl_info"),
-            analysis.get("tdcc_info"),
-            day_word=day_word,
-        ),
-        unsafe_allow_html=True,
-    )
-
-    # --- 全市場前 15 大籌碼集中度橫條 ---
-    conc_tip = (
-        "計算公式：（該區間全市場前 15 大買超分點總張數 － 前 15 大賣超分點總張數）÷ 區間總成交量 × 100%。"
-        "採區間歸戶重排口徑，並自動保存每日官方快照計算過去 60 個交易日的滾動 Z-Score 標準分數。"
-    )
-    st.markdown(
-        f'<div class="conc-panel">'
-        f'  <div class="conc-header"><div class="conc-title">📊 全市場前 15 大籌碼集中度<span class="tip-wrap tip-right">ⓘ<span class="tip-box">{conc_tip}</span></span><span class="conc-sub-tag">短中線全市場視角（基準日：{valid_anchor_date}）</span></div></div>'
-        f'  <div class="conc-grid">{_format_conc_card("近 5 日集中度", concentrations.get("d5", {}))}{_format_conc_card("近 10 日集中度", concentrations.get("d10", {}))}{_format_conc_card("近 20 日集中度", concentrations.get("d20", {}))}</div>'
-        f'</div>',
-        unsafe_allow_html=True,
-    )
-
-    # --- 籌碼結構 5 大狀態判讀矩陣 ---
-    matched_id = scenario.get("id", 0) if is_chip_complete else 0
-    with st.expander("📖 籌碼結構 5 大狀態判讀矩陣（100% 籌碼｜趨勢 60% ＋ 動能 40%）", expanded=False):
-        m_rows = []
-        for item in SCENARIO_MATRIX:
-            is_match = (item["id"] == matched_id)
-            row_cls, badge = "", ""
-            if is_match:
-                row_cls = "matrix-active-bull" if item["type"] == "bull" else ("matrix-active-bear" if item["type"] == "bear" else "matrix-active-neutral")
-                badge = '<br><span style="display:inline-block; margin-top:4px; padding:1px 6px; border-radius:4px; background:#f59e0b; color:#0f172a; font-weight:700; font-size:0.75rem;">👈 目前符合</span>'
-            aux_col_html = item.get("aux_cond", "")
-            if item.get("price_cond"):
-                aux_col_html = f'{aux_col_html}<br><span style="color:#94a3b8;">{item["price_cond"]}</span>' if aux_col_html else item["price_cond"]
-            m_rows.append(
-                f'<tr class="{row_cls}">'
-                f'  <td style="width:17%; font-weight:700;">{item["name"]}{badge}</td>'
-                f'  <td style="width:19%;">{item.get("main_cond", "")}</td>'
-                f'  <td style="width:19%;">{item.get("conc_cond", "")}</td>'
-                f'  <td style="width:20%;">{aux_col_html}</td>'
-                f'  <td style="width:25%;">{item.get("action", "")}</td>'
-                f'</tr>'
-            )
-        st.markdown(f'<table class="matrix-table"><thead><tr><th>籌碼結構狀態</th><th>全體波段分點合力（趨勢核心）</th><th>集中度與主力廣度</th><th>輔助籌碼與分數檢核</th><th>籌碼解讀與觀察重點</th></tr></thead><tbody>{"".join(m_rows)}</tbody></table>', unsafe_allow_html=True)
-
-    # --- 前三大波段券商分點主力明細、聰明錢雷達與排行榜 ---
-    if has_broker_today:
-        st.write("")
-        if top3_names:
-            top3_net_val = analysis.get("top3_period_net", 0)
-            top3_ctrl_val = analysis.get("top3_period_ctrl_pct", 0.0)
-            group_ctrl_tip = (
-                "<b>波段主力定義：</b>採近 60 個交易日淨買超前 3 大純券商分點，並透過週轉係數與隔日反手率自動過濾高頻隔日沖分點。<br><br>"
-                "<b>控盤率實戰標準：</b><br>"
-                "• <b>絕對值 &lt; 2%：</b>影響力一般，屬正常換手。<br>"
-                "• <b>絕對值 2% ～ 5%：</b>態度積極，或 Z-Score 達 ±1.0σ 以上。<br>"
-                "• <b>絕對值 &gt; 5%：</b>高度控盤，波段籌碼高度集中於這批主力。"
-            )
-            cost_inline = f' <span style="color:#64748b; margin:0 6px;">｜</span><span style="color:#cbd5e1;">合力成本：</span><b style="color:#ffb74d;">{analysis["top3_cost"]:,.2f} 元</b>' if analysis.get("top3_cost", 0) > 0 else ""
-            st.markdown(
-                f'<div class="top3-header-line">'
-                f'  <span>• 近 60 日三大波段主力（<b>{", ".join(top3_names)}</b>）本區間合計：{_span_num(top3_net_val)}</span>'
-                f'  <span style="color:#64748b; margin:0 6px;">｜</span>'
-                f'  <span style="color:#cbd5e1;">區間控盤率：</span>{_span_ctrl(top3_ctrl_val)}'
-                f'  {cost_inline}'
-                f'  <span class="tip-wrap tip-right">ⓘ<span class="tip-box">{group_ctrl_tip}</span></span>'
-                f'</div>',
-                unsafe_allow_html=True,
-            )
-
-        top3_rows = analysis.get("top3_rows", [])
-        if top3_rows:
-            ctrl_tip_text = "計算公式：該分點本區間淨買賣超張數 ÷ 本區間總成交量。滑鼠移到分點名稱可查看該分點的今年累計張數、週轉係數與歷史 20 日前瞻勝率。"
-            rows_html = []
-            for r in top3_rows:
-                tag_html = "".join([f'<span class="mf-tag-pill">{t}</span>' for t in (r.get("tags") or [])[:1]])
-                wr_txt = f"20日勝率 {r['win_rate']:.1f}%（均報 {r['avg_fwd_ret']:+.1f}%）" if r.get("win_rate") is not None else "勝率樣本累積中"
-                name_title = f"今年累計 {r['ytd']:+,} 張｜60日週轉係數 {r.get('churn_ratio', 0):.1f}x｜{wr_txt}"
-                rows_html.append(
-                    f'<div class="mf-row">'
-                    f'  <div class="mf-name" title="{name_title}">◦ {r["name"]} {tag_html}</div>'
-                    f'  <div class="mf-cell"><span class="mf-lbl">近 60 日</span>{_span_num(r["net_60d"])}</div>'
-                    f'  <div class="mf-cell"><span class="mf-lbl">本區間</span>{_span_num(r["period"])}</div>'
-                    f'  <div class="mf-cell"><span class="mf-lbl">{day_word}</span>{_span_num(r["d1"])}</div>'
-                    f'  <div class="mf-cell"><span class="mf-lbl">近 10 日</span>{_span_num(r["d10"])}</div>'
-                    f'  <div class="mf-cell"><span class="mf-lbl">近 20 日</span>{_span_num(r["d20"])}</div>'
-                    f'  <div class="mf-cell" style="justify-content:center;">{_span_streak(r["streak"])}</div>'
-                    f'  <div class="mf-cell"><span class="mf-lbl">控盤率<span class="tip-wrap tip-left">ⓘ<span class="tip-box">{ctrl_tip_text}</span></span></span>{_span_ctrl(r["ctrl_pct"])}</div>'
-                    f'</div>'
-                )
-            st.markdown(f'<div class="mf-list">{"".join(rows_html)}</div>', unsafe_allow_html=True)
-
-        if analysis.get("remark_md"):
-            st.markdown(analysis["remark_md"])
-
-        recent_10d_rising = analysis.get("recent_10d_rising") or {}
-        if winner_brokers or recent_10d_rising:
-            w_rows = "".join([
-                f'<tr><td><b>🏆 {w["name"]}</b></td><td style="text-align:right; color:#fbbf24; font-weight:700;">{w["win_rate"]:.0f}% ({w["buy_signals"]}次)</td><td style="text-align:right; color:#ef5350;">{w["avg_fwd_ret"]:+.1f}%</td><td style="text-align:right;">{_span_num(w["net_5d"], "")}</td><td style="text-align:right;">{_span_num(w["net_60d"], "")}</td></tr>'
-                for w in winner_brokers
-            ]) or '<tr><td colspan="5" style="color:#94a3b8;">目前歷史樣本尚無同時滿足 20 日勝率 ≥ 60% 且均報 ≥ +3% 之獨立贏家分點</td></tr>'
-
-            r10_rows = "".join([
-                f'<tr><td style="width:24px; color:#94a3b8;">#{i+1}</td><td><b>{k}</b>{" 🏆" if any("贏家" in t for t in broker_tags.get(k, [])) else ""}</td><td style="text-align:right; color:#ef5350; font-weight:700;">{v:+,} 張</td></tr>'
-                for i, (k, v) in enumerate(recent_10d_rising.items())
-            ]) or '<tr><td colspan="3" style="color:#94a3b8;">近 10 日無明顯波段新進買超分點</td></tr>'
-
-            st.markdown(
-                f'<div class="smart-grid">'
-                f'  <div class="smart-panel"><div class="smart-title"><span>🏆 歷史高勝率「贏家分點」雷達（獨立事件 20 日回測）</span><span style="font-size:0.74rem; color:#94a3b8;">已排除隔日沖</span></div><table class="rank-table"><thead><tr><th>分點名稱</th><th style="text-align:right;">20日勝率</th><th style="text-align:right;">均報酬</th><th style="text-align:right;">近5日(張)</th><th style="text-align:right;">近60日(張)</th></tr></thead><tbody>{w_rows}</tbody></table></div>'
-                f'  <div class="smart-panel"><div class="smart-title"><span>🚀 近 10 日新崛起波段分點（換手接棒追蹤）</span><span style="font-size:0.74rem; color:#94a3b8;">已排除隔日沖</span></div><table class="rank-table"><thead><tr><th colspan="3">近 10 日淨買超前 5 大波段分點</th></tr></thead><tbody>{r10_rows}</tbody></table></div>'
-                f'</div>',
-                unsafe_allow_html=True,
-            )
-
-        top_buyers_60d = analysis.get("top_buyers", {})
-        top_sellers_60d = analysis.get("top_sellers", {})
-        ytd_buyers = analysis.get("ytd_top_buyers", {})
-        ytd_sellers = analysis.get("ytd_top_sellers", {})
-        tracked_today_buyers = analysis.get("today_buyers", {})
-        tracked_today_sellers = analysis.get("today_sellers", {})
-
-        daily_mkt_map = meta_saved.get("daily_market_top5", {}) if isinstance(meta_saved, dict) else {}
-        mkt_snap = daily_mkt_map.get(valid_anchor_date) if isinstance(daily_mkt_map, dict) else None
-        has_mkt_top5 = isinstance(mkt_snap, dict) and bool(mkt_snap.get("buyers") or mkt_snap.get("sellers"))
-
-        short_dt = valid_anchor_date[5:] if len(valid_anchor_date) >= 10 else valid_anchor_date
-        if has_mkt_top5:
-            today_buyers = mkt_snap.get("buyers") or {}
-            today_sellers = mkt_snap.get("sellers") or {}
-            today_buy_title = f"🔴 {day_word}全市場買超前 5 大（{short_dt}）"
-            today_sell_title = f"🟢 {day_word}全市場賣超前 5 大（{short_dt}）"
-        else:
-            today_buyers = tracked_today_buyers
-            today_sellers = tracked_today_sellers
-            today_buy_title = f"🔴 {day_word}分點買超前 5 大（{short_dt}）"
-            today_sell_title = f"🟢 {day_word}分點賣超前 5 大（{short_dt}）"
-
-        if top_buyers_60d or top_sellers_60d or today_buyers or today_sellers:
-            st.write("")
-            col_rank_hdr, col_rank_mode = st.columns([3.5, 1.5])
-            with col_rank_hdr:
-                rank_cap = (
-                    "分點排行榜（左側為全市場單日真實前 5 大，純顯示不影響計分｜右側為追蹤波段池｜🏆＝歷史贏家｜⚡＝高頻隔日沖）"
-                    if has_mkt_top5
-                    else "分點排行榜（🏆＝歷史贏家分點｜⚡＝高頻隔日沖熱點；按「全部更新」後左側自動升級全市場單日前 5 大）"
-                )
-                st.caption(rank_cap)
-            with col_rank_mode:
-                rank_mode = st.radio("右側兩欄口徑", options=["近 60 日波段", "今年累計"], index=0, horizontal=True, label_visibility="collapsed")
-
-            right_buyers = top_buyers_60d if rank_mode == "近 60 日波段" else ytd_buyers
-            right_sellers = top_sellers_60d if rank_mode == "近 60 日波段" else ytd_sellers
-            right_lbl = "近 60 日" if rank_mode == "近 60 日波段" else "今年"
-
-            col_tb, col_ts, col_yb, col_ys = st.columns(4)
-            with col_tb:
-                st.markdown(_render_rank_table(today_buy_title, today_buyers, "#ef5350", f"{day_word}無淨買超分點", broker_tags), unsafe_allow_html=True)
-            with col_ts:
-                st.markdown(_render_rank_table(today_sell_title, today_sellers, "#26a69a", f"{day_word}無淨賣超分點", broker_tags), unsafe_allow_html=True)
-            with col_yb:
-                st.markdown(_render_rank_table(f"🔴 {right_lbl}分點買超前 5 大", right_buyers, "#ef5350", f"{right_lbl}無淨買超分點", broker_tags), unsafe_allow_html=True)
-            with col_ys:
-                st.markdown(_render_rank_table(f"🟢 {right_lbl}分點賣超前 5 大", right_sellers, "#26a69a", f"{right_lbl}無淨賣超分點", broker_tags), unsafe_allow_html=True)
-    else:
-        st.info(f"⏳ {valid_anchor_date} 主力分點明細尚未公布，待盤後分點資料更新後將自動顯示當日主力明細與買賣超排行榜；可先點擊上方「{prev_btn_name}」檢視前一日完整明細。")
-
-    st.divider()
-
     # =====================================================================
-    # 區塊二：股價（單色折線＋紅綠波段背景區）＋ 三合一可切換副圖
+    # 第一屏主視覺：股價、籌碼波段燈號、多空進出點與主力 VWAP 成本線走勢
     # =====================================================================
     st.markdown(f"#### 📉 {stock_title} 股價、籌碼波段燈號與主力 VWAP 成本線走勢")
 
@@ -2463,51 +2378,6 @@ if target_stock:
             key=ms_key,
         )
 
-    df_health = _compute_daily_health_cached(
-        stock_id=target_stock,
-        cache_key=cache_key,
-        _df_price_full=df_price_full,
-        _df_chips_full=df_chips_full,
-        _df_aux_full=df_aux_full,
-        _tdcc_history=tdcc_history_saved,
-        issued_lots=issued_lots_saved,
-    )
-    has_health_series = (not df_health.empty) and df_health["health_score"].notna().any()
-    has_aux_series = (
-        df_aux_full is not None
-        and (
-            ("margin_bal" in df_aux_full.columns and df_aux_full["margin_bal"].notna().any())
-            or ("sbl_bal" in df_aux_full.columns and df_aux_full["sbl_bal"].notna().any())
-        )
-    )
-
-    active_bull_in = int(st.session_state.get("bt_long_entry_std", bull_min))
-    raw_bull_out = int(st.session_state.get("bt_long_exit_std", long_exit_default))
-    active_bull_out = min(raw_bull_out, active_bull_in)
-    active_bear_in = int(st.session_state.get("bt_short_entry_std", bear_max))
-    raw_bear_out = int(st.session_state.get("bt_short_exit_std", short_exit_default))
-    active_bear_out = max(raw_bear_out, active_bear_in)
-    active_cost_pct = float(st.session_state.get("bt_cost_pct", 0.50))
-    active_confirm_days = int(st.session_state.get("bt_confirm_days", 2))
-    active_short_sl = float(st.session_state.get("bt_short_sl_pct", 0.0))
-
-    sim_res = (
-        simulate_swing_backtest(
-            df_price_full=df_price_full,
-            df_health=df_health,
-            long_entry=active_bull_in,
-            long_exit=raw_bull_out,
-            short_entry=active_bear_in,
-            short_exit=raw_bear_out,
-            round_trip_cost_pct=active_cost_pct,
-            confirm_days=active_confirm_days,
-            short_trend_max=-10,
-            short_stop_loss_pct=active_short_sl,
-        )
-        if has_health_series
-        else None
-    )
-
     c_opt1, c_opt2, c_opt3, c_opt4, c_opt5 = st.columns([0.95, 2.05, 1.05, 1.05, 1.05])
     with c_opt1:
         show_ma = st.checkbox("顯示 10/20MA", value=False, help="均線僅作主圖視覺對照，已完全排除於籌碼評分與回測之外")
@@ -2516,14 +2386,14 @@ if target_stock:
             f"籌碼波段燈號 (多≥{active_bull_in}/<{active_bull_out} · 空≤{active_bear_in}/>{active_bear_out})",
             value=bool(has_health_series),
             disabled=not bool(has_health_series),
-            help=f"模式 B 波段持倉區塊，與下方回測規則 100% 同步：站上 ≥{active_bull_in} 分持續亮紅底至跌破 <{active_bull_out} 分；跌破 ≤{active_bear_in} 分持續亮綠底至站上 >{active_bear_out} 分。",
+            help=f"模式 B 波段持倉區塊，與回測規則 100% 同步：連 {active_confirm_days} 日達標觸發，站上 ≥{active_bull_in} 分持續亮紅底至跌破 <{active_bull_out} 分；跌破 ≤{active_bear_in} 分且中線趨勢 ≤-10 持續亮綠底至站上 >{active_bear_out} 分。",
         )
     with c_opt3:
         show_trade_markers = st.checkbox(
             "顯示多空進出點",
             value=bool(has_health_series),
             disabled=not bool(has_health_series),
-            help="依下方多空門檻設定，在主圖標註每次次日開盤之做多／放空進出場價位與反手點位",
+            help="依波段模擬回測規則，在主圖標註每次做多／放空進出場與反手點位（標記視覺貼齊收盤線）",
         )
     with c_opt4:
         show_cost_60d = st.checkbox("60日波段成本", value=True, help="勾選顯示近 60 日主力 VWAP 波段成本線（橘色虛線）")
@@ -2546,9 +2416,12 @@ if target_stock:
             df_plot[chip_merge_cols] = df_plot[chip_merge_cols].fillna(0.0)
 
         if has_health_series:
-            df_plot = df_plot.merge(df_health[["date", "health_score", "sub_type"]], on="date", how="left")
+            h_merge_cols = [c for c in ["date", "health_score", "trend_score", "sub_type"] if c in df_health.columns]
+            df_plot = df_plot.merge(df_health[h_merge_cols], on="date", how="left")
+            if "trend_score" not in df_plot.columns:
+                df_plot["trend_score"] = float("nan")
         else:
-            df_plot["health_score"], df_plot["sub_type"] = float("nan"), ""
+            df_plot["health_score"], df_plot["trend_score"], df_plot["sub_type"] = float("nan"), float("nan"), ""
         if df_aux_full is not None and not df_aux_full.empty:
             aux_cols = [c for c in ["date", "margin_bal", "sbl_bal"] if c in df_aux_full.columns]
             if len(aux_cols) > 1:
@@ -2615,7 +2488,7 @@ if target_stock:
         if show_ma:
             fig.add_trace(go.Scatter(x=df_plot["date"], y=df_plot["ma10"], name="10MA", legend="legend", line=dict(color="rgba(56, 189, 248, 0.78)", width=1.3), hovertemplate="%{y:,.2f} 元<extra>10MA</extra>"), row=1, col=1, secondary_y=False)
             fig.add_trace(go.Scatter(x=df_plot["date"], y=df_plot["ma20"], name="20MA", legend="legend", line=dict(color="rgba(192, 132, 252, 0.85)", width=1.5), hovertemplate="%{y:,.2f} 元<extra>20MA</extra>"), row=1, col=1, secondary_y=False)
-        
+
         if show_cost_60d and cost_60d_series.notna().any():
             fig.add_trace(go.Scatter(x=df_plot["date"], y=cost_60d_series, name=f"{target_label} 60日成本", legend="legend", line=dict(color="#FF9100", width=2.2, dash="dash"), connectgaps=False, hovertemplate="%{y:,.2f} 元<extra>60日成本均價</extra>"), row=1, col=1, secondary_y=False)
         if show_cost_ytd and cost_ytd_series.notna().any():
@@ -2695,38 +2568,22 @@ if target_stock:
             exit_by_date = {t["exit_date"]: t for t in both_trades if not t.get("is_open", False)}
             close_by_date = dict(zip(df_plot["date"].astype(str), pd.to_numeric(df_plot["close"], errors="coerce")))
 
-            long_in_x, long_in_y, long_in_hover = [], [], []
-            short_in_x, short_in_y, short_in_hover = [], [], []
-            long_out_x, long_out_y, long_out_hover = [], [], []
-            short_out_x, short_out_y, short_out_hover = [], [], []
+            long_in_x, long_in_y = [], []
+            short_in_x, short_in_y = [], []
+            long_out_x, long_out_y = [], []
+            short_out_x, short_out_y = [], []
 
             for t in both_trades:
                 e_dt = t["entry_date"]
                 e_px = float(close_by_date.get(e_dt, t["entry_price"]))
-                e_sc = t["entry_score"]
                 t_no = t["no"]
-                prev_closed = exit_by_date.get(e_dt)
-                is_rev = (prev_closed is not None) and (prev_closed["no"] != t_no)
-
-                info_parts = []
-                if is_rev:
-                    rev_tag = "空翻多" if t["direction"] == "做多" else "多翻空"
-                    prev_dir = prev_closed["direction"]
-                    info_parts.append(f"{rev_tag}｜前筆{prev_dir} {prev_closed['net_ret_pct']:+.2f}%")
-                if t.get("is_open", False):
-                    info_parts.append(f"持倉中｜未實現 {t['net_ret_pct']:+.2f}%")
-                elif not is_rev:
-                    info_parts.append(f"筆次 #{t_no}")
-                extra_info = "；".join(info_parts)
 
                 if t["direction"] == "做多":
                     long_in_x.append(e_dt)
                     long_in_y.append(e_px)
-                    long_in_hover.append(f"開盤 {e_px:,.2f} 元｜觸發 {e_sc} 分（{extra_info}）")
                 else:
                     short_in_x.append(e_dt)
                     short_in_y.append(e_px)
-                    short_in_hover.append(f"開盤 {e_px:,.2f} 元｜觸發 {e_sc} 分（{extra_info}）")
 
                 if not t.get("is_open", False):
                     x_dt = t["exit_date"]
@@ -2734,16 +2591,12 @@ if target_stock:
                     is_direct_rev = (next_ent is not None) and (next_ent["no"] != t_no)
                     if not is_direct_rev:
                         x_px = float(close_by_date.get(x_dt, t["exit_price"]))
-                        ret_s = f"{t['net_ret_pct']:+.2f}%"
-                        reason_s = t.get("exit_reason", "")
                         if t["direction"] == "做多":
                             long_out_x.append(x_dt)
                             long_out_y.append(x_px)
-                            long_out_hover.append(f"開盤 {x_px:,.2f} 元｜淨報酬 {ret_s}（{reason_s}）")
                         else:
                             short_out_x.append(x_dt)
                             short_out_y.append(x_px)
-                            short_out_hover.append(f"開盤 {x_px:,.2f} 元｜淨報酬 {ret_s}（{reason_s}）")
 
             if long_in_x:
                 fig.add_trace(
@@ -2869,10 +2722,10 @@ if target_stock:
         d2_low = float(fig.layout.yaxis3.domain[0]) if (fig.layout.yaxis3 and fig.layout.yaxis3.domain) else 0.0
 
         fig.update_layout(
-            height=750,
+            height=740,
             template="plotly_dark",
             hovermode="x unified",
-            margin=dict(l=20, r=20, t=28, b=90),
+            margin=dict(l=20, r=20, t=24, b=90),
             legend=dict(orientation="h", yanchor="top", y=d1_low - 0.015, xanchor="left", x=0, bgcolor="rgba(0,0,0,0)"),
             legend2=dict(orientation="h", yanchor="top", y=d2_low - 0.075, xanchor="left", x=0, bgcolor="rgba(0,0,0,0)"),
         )
@@ -2896,90 +2749,449 @@ if target_stock:
                 st.session_state["subchart_mode"] = "credit"
                 st.rerun()
 
+    st.write("")
+
     # =====================================================================
-    # 區塊三：100% 籌碼波段進出模擬回測與門檻敏感度對照
+    # 下方三大深度分頁：分點與主力動向 ／ 信用、集保與籌碼結構 ／ 波段模擬回測
     # =====================================================================
-    if has_health_series:
-        st.divider()
-        col_bt_title, col_bt_toggle = st.columns([4.2, 1.15], vertical_alignment="bottom")
-        with col_bt_title:
-            st.markdown(f"#### 🧪 {stock_title} 籌碼波段進出模擬回測 (次日開盤進出)")
-        with col_bt_toggle:
-            toggle_lbl = "🔼 收合績效總表" if st.session_state["show_bt_summary"] else "🔽 展開績效總表"
-            if st.button(toggle_lbl, key="btn_toggle_bt_summary", width="stretch"):
-                st.session_state["show_bt_summary"] = not st.session_state["show_bt_summary"]
-                st.rerun()
+    tab_brokers, tab_structure, tab_backtest = st.tabs([
+        "📊 分點與主力動向",
+        "💳 信用、集保與籌碼結構",
+        "🧪 波段模擬回測",
+    ])
 
-        p_col1, p_col2, p_col3, p_col4, p_col5, p_col6, p_col7 = st.columns(7)
-        with p_col1:
-            bt_long_in = st.number_input("做多進場分數 (≥)", min_value=45, max_value=85, value=bull_min, step=5, key="bt_long_entry_std")
-        with p_col2:
-            bt_long_out = st.number_input("做多出場分數 (<)", min_value=25, max_value=70, value=long_exit_default, step=5, key="bt_long_exit_std")
-        with p_col3:
-            bt_short_in = st.number_input("放空進場分數 (≤)", min_value=15, max_value=50, value=bear_max, step=5, key="bt_short_entry_std")
-        with p_col4:
-            bt_short_out = st.number_input("放空出場分數 (>)", min_value=30, max_value=75, value=short_exit_default, step=5, key="bt_short_exit_std")
-        with p_col5:
-            round_trip_cost = st.number_input("來回交易成本 (%)", min_value=0.0, max_value=2.0, value=0.50, step=0.10, format="%.2f", help="單筆進出合計扣除之手續費與證交稅摩擦成本（預設 0.50%）", key="bt_cost_pct")
-        with p_col6:
-            bt_confirm_days = st.number_input("連續確認 (日)", min_value=1, max_value=5, value=2, step=1, help="連續 N 個交易日分數達標才執行進出，過濾單日鋸齒雜訊", key="bt_confirm_days")
-        with p_col7:
-            bt_short_sl = st.number_input("放空停損 (%)", min_value=0.0, max_value=30.0, value=0.0, step=2.0, format="%.0f", help="放空未實現虧損達此上限時次日開盤強制回補（0=關閉）", key="bt_short_sl_pct")    
+    # ---------------------------------------------------------------------
+    # 分頁一：合併後三大波段主力、投信獨立追蹤、贏家雷達、新崛起與排行榜
+    # ---------------------------------------------------------------------
+    with tab_brokers:
+        ctrl5 = float(analysis.get("top3_5d_ctrl_pct", 0.0) or 0.0)
+        z5 = analysis.get("top3_5d_ctrl_z")
+        flt5 = analysis.get("top3_5d_float_pct")
+        z_tip_html = build_z_tooltip_html(stock_title, ctrl5, z5)
+        wave_agg_info = analysis.get("wave_agg_info")
+        is_single_day_range = (range_type == "今日")
 
-        if (
-            sim_res is None
-            or (
-                int(bt_long_in),
-                int(bt_long_out),
-                int(bt_short_in),
-                int(bt_short_out),
-                float(round_trip_cost),
-                int(bt_confirm_days),
-                float(bt_short_sl),
+        raw_status_html = analysis.get("status_html", "N/A")
+        top3_period_net = int(analysis.get("top3_period_net", 0))
+        if "吃貨中" in raw_status_html:
+            if is_chip_complete and conv_score is not None and conv_score <= bear_max:
+                display_status_html = f'🟡 區間逆勢承接（{_span_num(top3_period_net)}｜整體籌碼偏發散）'
+            elif z5 is not None and abs(z5) < 1.0:
+                display_status_html = f'🟡 區間小幅買超（{_span_num(top3_period_net)}｜屬日常波動）'
+            else:
+                display_status_html = raw_status_html
+        else:
+            display_status_html = raw_status_html
+
+        if has_broker_today:
+            # --- 合併後的「近 60 日三大波段主力」統一面板（消除重複顯示） ---
+            top3_ctrl_val = float(analysis.get("top3_period_ctrl_pct", 0.0) or 0.0)
+            top3_cost_val = float(analysis.get("top3_cost", 0.0) or 0.0)
+            top3_pnl_val = analysis.get("top3_pnl_pct")
+            filtered_dt_list = analysis.get("filtered_day_traders") or []
+            top3_rows = analysis.get("top3_rows", [])
+
+            stat_parts = [f"區間控盤 {_span_ctrl(top3_ctrl_val)}", f"近5日控盤 {_span_ctrl(ctrl5)}"]
+            if z5 is not None:
+                stat_parts.append(f"Z: <b>{z5:+.1f}σ</b>")
+            if flt5 is not None:
+                stat_parts.append(f"佔股本 <b>{flt5:+.2f}%</b>")
+            if top3_cost_val > 0:
+                pnl_seg = f"（帳面 {_span_float(top3_pnl_val)}）" if top3_pnl_val is not None else ""
+                stat_parts.append(f"合力成本 <b style='color:#ffb74d;'>{top3_cost_val:,.2f} 元</b>{pnl_seg}")
+
+            meta_pills = []
+            if top3_names:
+                p1_name = analysis.get("primary_player") or top3_names[0]
+                p1_cost_v = float(analysis.get("primary_cost", 0.0) or 0.0)
+                p1_cost_seg = f" ｜ 單一均價 <b>{p1_cost_v:,.2f} 元</b>" if p1_cost_v > 0 else ""
+                meta_pills.append(f'<span class="mf-meta-pill">👑 最大主力：{analysis.get("main_force_html", p1_name)}{p1_cost_seg}</span>')
+            if isinstance(wave_agg_info, dict):
+                w20_n = int(wave_agg_info.get("net_20d", 0) or 0)
+                w20_c = float(wave_agg_info.get("ctrl_20d_pct", 0.0) or 0.0)
+                w_cnt = int(wave_agg_info.get("broker_count", 0) or 0)
+                meta_pills.append(f'<span class="mf-meta-pill">🌐 全體波段({w_cnt}家) 20日 {_span_num(w20_n)}（控盤 {_span_ctrl(w20_c)}）</span>')
+            if filtered_dt_list:
+                meta_pills.append(f'<span class="mf-meta-pill" style="color:#fcd34d;">⚡ 已過濾短沖：{", ".join(filtered_dt_list[:3])}</span>')
+
+            if top3_rows:
+                ctrl_tip_text = "計算公式：該分點本區間淨買賣超張數 ÷ 本區間總成交量。滑鼠移到分點名稱可查看今年累計張數、週轉係數與歷史 20 日前瞻勝率。"
+                row_cls = "mf-row mf-row-7col" if is_single_day_range else "mf-row"
+                rows_html = []
+                for r in top3_rows:
+                    tag_html = "".join([f'<span class="mf-tag-pill">{t}</span>' for t in (r.get("tags") or [])[:1]])
+                    wr_txt = f"20日勝率 {r['win_rate']:.1f}%（均報 {r['avg_fwd_ret']:+.1f}%）" if r.get("win_rate") is not None else "勝率樣本累積中"
+                    name_title = f"今年累計 {r['ytd']:+,} 張｜60日週轉係數 {r.get('churn_ratio', 0):.1f}x｜{wr_txt}"
+                    period_cell = "" if is_single_day_range else f'<div class="mf-cell"><span class="mf-lbl">本區間</span>{_span_num(r["period"])}</div>'
+                    rows_html.append(
+                        f'<div class="{row_cls}">'
+                        f'  <div class="mf-name" title="{name_title}">◦ {r["name"]} {tag_html}</div>'
+                        f'  <div class="mf-cell"><span class="mf-lbl">近 60 日</span>{_span_num(r["net_60d"])}</div>'
+                        f'  {period_cell}'
+                        f'  <div class="mf-cell"><span class="mf-lbl">{day_word}</span>{_span_num(r["d1"])}</div>'
+                        f'  <div class="mf-cell"><span class="mf-lbl">近 10 日</span>{_span_num(r["d10"])}</div>'
+                        f'  <div class="mf-cell"><span class="mf-lbl">近 20 日</span>{_span_num(r["d20"])}</div>'
+                        f'  <div class="mf-cell" style="justify-content:center;">{_span_streak(r["streak"])}</div>'
+                        f'  <div class="mf-cell"><span class="mf-lbl">控盤率<span class="tip-wrap tip-left">ⓘ<span class="tip-box">{ctrl_tip_text}</span></span></span>{_span_ctrl(r["ctrl_pct"])}</div>'
+                        f'</div>'
+                    )
+                mf_body_html = f'<div class="mf-list">{"".join(rows_html)}</div>'
+            else:
+                mf_body_html = '<div style="font-size:0.84rem; color:#94a3b8; padding:6px 4px;">近 60 日追蹤券商分點累計皆為淨賣超（無波段買超主力，屬偏空格局）。</div>'
+
+            st.markdown(
+                f'<div class="mf-panel">'
+                f'  <div class="mf-panel-head">'
+                f'    <div class="mf-panel-status">{display_status_html}<span class="tip-wrap tip-down">ⓘ<span class="tip-box tip-box-wide">{z_tip_html}</span></span></div>'
+                f'    <div class="mf-panel-stats">{" ｜ ".join(stat_parts)}</div>'
+                f'  </div>'
+                f'  <div class="mf-meta-row">{"".join(meta_pills)}</div>'
+                f'  {mf_body_html}'
+                f'</div>',
+                unsafe_allow_html=True,
             )
-            != (
-                active_bull_in,
-                raw_bull_out,
-                active_bear_in,
-                raw_bear_out,
-                active_cost_pct,
-                active_confirm_days,
-                active_short_sl,
+
+            if analysis.get("remark_md"):
+                st.markdown(analysis["remark_md"])
+        else:
+            st.info(f"⏳ {valid_anchor_date} 主力分點明細尚未公布，待盤後分點資料更新後將自動顯示當日主力明細與買賣超排行榜；可先點擊上方「{prev_btn_name}」檢視前一日完整明細。")
+
+        # --- 投信獨立追蹤列（今日模式自動隱藏重複的「區間」數值） ---
+        trust_info = analysis.get("trust_info")
+        if trust_info:
+            trust_tip = (
+                "投信下單分散於各大本土券商法人專戶中，其買賣流向已反映於分點明細與全市場集中度；"
+                "為避免重複計權，本區採獨立追蹤（不計入籌碼健康總分），專供監控投信連買賣動能與真實持股水位"
+                "（0.5%～5% 且 5 日／20 日同步買超時為認養加碼期，10% 以上須留意結帳賣壓）。"
             )
-        ):
-            sim_res = simulate_swing_backtest(
-                df_price_full=df_price_full,
-                df_health=df_health,
-                long_entry=int(bt_long_in),
-                long_exit=int(bt_long_out),
-                short_entry=int(bt_short_in),
-                short_exit=int(bt_short_out),
-                round_trip_cost_pct=float(round_trip_cost),
-                confirm_days=int(bt_confirm_days),
-                short_trend_max=-10,
-                short_stop_loss_pct=float(bt_short_sl),
+            t_is_pending = bool(trust_info.get("is_pending", False))
+            t_day_word = "前日" if t_is_pending else day_word
+            t_pend_dt = str(trust_info.get("pending_date", ""))
+            t_eff_dt = str(trust_info.get("date", ""))
+            t_pend_short = t_pend_dt[5:].replace("-", "/") if len(t_pend_dt) >= 10 else t_pend_dt
+            t_eff_short = t_eff_dt[5:].replace("-", "/") if len(t_eff_dt) >= 10 else t_eff_dt
+            pending_pill = (
+                f'<span class="trust-tag" style="color:#fcd34d; background:rgba(245,158,11,0.16); border:1px solid rgba(245,158,11,0.45);">'
+                f'⏳ {t_pend_short} 投信待公布（沿用 {t_eff_short}）</span>'
+                if t_is_pending else ""
             )
 
-        for warn_msg in (sim_res.get("param_warnings") or []):
-            st.warning(f"⚠️ 門檻設定提醒：{warn_msg}")
+            phase = trust_info.get("phase") or {}
+            tier_style_map = {
+                "bull": ("#fca5a5", "rgba(239,83,80,0.14)", "rgba(239,83,80,0.45)"),
+                "warn": ("#fcd34d", "rgba(245,158,11,0.15)", "rgba(245,158,11,0.45)"),
+                "info": ("#cbd5e1", "#232a3b", "#334155"),
+            }
+            mom_style_map = {
+                "bull": ("#ef5350", "rgba(239,83,80,0.16)", "rgba(239,83,80,0.55)"),
+                "bear": ("#26a69a", "rgba(38,166,154,0.16)", "rgba(38,166,154,0.55)"),
+                "info": ("#94a3b8", "#232a3b", "#334155"),
+            }
+            t_col, t_bg, t_bd = tier_style_map.get(phase.get("tier_level", "info"), tier_style_map["info"])
+            m_col, m_bg, m_bd = mom_style_map.get(phase.get("momentum_level", "info"), mom_style_map["info"])
+            tier_pill = f'<span class="trust-tag" style="color:{t_col}; background:{t_bg}; border:1px solid {t_bd};">{phase.get("tier_label", "")}</span>' if phase.get("tier_label") else ""
+            mom_pill = f'<span class="trust-tag" style="color:{m_col}; background:{m_bg}; border:1px solid {m_bd};">{phase.get("momentum", "")}</span>' if phase.get("momentum") else ""
+            cost_seg = ""
+            if trust_info.get("cost", 0) > 0 and trust_info.get("pnl_pct") is not None:
+                p_val = trust_info["pnl_pct"]
+                p_col = "#ef5350" if p_val > 0 else ("#26a69a" if p_val < 0 else "#cbd5e1")
+                cost_seg = f'<span><span class="trust-lbl">60日均價</span><b style="color:#ffb74d;">{trust_info["cost"]:,.2f}</b> (<span style="color:{p_col}; font-weight:700;">{p_val:+.1f}%</span>)</span>'
 
-        if st.session_state["show_bt_summary"]:
-            st.markdown(_render_swing_summary_html(sim_res), unsafe_allow_html=True)
+            period_trust_seg = "" if (is_single_day_range and not t_is_pending) else f'<span><span class="trust-lbl">區間</span>{_span_num(trust_info["period"])}</span>'
+            st.markdown(
+                f'<div class="trust-bar">'
+                f'  <div class="trust-title">🏦 投信獨立追蹤<span class="tip-wrap tip-right">ⓘ<span class="tip-box">{trust_tip}</span></span>{pending_pill}{tier_pill}{mom_pill}</div>'
+                f'  <div class="trust-metrics-wrap">'
+                f'    <div class="trust-primary"><span>{_span_streak(trust_info["streak"])}</span><span style="color:#475569;">｜</span><span><span class="trust-lbl">近 5 日</span>{_span_num(trust_info.get("d5", 0))}</span></div>'
+                f'    <div class="trust-secondary"><span><span class="trust-lbl">{t_day_word}</span>{_span_num(trust_info["d1"])}</span>{period_trust_seg}<span><span class="trust-lbl">近 20 日</span>{_span_num(trust_info["d20"])}</span><span><span class="trust-lbl">今年</span>{_span_num(trust_info["ytd"])}</span><span><span class="trust-lbl">控盤</span>{_span_ctrl(trust_info["ctrl_pct"])}</span>{cost_seg}</div>'
+                f'  </div>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
 
-        if sim_res.get("valid"):
-            strats = sim_res["strategies"]
-            with st.expander("📋 查看籌碼逐筆波段進出明細（含進出場日、次日開盤價、觸發分數與出場原因）", expanded=False):
-                strat_options = sim_res["strategy_order"]
-                sel_strat_key = st.radio(
-                    "選擇檢視策略明細",
-                    options=strat_options,
-                    format_func=lambda k: f"{strats[k]['label']}（{strats[k]['trade_count']} 筆）",
-                    index=0,
-                    horizontal=True,
-                    label_visibility="collapsed",
-                    key=f"trade_log_sel_{target_stock}",
+        if has_broker_today:
+            # --- 贏家分點雷達（含集體動向總結） ＋ 近 10 日新崛起（含雙重共振高亮） ---
+            recent_10d_rising = analysis.get("recent_10d_rising") or {}
+            if winner_brokers or recent_10d_rising:
+                winner_name_set = {w["name"] for w in winner_brokers}
+                rising_name_set = set(recent_10d_rising.keys())
+                resonance_names = [
+                    k for k in recent_10d_rising.keys()
+                    if (k in winner_name_set) or any("贏家" in t for t in broker_tags.get(k, []))
+                ]
+                resonance_set = set(resonance_names)
+
+                if winner_brokers:
+                    w_buy_cnt = sum(1 for w in winner_brokers if int(w.get("net_5d", 0) or 0) > 0)
+                    w_sell_cnt = sum(1 for w in winner_brokers if int(w.get("net_5d", 0) or 0) < 0)
+                    w_5d_sum = sum(int(w.get("net_5d", 0) or 0) for w in winner_brokers)
+                    w_60d_sum = sum(int(w.get("net_60d", 0) or 0) for w in winner_brokers)
+                    if w_buy_cnt > w_sell_cnt and w_5d_sum > 0:
+                        w_mood = '<span style="color:#fca5a5; font-weight:700;">🔥 贏家偏多集結</span>'
+                    elif w_sell_cnt > w_buy_cnt and w_5d_sum < 0:
+                        w_mood = '<span style="color:#80cbc4; font-weight:700;">⚠️ 贏家逢高調節</span>'
+                    else:
+                        w_mood = '<span style="color:#cbd5e1; font-weight:600;">⚪ 贏家多空分歧</span>'
+                    w_summary_html = (
+                        f'<div class="smart-summary">'
+                        f'  <span>集體動向（{len(winner_brokers)}家）：近 5 日 <b>{w_buy_cnt} 買 / {w_sell_cnt} 賣</b>（合計 {_span_num(w_5d_sum)}）｜ 60 日 {_span_num(w_60d_sum)}</span>'
+                        f'  {w_mood}'
+                        f'</div>'
+                    )
+                else:
+                    w_summary_html = ""
+
+                w_rows_list = []
+                for w in winner_brokers:
+                    is_res_w = w["name"] in rising_name_set
+                    tr_cls = ' class="resonance-row"' if is_res_w else ""
+                    res_tag = '<span class="res-pill-gold">⚡新崛起共振</span>' if is_res_w else ""
+                    w_rows_list.append(
+                        f'<tr{tr_cls}>'
+                        f'  <td><b>🏆 {w["name"]}</b>{res_tag}</td>'
+                        f'  <td style="text-align:right; color:#fbbf24; font-weight:700;">{w["win_rate"]:.0f}% ({w["buy_signals"]}次)</td>'
+                        f'  <td style="text-align:right; color:#ef5350;">{w["avg_fwd_ret"]:+.1f}%</td>'
+                        f'  <td style="text-align:right;">{_span_num(w["net_5d"], "")}</td>'
+                        f'  <td style="text-align:right;">{_span_num(w["net_60d"], "")}</td>'
+                        f'</tr>'
+                    )
+                w_rows = "".join(w_rows_list) or '<tr><td colspan="5" style="color:#94a3b8;">目前歷史樣本尚無同時滿足 20 日勝率 ≥ 60% 且均報 ≥ +3% 之獨立贏家分點</td></tr>'
+
+                if recent_10d_rising:
+                    r10_sum = sum(int(v) for v in recent_10d_rising.values())
+                    if resonance_names:
+                        r10_summary_html = (
+                            f'<div class="smart-summary" style="border-color:rgba(245,158,11,0.5); background:rgba(245,158,11,0.08);">'
+                            f'  <span style="color:#fde68a;">✨ <b>雙重共振 ({len(resonance_names)} 家)</b>：{", ".join(resonance_names[:3])} 同時為歷史贏家與近 10 日新進買盤</span>'
+                            f'</div>'
+                        )
+                    else:
+                        r10_summary_html = (
+                            f'<div class="smart-summary">'
+                            f'  <span>前 5 大新進買盤合計 {_span_num(r10_sum)}</span>'
+                            f'  <span style="color:#94a3b8;">暫無贏家重疊</span>'
+                            f'</div>'
+                        )
+                else:
+                    r10_summary_html = ""
+
+                r10_rows_list = []
+                for i, (k, v) in enumerate(recent_10d_rising.items()):
+                    is_res_r = k in resonance_set
+                    tr_cls = ' class="resonance-row"' if is_res_r else ""
+                    res_tag = '<span class="res-pill-gold">🏆雙重共振</span>' if is_res_r else ""
+                    r10_rows_list.append(
+                        f'<tr{tr_cls}>'
+                        f'  <td style="width:24px; color:#94a3b8;">#{i+1}</td>'
+                        f'  <td><b>{k}</b>{res_tag}</td>'
+                        f'  <td style="text-align:right; color:#ef5350; font-weight:700;">{v:+,} 張</td>'
+                        f'</tr>'
+                    )
+                r10_rows = "".join(r10_rows_list) or '<tr><td colspan="3" style="color:#94a3b8;">近 10 日無明顯波段新進買超分點</td></tr>'
+
+                st.markdown(
+                    f'<div class="smart-grid">'
+                    f'  <div class="smart-panel">'
+                    f'    <div class="smart-title"><span>🏆 歷史高勝率「贏家分點」雷達（獨立事件 20 日回測）</span><span style="font-size:0.74rem; color:#94a3b8;">已排除隔日沖</span></div>'
+                    f'    {w_summary_html}'
+                    f'    <table class="rank-table"><thead><tr><th>分點名稱</th><th style="text-align:right;">20日勝率</th><th style="text-align:right;">均報酬</th><th style="text-align:right;">近5日(張)</th><th style="text-align:right;">近60日(張)</th></tr></thead><tbody>{w_rows}</tbody></table>'
+                    f'  </div>'
+                    f'  <div class="smart-panel">'
+                    f'    <div class="smart-title"><span>🚀 近 10 日新崛起波段分點（換手接棒追蹤）</span><span style="font-size:0.74rem; color:#94a3b8;">已排除隔日沖</span></div>'
+                    f'    {r10_summary_html}'
+                    f'    <table class="rank-table"><thead><tr><th colspan="3">近 10 日淨買超前 5 大波段分點</th></tr></thead><tbody>{r10_rows}</tbody></table>'
+                    f'  </div>'
+                    f'</div>',
+                    unsafe_allow_html=True,
                 )
-                st.markdown(_render_trade_list_html(strats[sel_strat_key]["trades"]), unsafe_allow_html=True)
+
+            # --- 分點排行榜（明確區隔全市場單日真實前 5 大 vs 追蹤波段池） ---
+            top_buyers_60d = analysis.get("top_buyers", {})
+            top_sellers_60d = analysis.get("top_sellers", {})
+            ytd_buyers = analysis.get("ytd_top_buyers", {})
+            ytd_sellers = analysis.get("ytd_top_sellers", {})
+            tracked_today_buyers = analysis.get("today_buyers", {})
+            tracked_today_sellers = analysis.get("today_sellers", {})
+
+            daily_mkt_map = meta_saved.get("daily_market_top5", {}) if isinstance(meta_saved, dict) else {}
+            mkt_snap = daily_mkt_map.get(valid_anchor_date) if isinstance(daily_mkt_map, dict) else None
+            has_mkt_top5 = isinstance(mkt_snap, dict) and bool(mkt_snap.get("buyers") or mkt_snap.get("sellers"))
+
+            short_dt = valid_anchor_date[5:] if len(valid_anchor_date) >= 10 else valid_anchor_date
+            if has_mkt_top5:
+                today_buyers = mkt_snap.get("buyers") or {}
+                today_sellers = mkt_snap.get("sellers") or {}
+                today_buy_title = f"🔴 {day_word}全市場買超前 5 大（{short_dt}）"
+                today_sell_title = f"🟢 {day_word}全市場賣超前 5 大（{short_dt}）"
+            else:
+                today_buyers = tracked_today_buyers
+                today_sellers = tracked_today_sellers
+                today_buy_title = f"🔴 {day_word}追蹤池買超前 5 大（{short_dt}）"
+                today_sell_title = f"🟢 {day_word}追蹤池賣超前 5 大（{short_dt}）"
+
+            if top_buyers_60d or top_sellers_60d or today_buyers or today_sellers:
+                st.write("")
+                col_rank_hdr, col_rank_mode = st.columns([3.5, 1.5])
+                with col_rank_hdr:
+                    rank_cap = (
+                        f"分點排行榜（左側＝全市場單日真實前 5 大，純顯示不影響計分 ｜ 右側＝追蹤池 {broker_count} 家分點 ｜ 🏆＝歷史贏家 ｜ ⚡＝高頻隔日沖）"
+                        if has_mkt_top5
+                        else f"分點排行榜（追蹤池 {broker_count} 家分點 ｜ 🏆＝歷史贏家 ｜ ⚡＝高頻隔日沖；按「全部更新」後左側自動升級全市場單日前 5 大）"
+                    )
+                    st.caption(rank_cap)
+                with col_rank_mode:
+                    rank_mode = st.radio("右側兩欄口徑", options=["近 60 日波段", "今年累計"], index=0, horizontal=True, label_visibility="collapsed")
+
+                right_buyers = top_buyers_60d if rank_mode == "近 60 日波段" else ytd_buyers
+                right_sellers = top_sellers_60d if rank_mode == "近 60 日波段" else ytd_sellers
+                right_lbl = "近 60 日" if rank_mode == "近 60 日波段" else "今年"
+
+                col_tb, col_ts, col_yb, col_ys = st.columns(4)
+                with col_tb:
+                    st.markdown(_render_rank_table(today_buy_title, today_buyers, "#ef5350", f"{day_word}無淨買超分點", broker_tags), unsafe_allow_html=True)
+                with col_ts:
+                    st.markdown(_render_rank_table(today_sell_title, today_sellers, "#26a69a", f"{day_word}無淨賣超分點", broker_tags), unsafe_allow_html=True)
+                with col_yb:
+                    st.markdown(_render_rank_table(f"🔴 {right_lbl}追蹤池買超前 5 大", right_buyers, "#ef5350", f"{right_lbl}無淨買超分點", broker_tags), unsafe_allow_html=True)
+                with col_ys:
+                    st.markdown(_render_rank_table(f"🟢 {right_lbl}追蹤池賣超前 5 大", right_sellers, "#26a69a", f"{right_lbl}無淨賣超分點", broker_tags), unsafe_allow_html=True)
+
+    # ---------------------------------------------------------------------
+    # 分頁二：四大輔助籌碼儀表板、全市場集中度與 5 大狀態判讀矩陣
+    # ---------------------------------------------------------------------
+    with tab_structure:
+        st.markdown(
+            _render_aux_dashboard(
+                analysis.get("breadth_info"),
+                analysis.get("margin_info"),
+                analysis.get("sbl_info"),
+                analysis.get("tdcc_info"),
+                day_word=day_word,
+            ),
+            unsafe_allow_html=True,
+        )
+
+        conc_tip = (
+            "計算公式：（該區間全市場前 15 大買超分點總張數 － 前 15 大賣超分點總張數）÷ 區間總成交量 × 100%。"
+            "採區間歸戶重排口徑，並自動保存每日官方快照計算過去 60 個交易日的滾動 Z-Score 標準分數。"
+        )
+        st.markdown(
+            f'<div class="conc-panel">'
+            f'  <div class="conc-header"><div class="conc-title">📊 全市場前 15 大籌碼集中度<span class="tip-wrap tip-right">ⓘ<span class="tip-box">{conc_tip}</span></span><span class="conc-sub-tag">短中線全市場視角（基準日：{valid_anchor_date}）</span></div></div>'
+            f'  <div class="conc-grid">{_format_conc_card("近 5 日集中度", concentrations.get("d5", {}))}{_format_conc_card("近 10 日集中度", concentrations.get("d10", {}))}{_format_conc_card("近 20 日集中度", concentrations.get("d20", {}))}</div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+        matched_id = scenario.get("id", 0) if is_chip_complete else 0
+        with st.expander("📖 籌碼結構 5 大狀態判讀矩陣（100% 籌碼｜趨勢 60% ＋ 動能 40%）", expanded=False):
+            m_rows = []
+            for item in SCENARIO_MATRIX:
+                is_match = (item["id"] == matched_id)
+                row_cls, badge = "", ""
+                if is_match:
+                    row_cls = "matrix-active-bull" if item["type"] == "bull" else ("matrix-active-bear" if item["type"] == "bear" else "matrix-active-neutral")
+                    badge = '<br><span style="display:inline-block; margin-top:4px; padding:1px 6px; border-radius:4px; background:#f59e0b; color:#0f172a; font-weight:700; font-size:0.75rem;">👈 目前符合</span>'
+                aux_col_html = item.get("aux_cond", "")
+                if item.get("price_cond"):
+                    aux_col_html = f'{aux_col_html}<br><span style="color:#94a3b8;">{item["price_cond"]}</span>' if aux_col_html else item["price_cond"]
+                m_rows.append(
+                    f'<tr class="{row_cls}">'
+                    f'  <td style="width:17%; font-weight:700;">{item["name"]}{badge}</td>'
+                    f'  <td style="width:19%;">{item.get("main_cond", "")}</td>'
+                    f'  <td style="width:19%;">{item.get("conc_cond", "")}</td>'
+                    f'  <td style="width:20%;">{aux_col_html}</td>'
+                    f'  <td style="width:25%;">{item.get("action", "")}</td>'
+                    f'</tr>'
+                )
+            st.markdown(f'<table class="matrix-table"><thead><tr><th>籌碼結構狀態</th><th>全體波段分點合力（趨勢核心）</th><th>集中度與主力廣度</th><th>輔助籌碼與分數檢核</th><th>籌碼解讀與觀察重點</th></tr></thead><tbody>{"".join(m_rows)}</tbody></table>', unsafe_allow_html=True)
+
+    # ---------------------------------------------------------------------
+    # 分頁三：100% 籌碼波段進出模擬回測與逐筆進出明細
+    # ---------------------------------------------------------------------
+    with tab_backtest:
+        if has_health_series:
+            col_bt_title, col_bt_toggle = st.columns([4.2, 1.15], vertical_alignment="bottom")
+            with col_bt_title:
+                st.markdown(f"#### 🧪 {stock_title} 籌碼波段進出模擬回測（次日開盤進出）")
+            with col_bt_toggle:
+                toggle_lbl = "🔼 收合績效總表" if st.session_state["show_bt_summary"] else "🔽 展開績效總表"
+                if st.button(toggle_lbl, key="btn_toggle_bt_summary", width="stretch"):
+                    st.session_state["show_bt_summary"] = not st.session_state["show_bt_summary"]
+                    st.rerun()
+
+            p_col1, p_col2, p_col3, p_col4, p_col5, p_col6, p_col7 = st.columns(7)
+            with p_col1:
+                bt_long_in = st.number_input("做多進場分數 (≥)", min_value=45, max_value=85, value=bull_min, step=5, key="bt_long_entry_std")
+            with p_col2:
+                bt_long_out = st.number_input("做多出場分數 (<)", min_value=25, max_value=70, value=long_exit_default, step=5, key="bt_long_exit_std")
+            with p_col3:
+                bt_short_in = st.number_input("放空進場分數 (≤)", min_value=15, max_value=50, value=bear_max, step=5, key="bt_short_entry_std")
+            with p_col4:
+                bt_short_out = st.number_input("放空出場分數 (>)", min_value=30, max_value=75, value=short_exit_default, step=5, key="bt_short_exit_std")
+            with p_col5:
+                round_trip_cost = st.number_input("來回交易成本 (%)", min_value=0.0, max_value=2.0, value=0.50, step=0.10, format="%.2f", help="單筆進出合計扣除之手續費與證交稅摩擦成本（預設 0.50%）", key="bt_cost_pct")
+            with p_col6:
+                bt_confirm_days = st.number_input("連續確認 (日)", min_value=1, max_value=5, value=2, step=1, help="連續 N 個交易日分數達標才執行進出，過濾單日鋸齒雜訊", key="bt_confirm_days")
+            with p_col7:
+                bt_short_sl = st.number_input("放空停損 (%)", min_value=0.0, max_value=30.0, value=0.0, step=2.0, format="%.0f", help="放空未實現虧損達此上限時次日開盤強制回補（0=關閉）", key="bt_short_sl_pct")
+
+            if (
+                sim_res is None
+                or (
+                    int(bt_long_in),
+                    int(bt_long_out),
+                    int(bt_short_in),
+                    int(bt_short_out),
+                    float(round_trip_cost),
+                    int(bt_confirm_days),
+                    float(bt_short_sl),
+                )
+                != (
+                    active_bull_in,
+                    raw_bull_out,
+                    active_bear_in,
+                    raw_bear_out,
+                    active_cost_pct,
+                    active_confirm_days,
+                    active_short_sl,
+                )
+            ):
+                sim_res = simulate_swing_backtest(
+                    df_price_full=df_price_full,
+                    df_health=df_health,
+                    long_entry=int(bt_long_in),
+                    long_exit=int(bt_long_out),
+                    short_entry=int(bt_short_in),
+                    short_exit=int(bt_short_out),
+                    round_trip_cost_pct=float(round_trip_cost),
+                    confirm_days=int(bt_confirm_days),
+                    short_trend_max=-10,
+                    short_stop_loss_pct=float(bt_short_sl),
+                )
+
+            for warn_msg in (sim_res.get("param_warnings") or []):
+                st.warning(f"⚠️ 門檻設定提醒：{warn_msg}")
+
+            if st.session_state["show_bt_summary"]:
+                st.markdown(_render_swing_summary_html(sim_res), unsafe_allow_html=True)
+
+            if sim_res.get("valid"):
+                strats = sim_res["strategies"]
+                with st.expander("📋 查看籌碼逐筆波段進出明細（含進出場日、次日開盤價、觸發分數與出場原因）", expanded=True):
+                    strat_options = sim_res["strategy_order"]
+                    sel_strat_key = st.radio(
+                        "選擇檢視策略明細",
+                        options=strat_options,
+                        format_func=lambda k: f"{strats[k]['label']}（{strats[k]['trade_count']} 筆）",
+                        index=0,
+                        horizontal=True,
+                        label_visibility="collapsed",
+                        key=f"trade_log_sel_{target_stock}",
+                    )
+                    st.markdown(_render_trade_list_html(strats[sel_strat_key]["trades"]), unsafe_allow_html=True)
+        else:
+            st.info("目前有效評分交易日樣本不足（需滿 20 日暖身期），尚無法進行籌碼波段模擬回測。")
 
     # --- 觸發右上角 AI 助理彈窗 ---
     if open_ai_modal:
