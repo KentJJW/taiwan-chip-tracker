@@ -1210,7 +1210,7 @@ def evaluate_chip_scenario(
         sc_id = 1
         sc_type = "bull"
         sub_type = "波段強多共振"
-        title = f"🔥 純籌碼狀態：1. 波段趨勢強多共振（≥{strong_bull_min} 分）"
+        title = f"🔥 籌碼結構：1. 波段趨勢強多共振（≥{strong_bull_min} 分）"
         desc = f"{summary_prefix}，中線波段趨勢（{trend_score:+d}）與短線動能（{momentum_score:+d}）同步偏多。"
         action = "趨勢與動能高度共振，屬籌碼最紮實的主升鎖碼格局。"
     elif conviction_score <= bear_max or (trend_score <= -12 and conviction_score < 45):
@@ -1218,30 +1218,30 @@ def evaluate_chip_scenario(
         sc_type = "bear"
         sub_type = "波段全面發散"
         if conviction_score <= bear_max:
-            title = f"🟢 純籌碼狀態：5. 波段全面發散（≤{bear_max} 分｜大戶撤退）"
+            title = f"🟢 籌碼結構：5. 波段全面發散（≤{bear_max} 分｜大戶撤退）"
         else:
-            title = f"🟢 純籌碼狀態：5. 波段全面發散（中線趨勢重挫 {trend_score:+d}｜大戶撤退）"
+            title = f"🟢 籌碼結構：5. 波段全面發散（中線趨勢重挫 {trend_score:+d}｜大戶撤退）"
         desc = f"{summary_prefix}，中線趨勢（{trend_score:+d}）與短線動能（{momentum_score:+d}）明顯偏空發散。"
         action = "波段主力持續撤離且籌碼流向散戶，整體籌碼結構偏空。"
     elif few_holding_up or trend_mom_conflict or heavy_dt_distortion:
         sc_id = 4
         sc_type = "neutral"
         sub_type = "籌碼分歧"
-        title = "⚡ 純籌碼狀態：4. 籌碼分歧（趨勢動能衝突／少數硬撐）"
+        title = "⚡ 籌碼結構：4. 籌碼分歧（趨勢動能衝突／少數硬撐）"
         desc = f"{summary_prefix}，但中線趨勢（{trend_score:+d}）與短線動能（{momentum_score:+d}）或隔日沖存在明顯矛盾。"
         action = "表面集中度與全體波段共識不一致，須提防少數主力硬撐失敗或隔日沖短線獲利了結。"
     elif conviction_score >= bull_min:
         sc_id = 2
         sc_type = "bull"
         sub_type = "偏多吸籌"
-        title = f"📈 純籌碼狀態：2. 偏多吸籌／沉澱區（{bull_min}～{strong_bull_min - 1} 分）"
+        title = f"📈 籌碼結構：2. 偏多吸籌／沉澱區（{bull_min}～{strong_bull_min - 1} 分）"
         desc = f"{summary_prefix}，整體籌碼偏向大戶端集中（趨勢 {trend_score:+d} ／ 動能 {momentum_score:+d}）。"
         action = "波段籌碼結構偏多且尚未過熱，可持續觀察集中度與外資廣度是否續強。"
     else:
         sc_id = 3
         sc_type = "neutral"
         sub_type = "籌碼中性"
-        title = f"⚪ 純籌碼狀態：3. 籌碼中性／換手觀望（{bear_max + 1}～{bull_min - 1} 分）"
+        title = f"⚪ 籌碼結構：3. 籌碼中性／換手觀望（{bear_max + 1}～{bull_min - 1} 分）"
         desc = f"{summary_prefix}，多空力道大致平衡（趨勢 {trend_score:+d} ／ 動能 {momentum_score:+d}）。"
         action = "大資金尚未展現單邊波段傾向，宜等待全體波段分點庫存方向表態。"
 
