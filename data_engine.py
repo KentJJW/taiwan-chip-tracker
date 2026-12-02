@@ -30,6 +30,8 @@ from strategy import (
     evaluate_trust_phase,
     evaluate_chip_scenario,
     evaluate_divergence_alert,
+    simulate_swing_backtest,
+    extract_swing_status,
     compute_score_backtest,  # noqa: F401
     build_z_tooltip_html,  # noqa: F401
 )
@@ -1885,30 +1887,20 @@ def analyze_main_force(
     rolling_5d_ctrl_series = (rolling_5d_net / rolling_5d_vol) * 100.0
     top3_5d_ctrl_z = compute_rolling_zscore(rolling_5d_ctrl_series, window=z_win, min_periods=15)
 
+    price_1d_pct = 0.0
+    if len(full_price) >= 2:
+        close_now_1d = float(full_price.iloc[-1]["close"])
+        close_prev_1d = float(full_price.iloc[-2]["close"])
+        price_1d_pct = ((close_now_1d - close_prev_1d) / close_prev_1d * 100.0) if close_prev_1d > 0 else 0.0
+
     price_5d_pct = 0.0
     if len(full_price) >= 5:
         close_now = float(full_price.iloc[-1]["close"])
         close_5d_ago = float(full_price.iloc[-6]["close"]) if len(full_price) >= 6 else float(full_price.iloc[0]["close"])
         price_5d_pct = ((close_now - close_5d_ago) / close_5d_ago * 100.0) if close_5d_ago > 0 else 0.0
 
+    top3_1d = int(round(top3_daily_series.iloc[-1])) if len(top3_daily_series) >= 1 else 0
     c5_pct = conc_out.get("d5", {}).get("pct")
-    divergence_alert = (
-        evaluate_divergence_alert(
-            price_5d_pct=price_5d_pct,
-            top3_5d=top3_5d,
-            top3_5d_ctrl_pct=top3_5d_ctrl_pct,
-            latest_close=latest_close_full,
-            top3_5d_amount_ntd=top3_5d_amount_ntd,
-            top3_5d_ctrl_z=top3_5d_ctrl_z,
-            conc_5d=c5_pct,
-            trust_info=trust_info,
-            margin_info=margin_info,
-            sbl_info=sbl_info,
-            wave_agg_info=wave_agg_info,
-        )
-        if completeness["is_complete"]
-        else None
-    )
 
     scenario = evaluate_chip_scenario(
         top3_5d=top3_5d,
@@ -1943,6 +1935,28 @@ def analyze_main_force(
         scenario["is_incomplete"] = False
         scenario["missing_items"] = []
 
+    divergence_alert = (
+        evaluate_divergence_alert(
+            price_5d_pct=price_5d_pct,
+            top3_5d=top3_5d,
+            top3_5d_ctrl_pct=top3_5d_ctrl_pct,
+            latest_close=latest_close_full,
+            top3_5d_amount_ntd=top3_5d_amount_ntd,
+            top3_5d_ctrl_z=top3_5d_ctrl_z,
+            conc_5d=c5_pct,
+            trust_info=trust_info,
+            margin_info=margin_info,
+            sbl_info=sbl_info,
+            wave_agg_info=wave_agg_info,
+            price_1d_pct=price_1d_pct,
+            conviction_score=scenario.get("conviction_score"),
+            top3_1d=top3_1d,
+            day_trade_info=day_trade_info,
+        )
+        if completeness["is_complete"]
+        else None
+    )
+
     top3_rows = []
     for name in top3_names:
         prof = profiles[name]
@@ -1968,11 +1982,15 @@ def analyze_main_force(
     sorted_period = period_sum.sort_values(ascending=False)
     top_buy_text = f"**{sorted_period.index[0]}**（{_fmt_md_num(int(round(sorted_period.iloc[0])))}）" if sorted_period.iloc[0] > 0 else "無"
     top_sell_text = f"**{sorted_period.index[-1]}**（{_fmt_md_num(int(round(sorted_period.iloc[-1])))}）" if sorted_period.iloc[-1] < 0 else "無"
+    top3_pnl_pct = round((latest_close_full - top3_cost) / top3_cost * 100.0, 2) if (top3_cost > 0 and top3_inv > 0) else None
 
     return {
         "completeness": completeness,
         "main_force_html": main_force_html,
         "main_force_sub_lines": main_force_sub_lines,
+        "primary_player": primary_player,
+        "primary_cost": p1_cost if (p1_cost > 0 and p1_inv > 0) else 0.0,
+        "filtered_day_traders": filtered_dt,
         "status_html": status_html,
         "status_sub": status_sub,
         "divergence_alert": divergence_alert,
@@ -1988,8 +2006,9 @@ def analyze_main_force(
         "top3_5d_ctrl_z": top3_5d_ctrl_z,
         "top3_5d_float_pct": top3_5d_float_pct,
         "top3_cost": top3_cost if top3_inv > 0 else 0.0,
+        "top3_pnl_pct": top3_pnl_pct,
         "top3_rows": top3_rows,
-        "remark_md": f"- 💡 備註：本檢視區間分點買超第一名為 {top_buy_text} ｜ 分點賣超第一名為 {top_sell_text}",
+        "remark_md": f"- 💡 備註：追蹤池（{len(pure_broker_cols)} 家分點）本檢視區間買超第一名為 {top_buy_text} ｜ 賣超第一名為 {top_sell_text}",
         "trust_info": trust_info,
         "breadth_info": breadth_info,
         "broker_diff_info": None,
@@ -2940,7 +2959,7 @@ def update_stock_database(stock_id: str, incremental_days: int = None, sync_gith
     df_chips.to_csv(chips_path, index=False, encoding="utf-8-sig")
     df_aux.to_csv(aux_path, index=False, encoding="utf-8-sig")
 
-    # 11. 產出摘要並持久化 tracked_brokers 與 daily_market_top5
+    # 11. 產出摘要並持久化 tracked_brokers、daily_market_top5 與波段持倉狀態
     meta = analyze_main_force(
         df_price,
         df_chips,
@@ -2952,6 +2971,30 @@ def update_stock_database(stock_id: str, incremental_days: int = None, sync_gith
         tdcc_history=tdcc_history,
         issued_lots=issued_lots,
     )
+    try:
+        df_health_meta = compute_daily_health_scores(
+            df_price_full=df_price,
+            df_chips_full=df_chips,
+            df_aux_full=df_aux,
+            tdcc_history=tdcc_history,
+            issued_lots=issued_lots,
+        )
+        sim_meta = simulate_swing_backtest(
+            df_price_full=df_price,
+            df_health=df_health_meta,
+            long_entry=int(STRATEGY_PARAMS.get("bull_score_min", 60)),
+            long_exit=int(STRATEGY_PARAMS.get("long_exit_score", 40)),
+            short_entry=int(STRATEGY_PARAMS.get("bear_score_max", 30)),
+            short_exit=int(STRATEGY_PARAMS.get("short_exit_score", 50)),
+            round_trip_cost_pct=0.5,
+            confirm_days=2,
+            short_trend_max=-10,
+            short_stop_loss_pct=0.0,
+        )
+        meta["swing_status"] = extract_swing_status(sim_meta)
+    except Exception:
+        meta["swing_status"] = extract_swing_status(None)
+
     meta["stock_id"] = stock_id
     meta["stock_name"] = stock_name
     meta["ticker_suffix"] = active_suffix or ""
