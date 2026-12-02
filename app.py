@@ -1742,8 +1742,6 @@ if "active_stock" not in st.session_state:
     st.session_state["active_stock"] = saved_list[0] if saved_list else "6488"
 if "sort_mode" not in st.session_state:
     st.session_state["sort_mode"] = False
-if "show_bt_summary" not in st.session_state:
-    st.session_state["show_bt_summary"] = True
 if "subchart_mode" not in st.session_state:
     st.session_state["subchart_mode"] = "score"
 
@@ -2575,7 +2573,6 @@ if target_stock:
         if show_trade_markers and isinstance(sim_res, dict) and sim_res.get("valid"):
             both_trades = (sim_res.get("strategies", {}).get("both_pure") or {}).get("trades") or []
             entry_by_date = {t["entry_date"]: t for t in both_trades}
-            exit_by_date = {t["exit_date"]: t for t in both_trades if not t.get("is_open", False)}
             close_by_date = dict(zip(df_plot["date"].astype(str), pd.to_numeric(df_plot["close"], errors="coerce")))
 
             long_in_x, long_in_y = [], []
@@ -2771,7 +2768,7 @@ if target_stock:
     ])
 
     # ---------------------------------------------------------------------
-    # 分頁一：合併後三大波段主力、投信獨立追蹤、贏家雷達、新崛起與排行榜
+    # 分頁一：合併後三大波段主力、投信獨立追蹤、分點排行榜、贏家雷達與新崛起
     # ---------------------------------------------------------------------
     with tab_brokers:
         ctrl5 = float(analysis.get("top3_5d_ctrl_pct", 0.0) or 0.0)
@@ -2794,7 +2791,7 @@ if target_stock:
             display_status_html = raw_status_html
 
         if has_broker_today:
-            # --- 合併後的「近 60 日三大波段主力」統一面板（消除重複顯示） ---
+            # --- 合併後的「近 60 日三大波段主力」統一面板 ---
             top3_ctrl_val = float(analysis.get("top3_period_ctrl_pct", 0.0) or 0.0)
             top3_cost_val = float(analysis.get("top3_cost", 0.0) or 0.0)
             top3_pnl_val = analysis.get("top3_pnl_pct")
@@ -2955,7 +2952,14 @@ if target_stock:
                     )
                     st.caption(rank_cap)
                 with col_rank_mode:
-                    rank_mode = st.radio("右側兩欄口徑", options=["近 60 日波段", "今年累計"], index=0, horizontal=True, label_visibility="collapsed")
+                    rank_mode = st.radio(
+                        "右側兩欄口徑",
+                        options=["近 60 日波段", "今年累計"],
+                        index=0,
+                        horizontal=True,
+                        label_visibility="collapsed",
+                        key="rank_mode_radio",
+                    )
 
                 right_buyers = top_buyers_60d if rank_mode == "近 60 日波段" else ytd_buyers
                 right_sellers = top_sellers_60d if rank_mode == "近 60 日波段" else ytd_sellers
@@ -3066,57 +3070,6 @@ if target_stock:
                     f'</div>',
                     unsafe_allow_html=True,
                 )
-
-            # --- 分點排行榜（明確區隔全市場單日真實前 5 大 vs 追蹤波段池） ---
-            top_buyers_60d = analysis.get("top_buyers", {})
-            top_sellers_60d = analysis.get("top_sellers", {})
-            ytd_buyers = analysis.get("ytd_top_buyers", {})
-            ytd_sellers = analysis.get("ytd_top_sellers", {})
-            tracked_today_buyers = analysis.get("today_buyers", {})
-            tracked_today_sellers = analysis.get("today_sellers", {})
-
-            daily_mkt_map = meta_saved.get("daily_market_top5", {}) if isinstance(meta_saved, dict) else {}
-            mkt_snap = daily_mkt_map.get(valid_anchor_date) if isinstance(daily_mkt_map, dict) else None
-            has_mkt_top5 = isinstance(mkt_snap, dict) and bool(mkt_snap.get("buyers") or mkt_snap.get("sellers"))
-
-            short_dt = valid_anchor_date[5:] if len(valid_anchor_date) >= 10 else valid_anchor_date
-            if has_mkt_top5:
-                today_buyers = mkt_snap.get("buyers") or {}
-                today_sellers = mkt_snap.get("sellers") or {}
-                today_buy_title = f"🔴 {day_word}全市場買超前 5 大（{short_dt}）"
-                today_sell_title = f"🟢 {day_word}全市場賣超前 5 大（{short_dt}）"
-            else:
-                today_buyers = tracked_today_buyers
-                today_sellers = tracked_today_sellers
-                today_buy_title = f"🔴 {day_word}追蹤池買超前 5 大（{short_dt}）"
-                today_sell_title = f"🟢 {day_word}追蹤池賣超前 5 大（{short_dt}）"
-
-            if top_buyers_60d or top_sellers_60d or today_buyers or today_sellers:
-                st.write("")
-                col_rank_hdr, col_rank_mode = st.columns([3.5, 1.5])
-                with col_rank_hdr:
-                    rank_cap = (
-                        f"分點排行榜（左側＝全市場單日真實前 5 大，純顯示不影響計分 ｜ 右側＝追蹤池 {broker_count} 家分點 ｜ 🏆＝歷史贏家 ｜ ⚡＝高頻隔日沖）"
-                        if has_mkt_top5
-                        else f"分點排行榜（追蹤池 {broker_count} 家分點 ｜ 🏆＝歷史贏家 ｜ ⚡＝高頻隔日沖；按「全部更新」後左側自動升級全市場單日前 5 大）"
-                    )
-                    st.caption(rank_cap)
-                with col_rank_mode:
-                    rank_mode = st.radio("右側兩欄口徑", options=["近 60 日波段", "今年累計"], index=0, horizontal=True, label_visibility="collapsed")
-
-                right_buyers = top_buyers_60d if rank_mode == "近 60 日波段" else ytd_buyers
-                right_sellers = top_sellers_60d if rank_mode == "近 60 日波段" else ytd_sellers
-                right_lbl = "近 60 日" if rank_mode == "近 60 日波段" else "今年"
-
-                col_tb, col_ts, col_yb, col_ys = st.columns(4)
-                with col_tb:
-                    st.markdown(_render_rank_table(today_buy_title, today_buyers, "#ef5350", f"{day_word}無淨買超分點", broker_tags), unsafe_allow_html=True)
-                with col_ts:
-                    st.markdown(_render_rank_table(today_sell_title, today_sellers, "#26a69a", f"{day_word}無淨賣超分點", broker_tags), unsafe_allow_html=True)
-                with col_yb:
-                    st.markdown(_render_rank_table(f"🔴 {right_lbl}追蹤池買超前 5 大", right_buyers, "#ef5350", f"{right_lbl}無淨買超分點", broker_tags), unsafe_allow_html=True)
-                with col_ys:
-                    st.markdown(_render_rank_table(f"🟢 {right_lbl}追蹤池賣超前 5 大", right_sellers, "#26a69a", f"{right_lbl}無淨賣超分點", broker_tags), unsafe_allow_html=True)
 
     # ---------------------------------------------------------------------
     # 分頁二：四大輔助籌碼儀表板、全市場集中度與 5 大狀態判讀矩陣
