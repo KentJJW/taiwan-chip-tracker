@@ -1192,58 +1192,156 @@ def evaluate_chip_scenario(
     )
     heavy_dt_distortion = dt_score <= -6
 
-    c5_txt = f"{c5:+.1f}%" if c5 is not None else "N/A"
-    c10_txt = f"{c10:+.1f}%" if c10 is not None else "N/A"
-    c20_txt = f"{c20:+.1f}%" if c20 is not None else "N/A"
-    b5_txt = f"主力廣度 {b5_pct:.0f}%" if breadth_valid and b5_pct is not None else "主力廣度累積中"
-    if wave_20d_net is not None and wave_20d_ctrl is not None:
-        ma_txt = "站上20日均線" if wave_above_ma20 is True else ("跌破20日均線" if wave_above_ma20 is False else "貼近均線")
-        wave_txt = f"全體波段分點 20 日合計 {wave_20d_net:+,} 張（控盤 {wave_20d_ctrl:+.1f}%／庫存{ma_txt}）"
-    else:
-        wave_txt = f"三大波段主力近 5 日淨額 {top3_5d:+,} 張（控盤 {top3_5d_ctrl_pct:+.1f}%）"
+    long_exit_min = int(p.get("long_exit_score", 40))
+    short_exit_max = int(p.get("short_exit_score", 50))
 
-    summary_prefix = (
-        f"{wave_txt}；全市場集中度 5/10/20 日分別為 {c5_txt} / {c10_txt} / {c20_txt}，{b5_txt}"
+    # --- 動態拆解「籌碼分數」主要加減分因子 ---
+    trend_parts = []
+    if wave_20d_net is not None and wave_20d_ctrl is not None:
+        ma_seg = "且庫存站上均線" if wave_above_ma20 is True else ("且庫存跌破均線" if wave_above_ma20 is False else "")
+        if trend_wave_score >= 6:
+            trend_parts.append(f"全體波段分點 20 日買超 {wave_20d_net:+,} 張（控盤 {wave_20d_ctrl:+.1f}%）{ma_seg}（{trend_wave_score:+d}）")
+        elif trend_wave_score <= -6:
+            trend_parts.append(f"全體波段分點 20 日賣超 {wave_20d_net:+,} 張（控盤 {wave_20d_ctrl:+.1f}%）{ma_seg}（{trend_wave_score:+d}）")
+        elif trend_wave_score != 0:
+            dir_w = "偏多承接" if trend_wave_score > 0 else "溫和調節"
+            trend_parts.append(f"全體波段分點 20 日{dir_w} {wave_20d_net:+,} 張（{trend_wave_score:+d}）")
+    elif trend_wave_score != 0:
+        dir_t3 = "買超" if top3_5d >= 0 else "賣超"
+        trend_parts.append(f"三大波段主力近 5 日{dir_t3} {top3_5d:+,} 張（{trend_wave_score:+d}）")
+
+    if trend_conc_score >= 3:
+        trend_parts.append(f"10/20 日集中度同步偏多（{trend_conc_score:+d}）")
+    elif trend_conc_score <= -3:
+        trend_parts.append(f"10/20 日集中度同步轉負（{trend_conc_score:+d}）")
+    elif trend_conc_score != 0:
+        trend_parts.append(f"10/20 日集中度{'微偏多' if trend_conc_score > 0 else '微偏空'}（{trend_conc_score:+d}）")
+
+    if tdcc_score >= 3:
+        trend_parts.append(f"集保大戶增持（{tdcc_score:+d}）")
+    elif tdcc_score <= -3:
+        trend_parts.append(f"集保大戶流出（{tdcc_score:+d}）")
+
+    mom_parts = []
+    if few_holding_up and b5_pct is not None:
+        mom_parts.append(f"主力廣度僅 {b5_pct:.0f}% 呈現少數硬撐（{breadth_score:+d}）")
+    elif breadth_score >= 4 and b5_pct is not None:
+        mom_parts.append(f"主力廣度達 {b5_pct:.0f}% 齊買（{breadth_score:+d}）")
+    elif breadth_score <= -4 and b5_pct is not None:
+        mom_parts.append(f"主力廣度僅 {b5_pct:.0f}% 集體撤退（{breadth_score:+d}）")
+    elif abs(conc5_score) >= 2 and c5 is not None:
+        mom_parts.append(f"5 日集中度 {c5:+.1f}%（{conc5_score:+d}）")
+
+    if margin_quadrant == 1:
+        mom_parts.append(f"主力融資點火（{margin_score:+d}）")
+    elif margin_quadrant == 2:
+        mom_parts.append(f"散戶融資過熱（{margin_score:+d}）")
+    elif margin_quadrant == 3:
+        mom_parts.append(f"融資清洗（{margin_score:+d}）")
+    elif margin_quadrant == 4:
+        mom_parts.append(f"融資退場發散（{margin_score:+d}）")
+
+    if sbl_mode == "bull_cover":
+        mom_parts.append(f"借券空單回補（{sbl_score:+d}）")
+    elif sbl_mode == "bear_surge":
+        mom_parts.append(f"借券空單加壓（{sbl_score:+d}）")
+
+    dt_tail = (
+        f"，惟當日隔日沖佔量 {dt_vol_pct:.1f}% 扣減 {abs(dt_score)} 分"
+        if dt_score < 0
+        else ("，融資／借券與隔日沖目前無明顯干擾" if mom_credit_sbl_score == 0 else "，且無隔日沖灌水")
     )
 
+    if heavy_dt_distortion:
+        pre_dt_score = int(max(0, min(100, raw_before_dt)))
+        hold_seg = f"，加上主力廣度僅 {b5_pct:.0f}% 呈現少數硬撐（{breadth_score:+d}）" if (few_holding_up and b5_pct is not None) else ""
+        desc = (
+            f"原本中線趨勢（{trend_score:+d}）與短線動能（{momentum_score:+d}）合計可達 {pre_dt_score} 分，"
+            f"但因當日隔日沖買超佔量 {dt_vol_pct:.1f}%（{dt_score:+d}）{hold_seg}，將總分拉低至 {conviction_score} 分。"
+        )
+    elif trend_score >= 4 and momentum_score >= 4:
+        all_p = (trend_parts[:2] + mom_parts[:2]) or [f"趨勢 {trend_score:+d}、動能 {momentum_score:+d}"]
+        desc = f"中線波段鎖碼（{trend_score:+d}）與短線動能（{momentum_score:+d}）同步加分——{'、'.join(all_p)}{dt_tail}。"
+    elif trend_score <= -4 and momentum_score <= -4:
+        all_p = (trend_parts[:2] + mom_parts[:2]) or [f"趨勢 {trend_score:+d}、動能 {momentum_score:+d}"]
+        dt_bear_tail = f"；另因隔日沖佔量 {dt_vol_pct:.1f}% 再扣 {abs(dt_score)} 分" if dt_score < 0 else ""
+        desc = f"中線波段撤離（{trend_score:+d}）與短線動能偏空（{momentum_score:+d}）同步扣分——{'、'.join(all_p)}{dt_bear_tail}。"
+    elif (trend_score >= 5 and momentum_score <= -4) or (trend_score <= -5 and momentum_score >= 4):
+        all_p = (trend_parts[:2] + mom_parts[:2])
+        detail_seg = f"——{'、'.join(all_p)}" if all_p else ""
+        if trend_score > 0:
+            desc = f"中線波段偏多（{trend_score:+d}）與短線動能偏空（{momentum_score:+d}）互相拉扯{detail_seg}{dt_tail}。"
+        else:
+            desc = f"中線波段偏空（{trend_score:+d}）與短線動能偏多（{momentum_score:+d}）互相抵銷{detail_seg}{dt_tail}。"
+    elif abs(trend_score) >= 6:
+        detail_seg = f"——{'、'.join(trend_parts[:2])}" if trend_parts else ""
+        mom_word = "僅微偏多" if momentum_score > 0 else ("僅微偏空" if momentum_score < 0 else "持平")
+        if trend_score < 0:
+            desc = f"扣分主要來自中線波段撤離（{trend_score:+d}）{detail_seg}；短線動能{mom_word}（{momentum_score:+d}）{dt_tail}。"
+        else:
+            desc = f"加分主要來自中線波段吸籌（{trend_score:+d}）{detail_seg}；短線動能{mom_word}（{momentum_score:+d}）{dt_tail}。"
+    elif abs(momentum_score) >= 5:
+        detail_seg = f"——{'、'.join(mom_parts[:2])}" if mom_parts else ""
+        tr_word = "略偏多" if trend_score > 0 else ("略偏空" if trend_score < 0 else "持平")
+        if momentum_score > 0:
+            desc = f"加分主要來自短線動能轉強（{momentum_score:+d}）{detail_seg}；中線波段趨勢{tr_word}（{trend_score:+d}）{dt_tail}。"
+        else:
+            desc = f"扣分主要來自短線動能轉弱（{momentum_score:+d}）{detail_seg}；中線波段趨勢{tr_word}（{trend_score:+d}）{dt_tail}。"
+    else:
+        all_p = (trend_parts[:1] + mom_parts[:1])
+        detail_seg = f"（{'、'.join(all_p)}）" if all_p else ""
+        desc = f"中線趨勢（{trend_score:+d}）與短線動能（{momentum_score:+d}）力道溫和且多空互抵{detail_seg}{dt_tail}。"
+
+    # --- 判定 5 大籌碼結構與「籌碼格局」解讀 ---
     if conviction_score >= strong_bull_min and trend_score > 0 and (not few_holding_up):
         sc_id = 1
         sc_type = "bull"
         sub_type = "波段強多共振"
         title = f"🔥 籌碼結構：1. 波段趨勢強多共振（≥{strong_bull_min} 分）"
-        desc = f"{summary_prefix}，中線波段趨勢（{trend_score:+d}）與短線動能（{momentum_score:+d}）同步偏多。"
-        action = "趨勢與動能高度共振，屬籌碼最紮實的主升鎖碼格局。"
+        if margin_quadrant == 3 or sbl_mode == "bull_cover":
+            action = f"屬「大戶齊心、散戶／空單退場」的主升鎖碼格局。中短線資金方向高度一致、結構紮實，在籌碼分數未跌破波段出場線（<{long_exit_min}）前皆維持偏多視角。"
+        else:
+            action = f"屬「趨勢與動能同步點火」的主升鎖碼格局。全體波段分點與市場集中度高度共振，在籌碼分數未跌破波段出場線（<{long_exit_min}）前皆維持偏多視角。"
     elif conviction_score <= bear_max or (trend_score <= -12 and conviction_score < 45):
         sc_id = 5
         sc_type = "bear"
         sub_type = "波段全面發散"
         if conviction_score <= bear_max:
             title = f"🟢 籌碼結構：5. 波段全面發散（≤{bear_max} 分｜大戶撤退）"
+            action = f"屬「中短線同步潰散」的空方發散格局。波段主力持續撤離且籌碼流向散戶，在籌碼分數未回升突破空方出場線（>{short_exit_max}）與主力止賣前，整體結構明顯不利多方。"
         else:
             title = f"🟢 籌碼結構：5. 波段全面發散（中線趨勢重挫 {trend_score:+d}｜大戶撤退）"
-        desc = f"{summary_prefix}，中線趨勢（{trend_score:+d}）與短線動能（{momentum_score:+d}）明顯偏空發散。"
-        action = "波段主力持續撤離且籌碼流向散戶，整體籌碼結構偏空。"
+            action = f"屬「中線走空、短線暫歇」的發散格局。雖然總分 {conviction_score} 尚在中性區間，但中線趨勢已達重挫警戒（{trend_score:+d}），代表大戶仍在撤退而非築底，須等波段分點停止倒貨、庫存重返 20 日均線後再看止穩。"
     elif few_holding_up or trend_mom_conflict or heavy_dt_distortion:
         sc_id = 4
         sc_type = "neutral"
         sub_type = "籌碼分歧"
         title = "⚡ 籌碼結構：4. 籌碼分歧（趨勢動能衝突／少數硬撐）"
-        desc = f"{summary_prefix}，但中線趨勢（{trend_score:+d}）與短線動能（{momentum_score:+d}）或隔日沖存在明顯矛盾。"
-        action = "表面集中度與全體波段共識不一致，須提防少數主力硬撐失敗或隔日沖短線獲利了結。"
+        if heavy_dt_distortion:
+            action = f"屬「隔日沖拉抬灌水」的短線失真格局。當日隔日沖佔量達 {dt_vol_pct:.1f}%，表面買盤缺乏波段大戶跟進，須提防隔日開高倒貨賣壓。"
+        elif few_holding_up:
+            action = "屬「表面集中、多數偷跑」的少數硬撐格局。僅少數分點撐住買盤，多數追蹤波段大戶實為調節，須提防單一主力撐盤失敗後的回吐風險。"
+        elif trend_score > 0 and momentum_score < 0:
+            action = "屬「中線偏多、短線遇壓」的震盪換手格局。波段大戶庫存結構仍在，但短線動能轉弱調節，宜觀察回檔時波段分點是否續守均線。"
+        else:
+            action = "屬「中線偏空、短線反彈」的背離格局。雖有短線資金進場拉抬，但中線波段分點尚未翻多，須防反彈遇壓再遭逢高調節。"
     elif conviction_score >= bull_min:
         sc_id = 2
         sc_type = "bull"
         sub_type = "偏多吸籌"
         title = f"📈 籌碼結構：2. 偏多吸籌／沉澱區（{bull_min}～{strong_bull_min - 1} 分）"
-        desc = f"{summary_prefix}，整體籌碼偏向大戶端集中（趨勢 {trend_score:+d} ／ 動能 {momentum_score:+d}）。"
-        action = "波段籌碼結構偏多且尚未過熱，可持續觀察集中度與外資廣度是否續強。"
+        action = f"屬「大資金穩步吸籌、尚未過熱」的偏多沉澱格局。中線庫存與集中度逐步往大戶端靠攏，若後續主力廣度與集中度續擴，有望進一步轉強進入強多共振區（≥{strong_bull_min}）。"
     else:
         sc_id = 3
         sc_type = "neutral"
         sub_type = "籌碼中性"
         title = f"⚪ 籌碼結構：3. 籌碼中性／換手觀望（{bear_max + 1}～{bull_min - 1} 分）"
-        desc = f"{summary_prefix}，多空力道大致平衡（趨勢 {trend_score:+d} ／ 動能 {momentum_score:+d}）。"
-        action = "大資金尚未展現單邊波段傾向，宜等待全體波段分點庫存方向表態。"
+        if trend_score <= -4:
+            action = "屬「中性偏弱、整理觀望」的換手格局。多空力道大致平衡但中線波段略偏調節，宜靜待全體波段分點重新轉買表態。"
+        elif trend_score >= 4:
+            action = f"屬「中性偏多、蓄勢待發」的換手格局。中線波段分點略占上風但短線動能尚未點火，可追蹤籌碼分數是否突破做多門檻（≥{bull_min}）。"
+        else:
+            action = "屬「多空平衡、量縮換手」的中性整理格局。大資金尚未展現單邊波段傾向，宜靜待全體波段分點庫存方向表態。"
 
     return {
         "id": sc_id,
