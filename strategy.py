@@ -635,22 +635,98 @@ def evaluate_divergence_alert(
     margin_info: dict | None = None,
     sbl_info: dict | None = None,
     wave_agg_info: dict | None = None,
+    price_1d_pct: float = 0.0,
+    conviction_score: int | None = None,
+    top3_1d: int | None = None,
+    day_trade_info: dict | None = None,
 ) -> dict | None:
     """價量籌碼背離視覺警示條（純視覺參考，不介入純籌碼健康分數計算）"""
     _ = (latest_close, trust_info, margin_info, sbl_info)
     p = STRATEGY_PARAMS
     amt_ok = (top3_5d_amount_ntd == 0.0) or (abs(top3_5d_amount_ntd) >= p["top3_min_amount_ntd"] * 0.5)
 
+    agg_1d = wave_agg_info.get("net_1d") if isinstance(wave_agg_info, dict) else None
     agg_5d = wave_agg_info.get("net_5d") if isinstance(wave_agg_info, dict) else None
     agg_bull_ok = True if agg_5d is None else (agg_5d > 0)
     agg_bear_ok = True if agg_5d is None else (agg_5d < 0)
 
+    dt_vol_pct = float((day_trade_info or {}).get("dt_vol_pct", 0.0) or 0.0)
+    dt_buyers = (day_trade_info or {}).get("dt_buyers") or []
+
+    # 1. 當日急拉但籌碼偏空／主力倒貨／隔日沖灌水（誘多出貨警訊）
+    if price_1d_pct >= 3.0 and conviction_score is not None and conviction_score <= 40:
+        trap_reasons = []
+        if top3_1d is not None and top3_1d < 0:
+            trap_reasons.append(f"三大波段主力趁拉高倒貨 {top3_1d:+,} 張")
+        if agg_1d is not None and agg_1d < 0:
+            trap_reasons.append(f"全體波段分點同步賣超 {agg_1d:+,} 張")
+        if dt_vol_pct >= p["dt_today_vol_warn_pct"]:
+            dt_who = f"（{'、'.join(dt_buyers[:2])}）" if dt_buyers else ""
+            trap_reasons.append(f"隔日沖買超佔量 {dt_vol_pct:.1f}%{dt_who}")
+
+        if trap_reasons or conviction_score <= p["bear_score_max"]:
+            reason_txt = "；".join(trap_reasons) if trap_reasons else "中線波段分點仍處發散撤離狀態"
+            return {
+                "type": "warn",
+                "title": "⚠️ 急拉籌碼背離（主力調節／隔日沖拉抬）",
+                "desc": (
+                    f"當日股價大漲 {price_1d_pct:+.2f}%，但籌碼健康分數僅 {conviction_score} 分（{reason_txt}）。"
+                    "<br>屬短線拉抬但波段大戶趁機調節結構，須嚴防隔日開高倒貨與追高套牢風險。"
+                ),
+            }
+
+    # 2. 近 5 日價漲籌碼散（空方頂背離）
+    if (
+        price_5d_pct >= 3.0
+        and (top3_5d < 0 or (agg_5d is not None and agg_5d < 0))
+        and agg_bear_ok
+        and (
+            (conc_5d is not None and conc_5d <= -p["conc_mod_pct"])
+            or (conviction_score is not None and conviction_score <= 35)
+        )
+    ):
+        conc_seg = f"且全市場 5 日集中度為 {conc_5d:+.2f}%" if conc_5d is not None else ""
+        score_seg = f"（健康分數 {conviction_score} 分）" if conviction_score is not None else ""
+        return {
+            "type": "bear",
+            "title": "⚠️ 價漲籌碼散（空方頂背離）",
+            "desc": (
+                f"近 5 日股價上漲 {price_5d_pct:+.2f}%，但全體波段分點逢高調節{conc_seg}{score_seg}。"
+                "<br>代表大資金正趁拉抬派發籌碼，追高風險顯著升高。"
+            ),
+        }
+
+    # 3. 當日急殺但籌碼偏多／主力逆勢護盤（壓低吸籌警訊）
+    if price_1d_pct <= -2.5 and conviction_score is not None and conviction_score >= p["bull_score_min"]:
+        dip_reasons = []
+        if top3_1d is not None and top3_1d > 0:
+            dip_reasons.append(f"三大波段主力逆勢買超 {top3_1d:+,} 張")
+        if agg_1d is not None and agg_1d > 0:
+            dip_reasons.append(f"全體波段分點同步承接 {agg_1d:+,} 張")
+        if conc_5d is not None and conc_5d >= p["conc_mod_pct"]:
+            dip_reasons.append(f"5 日集中度維持 {conc_5d:+.2f}%")
+
+        if dip_reasons:
+            return {
+                "type": "bull",
+                "title": "🧲 急殺籌碼護盤（主力壓低吸籌）",
+                "desc": (
+                    f"當日股價回檔 {price_1d_pct:+.2f}%，但籌碼健康分數維持 {conviction_score} 分（{'；'.join(dip_reasons)}）。"
+                    "<br>代表波段大資金逢低承接、並未隨殺盤撤退，可觀察洗盤後止穩力道。"
+                ),
+            }
+
+    # 4. 近 5 日價跌籌碼收（多方底背離）
     if (
         price_5d_pct <= -3.0
         and top3_5d > 0
         and agg_bull_ok
         and amt_ok
-        and (top3_5d_ctrl_pct >= p["top3_ctrl_mod_pct"] or (top3_5d_ctrl_z is not None and top3_5d_ctrl_z >= p["z_bull_min"]))
+        and (
+            top3_5d_ctrl_pct >= p["top3_ctrl_mod_pct"]
+            or (top3_5d_ctrl_z is not None and top3_5d_ctrl_z >= p["z_bull_min"])
+            or (conviction_score is not None and conviction_score >= p["bull_score_min"])
+        )
         and (conc_5d is not None and conc_5d >= p["conc_mod_pct"])
     ):
         return {
@@ -660,22 +736,6 @@ def evaluate_divergence_alert(
                 f"近 5 日股價回檔 {price_5d_pct:+.2f}%，但全體波段分點與三大主力同步買超"
                 f"且全市場 5 日集中度達 {conc_5d:+.2f}%。"
                 "<br>代表大資金趁拉回承接籌碼，可留意下方承接力道與止穩訊號。"
-            ),
-        }
-
-    if (
-        price_5d_pct >= 3.0
-        and (top3_5d < 0 or (agg_5d is not None and agg_5d < 0))
-        and agg_bear_ok
-        and (conc_5d is not None and conc_5d <= -p["conc_mod_pct"])
-    ):
-        return {
-            "type": "bear",
-            "title": "⚠️ 價漲籌碼散（空方頂背離）",
-            "desc": (
-                f"近 5 日股價上漲 {price_5d_pct:+.2f}%，但全體波段分點逢高調節"
-                f"且全市場 5 日集中度轉負至 {conc_5d:+.2f}%。"
-                "<br>代表大資金正趁拉抬派發籌碼，追高風險顯著升高。"
             ),
         }
 
@@ -1496,13 +1556,15 @@ def simulate_swing_backtest(
 
         has_open = False
         open_dir_txt = "空手觀望"
+        open_ret_pct = None
         if pos != 0:
             has_open = True
             last_cl = float(close_arr[-1])
             raw_unr = ((last_cl - entry_px) / entry_px) if pos == 1 else ((entry_px - last_cl) / entry_px)
             net_unr = raw_unr - half_cost
+            open_ret_pct = round(net_unr * 100.0, 2)
             dir_str = "做多" if pos == 1 else "放空"
-            open_dir_txt = f"持有{dir_str}中（{entry_date[5:]}進場｜未實現 {net_unr * 100.0:+.1f}%）"
+            open_dir_txt = f"持有{dir_str}中（{entry_date[5:]}進場｜未實現 {open_ret_pct:+.1f}%）"
             trades.append({
                 "no": len(trades) + 1,
                 "direction": dir_str,
@@ -1512,16 +1574,20 @@ def simulate_swing_backtest(
                 "exit_date": dates[-1],
                 "exit_price": round(last_cl, 2),
                 "hold_days": int((n - 1) - entry_idx),
-                "net_ret_pct": round(net_unr * 100.0, 2),
+                "net_ret_pct": open_ret_pct,
                 "exit_reason": "持倉中 (未實現)",
                 "is_open": True,
             })
 
+        pending_act_type = None
+        pending_act_reason = ""
         next_signal_txt = open_dir_txt
         if mode == "both" and l_in <= s_in:
             next_signal_txt = "⚠️ 門檻重疊（放空進場 ≥ 做多進場）"
         elif pending_action is not None:
             pa_type, pa_reason, _ = pending_action
+            pending_act_type = pa_type
+            pending_act_reason = pa_reason
             if pa_type == "enter_long":
                 next_signal_txt = f"🔴 盤後觸發做多（{pa_reason}｜次日開盤進場）"
             elif pa_type == "enter_short":
@@ -1567,6 +1633,11 @@ def simulate_swing_backtest(
             "mode": mode,
             "trade_count": n_trades,
             "has_open": has_open,
+            "current_pos": int(pos),
+            "pending_action": pending_act_type,
+            "pending_reason": pending_act_reason,
+            "open_entry_date": entry_date if pos != 0 else "",
+            "open_ret_pct": open_ret_pct,
             "win_rate": win_rate,
             "avg_ret_pct": avg_ret,
             "avg_win_pct": avg_win,
@@ -1665,6 +1736,69 @@ def simulate_swing_backtest(
         "strategy_order": order,
         "threshold_compare": threshold_compare,
         "summary_text": summary_text,
+    }
+
+def extract_swing_status(sim_res: dict | None) -> dict:
+    """從波段模擬回測結果萃取最新持倉與次日開盤訊號，供左側清單色點與主診斷卡共用"""
+    default_status = {
+        "valid": False,
+        "state": "unknown",
+        "pos": 0,
+        "pending_action": None,
+        "has_pending": False,
+        "sidebar_dot": "⚪",
+        "badge_label": "波段資料累積中",
+        "badge_level": "info",
+        "next_signal": "資料累積中",
+        "anchor_date": "",
+        "entry_date": "",
+        "open_ret_pct": None,
+    }
+    if not isinstance(sim_res, dict) or not sim_res.get("valid"):
+        return default_status
+
+    main_s = (sim_res.get("strategies") or {}).get("both_pure")
+    if not isinstance(main_s, dict):
+        return default_status
+
+    pos = int(main_s.get("current_pos", 0) or 0)
+    pa = main_s.get("pending_action")
+    open_ret = main_s.get("open_ret_pct")
+    entry_dt = str(main_s.get("open_entry_date", "") or "")
+    anchor_dt = str(sim_res.get("end_date", "") or "")
+    next_sig = str(main_s.get("next_signal", "") or "")
+
+    ret_seg = f" {open_ret:+.1f}%" if open_ret is not None else ""
+    if pa == "enter_long":
+        state, dot, lbl, lvl = "pending_long", "🔺", "明日開盤進多", "bull"
+    elif pa == "rev_to_long":
+        state, dot, lbl, lvl = "pending_long", "🔺", "明日開盤空翻多", "bull"
+    elif pa == "enter_short":
+        state, dot, lbl, lvl = "pending_short", "🔻", "明日開盤放空", "bear"
+    elif pa == "rev_to_short":
+        state, dot, lbl, lvl = "pending_short", "🔻", "明日開盤多翻空", "bear"
+    elif pa == "exit":
+        state, dot, lbl, lvl = "pending_exit", "🟡", "明日開盤平倉", "warn"
+    elif pos == 1:
+        state, dot, lbl, lvl = "long", "🔴", f"波段持多中{ret_seg}", "bull"
+    elif pos == -1:
+        state, dot, lbl, lvl = "short", "🟢", f"波段持空中{ret_seg}", "bear"
+    else:
+        state, dot, lbl, lvl = "neutral", "⚪", "波段空手觀望", "info"
+
+    return {
+        "valid": True,
+        "state": state,
+        "pos": pos,
+        "pending_action": pa,
+        "has_pending": pa is not None,
+        "sidebar_dot": dot,
+        "badge_label": lbl,
+        "badge_level": lvl,
+        "next_signal": next_sig,
+        "anchor_date": anchor_dt,
+        "entry_date": entry_dt,
+        "open_ret_pct": open_ret,
     }
 
 
