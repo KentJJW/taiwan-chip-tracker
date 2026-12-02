@@ -2272,7 +2272,12 @@ if target_stock:
 
         sc_type = scenario.get("type", "neutral")
         hero_cls = "hero-bull" if sc_type == "bull" else ("hero-bear" if sc_type == "bear" else "hero-neutral")
-        sc_action_html = f'<div class="hero-body-action">💡 籌碼解讀：{scenario["action"]}</div>' if scenario.get("action") else ""
+        sc_desc_html = (
+            f'<div class="hero-body-desc"><b style="color:#f8fafc;">📊 籌碼分數（50 → {conv_score} 分）：</b>{scenario.get("desc", "")}</div>'
+            if scenario.get("desc")
+            else ""
+        )
+        sc_action_html = f'<div class="hero-body-action">🧭 <b>籌碼格局：</b>{scenario["action"]}</div>' if scenario.get("action") else ""
 
         sb = scenario.get("score_breakdown") or {}
         breakdown_html = ""
@@ -2316,7 +2321,7 @@ if target_stock:
             f'  </div>'
             f'  <div>'
             f'    <div class="hero-body-title">{scenario.get("title", "")}</div>'
-            f'    <div class="hero-body-desc">{scenario.get("desc", "")}</div>'
+            f'    {sc_desc_html}'
             f'    {sc_action_html}{breakdown_html}{badges_html}'
             f'  </div>'
             f'  {hero_right_html}'
