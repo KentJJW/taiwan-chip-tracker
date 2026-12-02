@@ -2903,7 +2903,7 @@ if target_stock:
         st.divider()
         col_bt_title, col_bt_toggle = st.columns([4.2, 1.15], vertical_alignment="bottom")
         with col_bt_title:
-            st.markdown(f"#### 🧪 {stock_title} 籌碼波段進出模擬回測（次日開盤進出｜100% 不含技術面）")
+            st.markdown(f"#### 🧪 {stock_title} 籌碼波段進出模擬回測（次日開盤進出")
         with col_bt_toggle:
             toggle_lbl = "🔼 收合績效總表" if st.session_state["show_bt_summary"] else "🔽 展開績效總表"
             if st.button(toggle_lbl, key="btn_toggle_bt_summary", width="stretch"):
