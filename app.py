@@ -2207,7 +2207,7 @@ if target_stock:
         '  <tbody>'
         f'    <tr><td style="white-space:nowrap;"><b>{strong_bull_min} ～ 100 分</b></td><td style="color:#ef5350; font-weight:700; white-space:nowrap;">強力共振（紅）</td><td>波段趨勢與短線動能高度共振，屬籌碼最紮實的主升鎖碼格局。</td></tr>'
         f'    <tr><td style="white-space:nowrap;"><b>{bull_min} ～ {strong_bull_min - 1} 分</b></td><td style="color:#fb7185; font-weight:700; white-space:nowrap;">偏多吸籌（紅）</td><td>大資金已開始偏向集中且尚未過熱，持續觀察廣度與集中度變化。</td></tr>'
-        f'    <tr><td style="white-space:nowrap;"><b>{bear_max + 1} ～ {bull_min - 1} 分</b></td><td style="color:#94a3b8; font-weight:700; white-space:nowrap;">中性／分歧（黃）</td><td>多空力道抵銷，或趨勢與動能方向衝突／少數硬撐，宜觀望。</td></tr>'
+        f'    <tr><td style="white-space:nowrap;"><b>{bear_max + 1} ～ {bull_min - 1} 分</b></td><td style="color:#94a3b8; font-weight:700; white-space:nowrap;">中性／分歧（灰）</td><td>多空力道抵銷，或趨勢與動能方向衝突／少數硬撐，宜觀望。</td></tr>'
         f'    <tr><td style="white-space:nowrap;"><b>0 ～ {bear_max} 分</b></td><td style="color:#26a69a; font-weight:700; white-space:nowrap;">明顯發散（綠）</td><td>全體波段分點持續倒貨且籌碼流向散戶，整體籌碼明顯偏空。</td></tr>'
         '  </tbody>'
         '</table>'
