@@ -2330,9 +2330,11 @@ if target_stock:
         if div_alert:
             alert_type = div_alert.get("type", "bull")
             strip_cls = "div-strip-bull" if alert_type == "bull" else ("div-strip-warn" if alert_type == "warn" else "div-strip-bear")
-            raw_desc_lines = str(div_alert.get("desc", "")).split("<br>")
+            raw_desc_lines = [ln.strip() for ln in str(div_alert.get("desc", "")).split("<br>") if ln.strip()]
             compact_desc = raw_desc_lines[0] if raw_desc_lines else ""
-            full_tip_desc = str(div_alert.get("desc", "")) + "<br><span style='color:#94a3b8;'>（此項僅作價量背離警示，不參與純籌碼健康評分）</span>"
+            extra_desc = "<br>".join(raw_desc_lines[1:]) if len(raw_desc_lines) > 1 else ""
+            note_line = "<span style='color:#94a3b8;'>（此項僅作價量背離警示，不參與純籌碼健康評分）</span>"
+            full_tip_desc = f"{extra_desc}<br>{note_line}" if extra_desc else note_line
             st.markdown(
                 f'<div class="div-strip {strip_cls}">'
                 f'  <div><b>{div_alert["title"]}</b><span class="tip-wrap tip-down" style="margin:0 6px 0 4px;">ⓘ 詳情<span class="tip-box tip-box-wide">{full_tip_desc}</span></span>｜ {compact_desc}</div>'
@@ -2358,7 +2360,14 @@ if target_stock:
         if cleaned_sel != st.session_state[ms_key]:
             st.session_state[ms_key] = cleaned_sel or default_selected
 
-    col_sel, col_btn0, col_btn1, col_btn2 = st.columns([3.2, 1.15, 1.05, 1.05], vertical_alignment="bottom")
+    st.markdown(
+        '<div style="font-size:0.86rem; color:#cbd5e1; margin-bottom:4px; white-space:nowrap; overflow-x:auto;">'
+        '選擇要觀察的券商分點或「投信」（預設為近 60 日三大波段主力；點右側可一鍵切換全體波段分點）：'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    col_sel, col_btn0, col_btn1, col_btn2 = st.columns([3.2, 1.15, 1.05, 1.05], vertical_alignment="top")
     with col_btn0:
         if st.button("🌐 全體波段分點", width="stretch", disabled=not bool(wave_broker_names), help="一鍵帶入全部追蹤波段分點（已排除隔日沖與投信，避免與本土分點重複計數）"):
             st.session_state[ms_key] = wave_broker_names
@@ -2373,9 +2382,10 @@ if target_stock:
             st.rerun()
     with col_sel:
         selected_brokers = st.multiselect(
-            "選擇要觀察的券商分點或「投信」（預設為近 60 日三大波段主力；點右側可一鍵切換全體波段分點）：",
+            "選擇要觀察的券商分點或投信",
             options=available_brokers,
             key=ms_key,
+            label_visibility="collapsed",
         )
 
     c_opt1, c_opt2, c_opt3, c_opt4, c_opt5 = st.columns([0.95, 2.05, 1.05, 1.05, 1.05])
@@ -2910,6 +2920,57 @@ if target_stock:
             )
 
         if has_broker_today:
+            # --- 分點排行榜（明確區隔全市場單日前 5 大 vs 追蹤波段池） ---
+            top_buyers_60d = analysis.get("top_buyers", {})
+            top_sellers_60d = analysis.get("top_sellers", {})
+            ytd_buyers = analysis.get("ytd_top_buyers", {})
+            ytd_sellers = analysis.get("ytd_top_sellers", {})
+            tracked_today_buyers = analysis.get("today_buyers", {})
+            tracked_today_sellers = analysis.get("today_sellers", {})
+
+            daily_mkt_map = meta_saved.get("daily_market_top5", {}) if isinstance(meta_saved, dict) else {}
+            mkt_snap = daily_mkt_map.get(valid_anchor_date) if isinstance(daily_mkt_map, dict) else None
+            has_mkt_top5 = isinstance(mkt_snap, dict) and bool(mkt_snap.get("buyers") or mkt_snap.get("sellers"))
+
+            short_dt = valid_anchor_date[5:] if len(valid_anchor_date) >= 10 else valid_anchor_date
+            if has_mkt_top5:
+                today_buyers = mkt_snap.get("buyers") or {}
+                today_sellers = mkt_snap.get("sellers") or {}
+                today_buy_title = f"🔴 {day_word}全市場買超前 5 大（{short_dt}）"
+                today_sell_title = f"🟢 {day_word}全市場賣超前 5 大（{short_dt}）"
+            else:
+                today_buyers = tracked_today_buyers
+                today_sellers = tracked_today_sellers
+                today_buy_title = f"🔴 {day_word}追蹤池買超前 5 大（{short_dt}）"
+                today_sell_title = f"🟢 {day_word}追蹤池賣超前 5 大（{short_dt}）"
+
+            if top_buyers_60d or top_sellers_60d or today_buyers or today_sellers:
+                st.write("")
+                col_rank_hdr, col_rank_mode = st.columns([3.6, 1.4])
+                with col_rank_hdr:
+                    rank_cap = (
+                        f"分點排行榜（左側＝全市場單日前 5 大 ｜ 右側＝追蹤池 {broker_count} 家分點 ｜ 🏆＝歷史贏家 ｜ ⚡＝高頻隔日沖）"
+                        if has_mkt_top5
+                        else f"分點排行榜（追蹤池 {broker_count} 家分點 ｜ 🏆＝歷史贏家 ｜ ⚡＝高頻隔日沖；按「全部更新」後左側自動升級全市場單日前 5 大）"
+                    )
+                    st.caption(rank_cap)
+                with col_rank_mode:
+                    rank_mode = st.radio("右側兩欄口徑", options=["近 60 日波段", "今年累計"], index=0, horizontal=True, label_visibility="collapsed")
+
+                right_buyers = top_buyers_60d if rank_mode == "近 60 日波段" else ytd_buyers
+                right_sellers = top_sellers_60d if rank_mode == "近 60 日波段" else ytd_sellers
+                right_lbl = "近 60 日" if rank_mode == "近 60 日波段" else "今年"
+
+                col_tb, col_ts, col_yb, col_ys = st.columns(4)
+                with col_tb:
+                    st.markdown(_render_rank_table(today_buy_title, today_buyers, "#ef5350", f"{day_word}無淨買超分點", broker_tags), unsafe_allow_html=True)
+                with col_ts:
+                    st.markdown(_render_rank_table(today_sell_title, today_sellers, "#26a69a", f"{day_word}無淨賣超分點", broker_tags), unsafe_allow_html=True)
+                with col_yb:
+                    st.markdown(_render_rank_table(f"🔴 {right_lbl}追蹤池買超前 5 大", right_buyers, "#ef5350", f"{right_lbl}無淨買超分點", broker_tags), unsafe_allow_html=True)
+                with col_ys:
+                    st.markdown(_render_rank_table(f"🟢 {right_lbl}追蹤池賣超前 5 大", right_sellers, "#26a69a", f"{right_lbl}無淨賣超分點", broker_tags), unsafe_allow_html=True)
+
             # --- 贏家分點雷達（含集體動向總結） ＋ 近 10 日新崛起（含雙重共振高亮） ---
             recent_10d_rising = analysis.get("recent_10d_rising") or {}
             if winner_brokers or recent_10d_rising:
@@ -2989,6 +3050,7 @@ if target_stock:
                     )
                 r10_rows = "".join(r10_rows_list) or '<tr><td colspan="3" style="color:#94a3b8;">近 10 日無明顯波段新進買超分點</td></tr>'
 
+                st.write("")
                 st.markdown(
                     f'<div class="smart-grid">'
                     f'  <div class="smart-panel">'
@@ -3111,14 +3173,7 @@ if target_stock:
     # ---------------------------------------------------------------------
     with tab_backtest:
         if has_health_series:
-            col_bt_title, col_bt_toggle = st.columns([4.2, 1.15], vertical_alignment="bottom")
-            with col_bt_title:
-                st.markdown(f"#### 🧪 {stock_title} 籌碼波段進出模擬回測（次日開盤進出）")
-            with col_bt_toggle:
-                toggle_lbl = "🔼 收合績效總表" if st.session_state["show_bt_summary"] else "🔽 展開績效總表"
-                if st.button(toggle_lbl, key="btn_toggle_bt_summary", width="stretch"):
-                    st.session_state["show_bt_summary"] = not st.session_state["show_bt_summary"]
-                    st.rerun()
+            st.markdown(f"#### 🧪 {stock_title} 籌碼波段進出模擬回測（次日開盤進出）")
 
             p_col1, p_col2, p_col3, p_col4, p_col5, p_col6, p_col7 = st.columns(7)
             with p_col1:
@@ -3173,9 +3228,6 @@ if target_stock:
             for warn_msg in (sim_res.get("param_warnings") or []):
                 st.warning(f"⚠️ 門檻設定提醒：{warn_msg}")
 
-            if st.session_state["show_bt_summary"]:
-                st.markdown(_render_swing_summary_html(sim_res), unsafe_allow_html=True)
-
             if sim_res.get("valid"):
                 strats = sim_res["strategies"]
                 with st.expander("📋 查看籌碼逐筆波段進出明細（含進出場日、次日開盤價、觸發分數與出場原因）", expanded=True):
@@ -3190,6 +3242,9 @@ if target_stock:
                         key=f"trade_log_sel_{target_stock}",
                     )
                     st.markdown(_render_trade_list_html(strats[sel_strat_key]["trades"]), unsafe_allow_html=True)
+
+            with st.expander("📊 查看籌碼波段績效總表與門檻敏感度對照", expanded=True):
+                st.markdown(_render_swing_summary_html(sim_res), unsafe_allow_html=True)
         else:
             st.info("目前有效評分交易日樣本不足（需滿 20 日暖身期），尚無法進行籌碼波段模擬回測。")
 
