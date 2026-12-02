@@ -47,23 +47,24 @@ st.set_page_config(page_title="台股主力分點吃貨／出貨追蹤系統", l
 st.markdown("""
 <style>
 .block-container { padding-top: 2.2rem !important; }
-.hero-panel { display: grid; grid-template-columns: 210px 1fr 215px; gap: 16px; background-color: #161b26; border: 1px solid #2e374b; border-radius: 10px; padding: 14px 18px; margin-top: 6px; margin-bottom: 10px; align-items: center; }
-@media (max-width: 1120px) { .hero-panel { grid-template-columns: 1fr; } .hero-score-box { border-right: none !important; border-bottom: 1px solid #2d364a; padding-right: 0 !important; padding-bottom: 10px; } .hero-right-box { border-left: none !important; border-top: 1px solid #2d364a; padding-left: 0 !important; padding-top: 10px; } }
+.hero-panel { display: grid; grid-template-columns: 215px 1fr; gap: 18px; background-color: #161b26; border: 1px solid #2e374b; border-radius: 10px; padding: 14px 18px; margin-top: 6px; margin-bottom: 12px; align-items: stretch; }
+@media (max-width: 1120px) { .hero-panel { grid-template-columns: 1fr; } .hero-left-col { border-right: none !important; border-bottom: 1px solid #2d364a; padding-right: 0 !important; padding-bottom: 12px; } }
 .hero-bull { border-left: 5px solid #ef5350; background: linear-gradient(90deg, rgba(239, 83, 80, 0.10) 0%, #161b26 35%); }
 .hero-bear { border-left: 5px solid #26a69a; background: linear-gradient(90deg, rgba(38, 166, 154, 0.10) 0%, #161b26 35%); }
 .hero-neutral { border-left: 5px solid #64748b; background: linear-gradient(90deg, rgba(100, 116, 139, 0.10) 0%, #161b26 35%); }
-.hero-score-box { border-right: 1px solid #2d364a; padding-right: 16px; }
+.hero-left-col { border-right: 1px solid #2d364a; padding-right: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+.hero-score-box { padding-bottom: 10px; border-bottom: 1px solid #263044; }
 .hero-score-label { font-size: 0.82rem; color: #9aa4b2; display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
 .score-val { font-size: 2.0rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; }
 .score-bar-bg { width: 100%; height: 7px; background-color: #273043; border-radius: 4px; margin: 7px 0 6px 0; overflow: hidden; }
 .score-bar-fill { height: 100%; border-radius: 4px; }
 .hero-score-sub { font-size: 0.8rem; color: #cbd5e1; font-weight: 600; }
-.hero-body-title { font-size: 1.02rem; font-weight: 700; color: #f8fafc; margin-bottom: 4px; }
-.hero-body-desc { font-size: 0.85rem; color: #cbd5e1; line-height: 1.48; }
-.hero-body-action { font-size: 0.85rem; color: #fde68a; margin-top: 5px; line-height: 1.45; }
-.hero-right-box { border-left: 1px solid #2d364a; padding-left: 16px; display: flex; flex-direction: column; justify-content: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.hero-body-title { font-size: 1.02rem; font-weight: 700; color: #f8fafc; margin-bottom: 5px; }
+.hero-body-desc { font-size: 0.85rem; color: #cbd5e1; line-height: 1.5; }
+.hero-body-action { font-size: 0.85rem; color: #fde68a; margin-top: 6px; line-height: 1.48; }
+.hero-price-box { display: flex; flex-direction: column; justify-content: center; gap: 4px; font-variant-numeric: tabular-nums; }
 .hero-price-lbl { font-size: 0.78rem; color: #94a3b8; }
-.hero-price-val { font-size: 1.48rem; font-weight: 800; color: #f8fafc; line-height: 1.18; }
+.hero-price-val { font-size: 1.42rem; font-weight: 800; color: #f8fafc; line-height: 1.18; }
 .hero-price-sub { font-size: 0.79rem; color: #94a3b8; line-height: 1.4; }
 .swing-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; font-weight: 700; padding: 4px 10px; border-radius: 6px; margin-top: 4px; width: fit-content; border: 1px solid transparent; }
 .swing-bull { background-color: rgba(239, 83, 80, 0.16); border-color: rgba(239, 83, 80, 0.45); color: #fca5a5; }
@@ -2230,14 +2231,120 @@ if target_stock:
         f'</div>'
     )
     chip_dt_note = f"基準日：{valid_anchor_date}" if is_chip_complete else f"基準日：{valid_anchor_date}（結算中）"
-    hero_right_html = (
-        f'<div class="hero-right-box">'
+    hero_price_html = (
+        f'<div class="hero-price-box">'
         f'  <div class="hero-price-lbl">{display_close_label}</div>'
         f'  <div class="hero-price-val">{display_close:,.2f} <span style="font-size:0.86rem; font-weight:500; color:#94a3b8;">元</span></div>'
         f'  <div class="hero-price-sub">區間漲跌：{pct_html}<br>{chip_dt_note}</div>'
         f'  {sw_pill_html}'
         f'</div>'
     )
+
+    conv_score = None
+    if not is_chip_complete:
+        missing_txt = "、".join(missing_chip_items)
+        st.markdown(
+            f'<div class="hero-panel hero-neutral">'
+            f'  <div class="hero-left-col">'
+            f'    <div class="hero-score-box">'
+            f'      <div class="hero-score-label"><span>籌碼健康分數</span><span class="tip-wrap tip-down">ⓘ<span class="tip-box tip-box-wide">{score_tip_html}</span></span></div>'
+            f'      <div class="score-val" style="color:#64748b;">— <span style="font-size:0.88rem; font-weight:500; color:#64748b;">/ 100</span></div>'
+            f'      <div class="score-bar-bg"><div class="score-bar-fill" style="width:0%; background:#64748b;"></div></div>'
+            f'      <div class="hero-score-sub" style="color:#fbbf24;">⏳ 結算中（籌碼未齊）</div>'
+            f'    </div>'
+            f'    {hero_price_html}'
+            f'  </div>'
+            f'  <div>'
+            f'    <div class="hero-body-title">⏳ {valid_anchor_date} 籌碼尚未齊全，暫不計算當日分數</div>'
+            f'    <div class="hero-body-desc">今日尚缺以下必備日頻籌碼，等待公布：<b style="color:#fbbf24;">{missing_txt}</b>。為避免缺漏項目以空值或 0 張計分造成誤判，待資料齊全並更新後再自動顯示總分與狀態定調。</div>'
+            f'    <div class="hero-body-action">💡 已公布之單項資料照常顯示於下方分頁；如需檢視最新完整評分，請點擊上方「<b>{prev_btn_name}</b>」。</div>'
+            f'  </div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+    else:
+        conv_score = int(scenario.get("conviction_score", 50))
+        if conv_score >= strong_bull_min:
+            score_col, score_lbl = "#ef5350", f"強力籌碼集中 (≥{strong_bull_min})"
+        elif conv_score >= bull_min:
+            score_col, score_lbl = "#fb7185", f"偏多吸籌區 ({bull_min}~{strong_bull_min - 1})"
+        elif conv_score <= bear_max:
+            score_col, score_lbl = "#26a69a", f"籌碼明顯發散 (≤{bear_max})"
+        else:
+            score_col, score_lbl = "#94a3b8", "籌碼中性／分歧"
+
+        sc_type = scenario.get("type", "neutral")
+        hero_cls = "hero-bull" if sc_type == "bull" else ("hero-bear" if sc_type == "bear" else "hero-neutral")
+        sc_desc_html = (
+            f'<div class="hero-body-desc"><b style="color:#f8fafc;">📊 籌碼分數（50 → {conv_score} 分）：</b>{scenario.get("desc", "")}</div>'
+            if scenario.get("desc")
+            else ""
+        )
+        sc_action_html = f'<div class="hero-body-action">🧭 <b>籌碼格局：</b>{scenario["action"]}</div>' if scenario.get("action") else ""
+
+        sb = scenario.get("score_breakdown") or {}
+        breakdown_html = ""
+        if sb:
+            t_tot = int(sb.get("trend_total", 0))
+            t_wave = int(sb.get("trend_wave", 0))
+            t_conc = int(sb.get("trend_conc", 0))
+            t_tdcc = int(sb.get("trend_tdcc", sb.get("tdcc", sb.get("trend_inst", 0))))
+            m_tot = int(sb.get("momentum_total", 0))
+            m_cb = int(sb.get("mom_conc_breadth", sb.get("conc_breadth", 0)))
+            m_cs = int(sb.get("mom_credit_sbl", sb.get("credit_sbl", 0)))
+            dt_val = int(sb.get("day_trade", 0))
+            breakdown_html = (
+                f'<div class="score-breakdown-row">'
+                f'  <span class="sb-pill">基準 <b>{sb.get("base", 50)}</b></span>'
+                f'  <span class="sb-pill">🌊 趨勢(60%) {_span_delta_score(t_tot)}'
+                f'    <span class="sb-pill-sub">(合力{t_wave:+d} · 10/20集中{t_conc:+d} · 集保{t_tdcc:+d})</span></span>'
+                f'  <span class="sb-pill">⚡ 動能(40%) {_span_delta_score(m_tot)}'
+                f'    <span class="sb-pill-sub">(5日/廣度{m_cb:+d} · 資/借{m_cs:+d})</span></span>'
+                f'  <span class="sb-pill">隔日沖濾網 {_span_delta_score(dt_val)}</span>'
+                f'</div>'
+            )
+
+        badges_html = ""
+        sc_badges = list(scenario.get("badges") or [])
+        div_alert = analysis.get("divergence_alert")
+        if div_alert:
+            div_title = str(div_alert.get("title", ""))
+            if ("急拉" in div_title) or ("急殺" in div_title):
+                div_lvl = "bull" if div_alert.get("type") == "bull" else "warn"
+                div_detail = _strip_html(str(div_alert.get("desc", "")).replace("<br>", " "))
+                sc_badges.append({
+                    "label": div_title,
+                    "level": div_lvl,
+                    "detail": f"{div_detail}（僅作當日價量背離防呆警示，不參與純籌碼評分）",
+                })
+
+        if sc_badges:
+            cls_map = {"bull": "res-bull", "bear": "res-bear", "warn": "res-warn", "info": "res-info"}
+            pill_list = [
+                f'<span class="res-badge {cls_map.get(b.get("level", "info"), "res-info")}" title="{str(b.get("detail", "")).replace(chr(34), "&quot;")}">{b.get("label", "")}</span>'
+                for b in sc_badges
+            ]
+            badges_html = f'<div class="badge-row">{"".join(pill_list)}</div>'
+
+        st.markdown(
+            f'<div class="hero-panel {hero_cls}">'
+            f'  <div class="hero-left-col">'
+            f'    <div class="hero-score-box">'
+            f'      <div class="hero-score-label"><span>籌碼健康分數</span><span class="tip-wrap tip-down">ⓘ<span class="tip-box tip-box-wide">{score_tip_html}</span></span></div>'
+            f'      <div class="score-val" style="color:{score_col};">{conv_score} <span style="font-size:0.88rem; font-weight:500; color:#94a3b8;">/ 100</span></div>'
+            f'      <div class="score-bar-bg"><div class="score-bar-fill" style="width:{conv_score}%; background:{score_col};"></div></div>'
+            f'      <div class="hero-score-sub" style="color:{score_col};">{score_lbl}</div>'
+            f'    </div>'
+            f'    {hero_price_html}'
+            f'  </div>'
+            f'  <div>'
+            f'    <div class="hero-body-title">{scenario.get("title", "")}</div>'
+            f'    {sc_desc_html}'
+            f'    {sc_action_html}{breakdown_html}{badges_html}'
+            f'  </div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
 
     conv_score = None
     if not is_chip_complete:
