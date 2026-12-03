@@ -1037,9 +1037,12 @@ def run_market_top10_scan(
                 cand_sources[c].append(tag)
             cand_best_rank[c] = min(cand_best_rank.get(c, 999), r_idx)
 
-    _register(ch_a_list, "主力5日")
-    _register(ch_b_list, "法人金額")
-    _register(ch_c_list, "收紅量值")
+    _register(ch_a_twse, "主力5日")
+    _register(ch_a_tpex, "主力5日")
+    _register(ch_b_twse, "法人金額")
+    _register(ch_b_tpex, "法人金額")
+    _register(ch_c_twse, "收紅量值")
+    _register(ch_c_tpex, "收紅量值")
 
     filtered: list[dict] = []
     for code, tags in cand_sources.items():
