@@ -32,6 +32,7 @@ from data_engine import (
     save_stock_order,
     sync_files_to_github_batch,
 )
+from scanner import load_market_top10, run_market_top10_scan
 
 TW_TZ = timezone(timedelta(hours=8))
 
@@ -280,6 +281,24 @@ section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong span {
 [class*="st-key-btn_open_ai_modal"] button p {
     color: #ffffff !important;
     font-weight: 700 !important;
+}
+/* 全市場 Top 10 按鈕：琥珀金漸層，與 AI 助理藍紫按鈕視覺區隔 */
+[class*="st-key-btn_open_top10_modal"] button {
+    background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%) !important;
+    border: 1px solid #fbbf24 !important;
+    color: #0f172a !important;
+    font-weight: 800 !important;
+    box-shadow: 0 2px 10px rgba(245, 158, 11, 0.25);
+    transition: all 0.18s ease;
+}
+[class*="st-key-btn_open_top10_modal"] button:hover {
+    background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%) !important;
+    border-color: #fde68a !important;
+    box-shadow: 0 4px 14px rgba(245, 158, 11, 0.40);
+}
+[class*="st-key-btn_open_top10_modal"] button p {
+    color: #0f172a !important;
+    font-weight: 800 !important;
 }
 </style>
 """, unsafe_allow_html=True)
@@ -865,6 +884,108 @@ def show_ai_chip_dialog(
                         ans_md = f"*（⚠️ `{selected_model}` 暫時無法連線，已自動切換為 `{used_follow_model}` 回覆）*\n\n{ans_md}"
                 st.markdown(ans_md)
         st.session_state[msg_key].append({"role": "assistant", "content": ans_md})
+
+
+@st.dialog("🏆 全市場籌碼 Top 10 掃描榜", width="large")
+def show_market_top10_dialog(saved_list: list):
+    data = load_market_top10()
+
+    hdr_l, hdr_r = st.columns([3.2, 1.3], vertical_alignment="center")
+    with hdr_l:
+        if data and data.get("top10"):
+            ch = data.get("channel_stats") or {}
+            st.caption(
+                f"掃描時間：**{data.get('scan_time', '-')}** ｜ 籌碼基準日：**{data.get('anchor_date', '-')}** ｜ "
+                f"共評估 **{data.get('evaluated_count', 0)}** 檔（主力5日 {ch.get('ch_a', 0)} ＋ 法人金額 {ch.get('ch_b', 0)} ＋ 收紅量值 {ch.get('ch_c', 0)} ＋ 自選 {data.get('saved_included', 0)}）"
+            )
+        else:
+            st.caption("尚未執行過全市場掃描。點擊右側按鈕即可透過兩階段漏斗精算全市場籌碼分數 Top 10（約需 1～2 分鐘）。")
+    with hdr_r:
+        run_now = st.button("🔍 立即手動掃描", key="btn_run_top10_scan_now", type="primary", width="stretch")
+
+    if run_now:
+        prog_bar = st.progress(0.0, text="準備啟動全市場兩階段掃描...")
+        try:
+            data = run_market_top10_scan(
+                max_candidates=55,
+                top_n=10,
+                sync_github=True,
+                progress_cb=lambda pct, msg: prog_bar.progress(pct, text=msg),
+            )
+            prog_bar.empty()
+            st.success(f"掃描完成！基準日 {data.get('anchor_date')}，共評估 {data.get('evaluated_count')} 檔，耗時 {data.get('elapsed_sec')} 秒。")
+        except Exception as e:
+            prog_bar.empty()
+            st.error(f"掃描過程發生異常：{e}")
+
+    top10 = (data or {}).get("top10") or []
+    if not top10:
+        st.info("目前尚無榜單資料，請點擊上方「🔍 立即手動掃描」產出最新排名。")
+        return
+
+    saved_set = set(saved_list or [])
+    rows_html = []
+    for idx, item in enumerate(top10, 1):
+        code = item["code"]
+        name = item.get("name", "")
+        score = int(item.get("score", 0))
+        s_col = "#ef5350" if score >= 70 else ("#fb7185" if score >= 60 else ("#26a69a" if score <= 30 else "#cbd5e1"))
+        tr_s = int(item.get("trend_score", 0))
+        mo_s = int(item.get("momentum_score", 0))
+        c5 = item.get("conc_5d")
+        c20 = item.get("conc_20d")
+        c5_txt = f'<span style="color:{"#ef5350" if c5 > 0 else "#26a69a"}; font-weight:700;">{c5:+.1f}%</span>' if c5 is not None else "—"
+        c20_txt = f'<span style="color:{"#ef5350" if c20 > 0 else "#26a69a"}; font-weight:700;">{c20:+.1f}%</span>' if c20 is not None else "—"
+        w20 = item.get("wave_20d_ctrl")
+        w20_txt = f'<span style="color:{"#ef5350" if w20 > 0 else "#26a69a"}; font-weight:700;">{w20:+.1f}%</span>' if w20 is not None else "—"
+        pct = float(item.get("pct_chg", 0.0) or 0.0)
+        p_col = "#ef5350" if pct > 0 else ("#26a69a" if pct < 0 else "#cbd5e1")
+        src_pills = " ".join(
+            f'<span style="font-size:0.69rem; padding:1px 5px; border-radius:4px; background:#1e293b; color:#cbd5e1; border:1px solid #334155;">{s}</span>'
+            for s in (item.get("sources") or [])[:3]
+        )
+        saved_mark = ' <span style="font-size:0.68rem; padding:1px 5px; border-radius:4px; background:rgba(56,189,248,0.18); color:#7dd3fc;">已追蹤</span>' if code in saved_set else ""
+        rows_html.append(
+            f'<tr>'
+            f'  <td style="color:#fbbf24; font-weight:800;">#{idx}</td>'
+            f'  <td><b>{code} {name}</b>{saved_mark}</td>'
+            f'  <td style="text-align:right; color:{s_col}; font-weight:800; font-size:0.95rem;">{score}</td>'
+            f'  <td style="text-align:left; font-size:0.76rem; color:#cbd5e1;">{item.get("sub_type", "")} <span style="color:#64748b;">(趨{tr_s:+d}/動{mo_s:+d})</span></td>'
+            f'  <td style="text-align:right;">{c5_txt} / {c20_txt}</td>'
+            f'  <td style="text-align:right;">{w20_txt}</td>'
+            f'  <td style="text-align:right;">{float(item.get("close", 0)):,.2f} <span style="color:{p_col}; font-weight:700;">({pct:+.1f}%)</span></td>'
+            f'  <td style="text-align:left;">{src_pills}</td>'
+            f'</tr>'
+        )
+
+    st.markdown(
+        f'<table class="bt-table">'
+        f'  <thead><tr>'
+        f'    <th>名次</th><th style="text-align:left;">股票</th><th>籌碼分數</th><th style="text-align:left;">結構狀態</th>'
+        f'    <th>5日 / 20日集中</th><th>波段20日控盤</th><th>收盤 (漲跌)</th><th style="text-align:left;">入選通道</th>'
+        f'  </tr></thead>'
+        f'  <tbody>{"".join(rows_html)}</tbody>'
+        f'</table>',
+        unsafe_allow_html=True,
+    )
+
+    st.markdown('<div style="font-size:0.8rem; color:#94a3b8; margin:10px 0 6px 0;">⚡ 一鍵切換檢視（已追蹤）或加入自選股建檔（新標的）：</div>', unsafe_allow_html=True)
+    for row_start in (0, 5):
+        chunk = top10[row_start : row_start + 5]
+        if not chunk:
+            continue
+        btn_cols = st.columns(5)
+        for c_idx, item in enumerate(chunk):
+            code = item["code"]
+            name = item.get("name", "")
+            in_db = code in saved_set
+            lbl = f"👁️ {code} {name}" if in_db else f"➕ {code} {name}"
+            with btn_cols[c_idx]:
+                if st.button(lbl, key=f"btn_top10_pick_{code}", width="stretch"):
+                    st.session_state["active_stock"] = code
+                    if not in_db:
+                        st.session_state["pending_add_stock"] = code
+                    st.rerun()
 
 
 def get_saved_stocks() -> list:
@@ -1796,6 +1917,7 @@ def _compute_health_regimes(
 
 st.markdown("### 📈 台股籌碼追蹤")
 open_ai_modal = False
+open_top10_modal = False
 
 tw_now = datetime.now(TW_TZ)
 tw_today = tw_now.strftime("%Y-%m-%d")
@@ -1987,8 +2109,11 @@ with st.sidebar:
         st.caption("目前 database 尚無資料，請在上方輸入代號新增。")
 
 prev_active_stock = st.session_state.get("active_stock", "").strip()
+pending_add_stock = st.session_state.pop("pending_add_stock", "").strip()
 if btn_add and input_stock:
     st.session_state["active_stock"] = input_stock
+elif pending_add_stock:
+    st.session_state["active_stock"] = pending_add_stock
 
 target_stock = st.session_state.get("active_stock", "").strip()
 
@@ -2240,8 +2365,8 @@ if target_stock:
         st.caption(f"雲端資料庫狀態：{meta_saved['github_sync']}")
 
     # --- 基準日快速切換列（最右側放置 AI 助理按鈕） ---
-    spacer_w = max(0.6, 5.8 - 1.65 * len(snap_options))
-    snap_cols = st.columns([1.15] + [1.65] * len(snap_options) + [spacer_w, 1.25])
+    spacer_w = max(0.3, 4.5 - 1.6 * len(snap_options))
+    snap_cols = st.columns([1.15] + [1.6] * len(snap_options) + [spacer_w, 1.4, 1.2])
     with snap_cols[0]:
         st.markdown('<div class="snap-bar-label">📅 籌碼基準日：</div>', unsafe_allow_html=True)
     for idx_opt, (off_val, rel_lbl, dt_val, is_incomp, sc_val) in enumerate(snap_options):
@@ -2253,6 +2378,8 @@ if target_stock:
             if st.button(btn_txt, key=f"btn_snap_{target_stock}_{off_val}", type="primary" if is_sel else "secondary", width="stretch"):
                 st.session_state[snap_key] = off_val
                 st.rerun()
+    with snap_cols[-2]:
+        open_top10_modal = st.button("🏆 市場Top10", key="btn_open_top10_modal", width="stretch", type="secondary")
     with snap_cols[-1]:
         open_ai_modal = st.button("🤖 AI助理", key="btn_open_ai_modal", width="stretch", type="secondary")
 
@@ -3330,7 +3457,7 @@ if target_stock:
         else:
             st.info("目前有效評分交易日樣本不足（需滿 20 日暖身期），尚無法進行籌碼波段模擬回測。")
 
-    # --- 觸發右上角 AI 助理彈窗（歷史回放模式同步截斷至基準日，避免偷看未來） ---
+    # --- 觸發右上角 AI 助理與市場 Top 10 彈窗（歷史回放模式同步截斷至基準日，避免偷看未來） ---
     if open_ai_modal:
         ai_sim_res = sim_res if (valid_anchor_date == latest_trade_date) else sim_res_hero
         show_ai_chip_dialog(
@@ -3349,6 +3476,8 @@ if target_stock:
             sim_res=ai_sim_res,
             saved_list=saved_list,
         )
+    if open_top10_modal:
+        show_market_top10_dialog(saved_list)
 else:
     if open_ai_modal:
         st.warning("請先在左側新增至少一檔個股後，再開啟 AI 助理。")
