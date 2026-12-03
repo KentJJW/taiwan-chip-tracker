@@ -110,6 +110,7 @@ st.markdown("""
 .res-info { background-color: rgba(148, 163, 184, 0.14); border-color: rgba(148, 163, 184, 0.35); color: #cbd5e1; }
 .mf-panel { background-color: #161b26; border: 1px solid #2d364a; border-radius: 10px; padding: 12px 16px; margin-top: 4px; margin-bottom: 8px; overflow: visible; }
 .mf-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid #263044; }
+.mf-panel-head + .mf-panel-head { padding-top: 8px; }
 .mf-panel-status { font-size: 0.96rem; font-weight: 700; color: #f8fafc; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .mf-panel-stats { font-size: 0.82rem; color: #cbd5e1; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .mf-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 0.8rem; color: #94a3b8; margin: 7px 0 6px 0; font-variant-numeric: tabular-nums; }
@@ -369,7 +370,7 @@ def build_chip_ai_context(
     if analysis.get("main_force_sub_lines"):
         lines.append("- 主力補充：" + " ｜ ".join(_strip_html(x) for x in analysis["main_force_sub_lines"]))
     lines.append(
-        f"- 三大波段主力（{', '.join(analysis.get('top3_names') or [])}）："
+        f"- 波段(60日)三大主力（{', '.join(analysis.get('top3_names') or [])}）："
         f"本區間合計 {analysis.get('top3_period_net', 0):+,} 張（控盤 {analysis.get('top3_period_ctrl_pct', 0.0):+.1f}%），"
         f"近5日控盤 {analysis.get('top3_5d_ctrl_pct', 0.0):+.1f}%（Z={analysis.get('top3_5d_ctrl_z')}），"
         f"60日合力成本 {analysis.get('top3_cost', 0.0):,.2f} 元"
@@ -385,11 +386,21 @@ def build_chip_ai_context(
     wave_agg = analysis.get("wave_agg_info")
     if isinstance(wave_agg, dict):
         ma_s = "站上20日庫存均線" if wave_agg.get("cum_above_ma20") is True else ("跌破20日庫存均線" if wave_agg.get("cum_above_ma20") is False else "貼近均線")
+        w_per_seg = (
+            f"本區間 {wave_agg.get('period_net', 0):+,}張（控盤 {wave_agg.get('period_ctrl_pct', 0.0):+.1f}%）、"
+            if "period_net" in wave_agg
+            else ""
+        )
+        w_cost_seg = (
+            f"、20日合力成本 {wave_agg.get('cost_20d', 0.0):,.2f}元"
+            if float(wave_agg.get("cost_20d", 0.0) or 0.0) > 0
+            else ""
+        )
         lines.append(
-            f"- 全體波段分點合力（排除隔日沖與投信，共 {wave_agg.get('broker_count', 0)} 家）："
-            f"當日 {wave_agg.get('net_1d', 0):+,}張、近5日 {wave_agg.get('net_5d', 0):+,}張、"
+            f"- 波段(20日)全體主力（排除隔日沖與投信，共 {wave_agg.get('broker_count', 0)} 家）："
+            f"{w_per_seg}當日 {wave_agg.get('net_1d', 0):+,}張、近5日 {wave_agg.get('net_5d', 0):+,}張、"
             f"近20日 {wave_agg.get('net_20d', 0):+,}張（控盤 {wave_agg.get('ctrl_20d_pct', 0.0):+.2f}% / Z={wave_agg.get('ctrl_20d_z')}）、"
-            f"近60日 {wave_agg.get('net_60d', 0):+,}張（控盤 {wave_agg.get('ctrl_60d_pct', 0.0):+.2f}%）、{ma_s}"
+            f"近60日 {wave_agg.get('net_60d', 0):+,}張（控盤 {wave_agg.get('ctrl_60d_pct', 0.0):+.2f}%）、{ma_s}{w_cost_seg}"
         )
 
     trust = analysis.get("trust_info")
@@ -2281,9 +2292,11 @@ if target_stock:
     sw_cls_map = {"bull": "swing-bull", "bear": "swing-bear", "warn": "swing-warn", "info": "swing-info"}
     sw_pill_cls = sw_cls_map.get(swing_status.get("badge_level", "info"), "swing-info")
     sw_tip_attr = str(swing_status.get("next_signal", "")).replace('"', "&quot;")
+    sw_dot_raw = swing_status.get("sidebar_dot", "⚪")
+    sw_dot_html = '<span style="color:#26a69a;">▼</span>' if sw_dot_raw == "▼" else sw_dot_raw
     sw_pill_html = (
         f'<div class="swing-pill {sw_pill_cls}" title="{sw_tip_attr}">'
-        f'{swing_status.get("sidebar_dot", "⚪")} {swing_status.get("badge_label", "波段空手觀望")}'
+        f'{sw_dot_html} {swing_status.get("badge_label", "波段空手觀望")}'
         f'</div>'
     )
     chip_dt_note = f"基準日：{valid_anchor_date}" if is_chip_complete else f"基準日：{valid_anchor_date}（結算中）"
@@ -2843,7 +2856,7 @@ if target_stock:
     ])
 
     # ---------------------------------------------------------------------
-    # 分頁一：合併後三大波段主力、投信獨立追蹤、分點排行榜、贏家雷達與新崛起
+    # 分頁一：波段(20日)全體主力 ＋ 波段(60日)三大主力、投信獨立追蹤、排行榜與贏家雷達
     # ---------------------------------------------------------------------
     with tab_brokers:
         ctrl5 = float(analysis.get("top3_5d_ctrl_pct", 0.0) or 0.0)
@@ -2857,16 +2870,59 @@ if target_stock:
         top3_period_net = int(analysis.get("top3_period_net", 0))
         if "吃貨中" in raw_status_html:
             if is_chip_complete and conv_score is not None and conv_score <= bear_max:
-                display_status_html = f'🟡 區間逆勢承接（{_span_num(top3_period_net)}｜整體籌碼偏發散）'
+                display_status_html = f'🟡 區間內波段(60日)三大主力逆勢承接（{_span_num(top3_period_net)}｜整體籌碼偏發散）'
             elif z5 is not None and abs(z5) < 1.0:
-                display_status_html = f'🟡 區間小幅買超（{_span_num(top3_period_net)}｜屬日常波動）'
+                display_status_html = f'🟡 區間內波段(60日)三大主力小幅買超（{_span_num(top3_period_net)}｜屬日常波動）'
             else:
                 display_status_html = raw_status_html
         else:
             display_status_html = raw_status_html
 
         if has_broker_today:
-            # --- 合併後的「近 60 日三大波段主力」統一面板 ---
+            # --- 頂列：區間內波段(20日)全體主力統計（與三大主力同排版） ---
+            wave_head_html = ""
+            if isinstance(wave_agg_info, dict) and int(wave_agg_info.get("broker_count", 0) or 0) > 0:
+                w_cnt = int(wave_agg_info.get("broker_count", 0) or 0)
+                w_per_net = int(wave_agg_info.get("period_net", 0) or 0)
+                w_per_ctrl = float(wave_agg_info.get("period_ctrl_pct", 0.0) or 0.0)
+                w_20d_ctrl = float(wave_agg_info.get("ctrl_20d_pct", 0.0) or 0.0)
+                w_20d_z = wave_agg_info.get("ctrl_20d_z")
+                w_flt_20d = wave_agg_info.get("float_20d_pct")
+                w_cost_20d = float(wave_agg_info.get("cost_20d", 0.0) or 0.0)
+                w_pnl_20d = wave_agg_info.get("pnl_20d_pct")
+                w_status_html = wave_agg_info.get("status_html") or (
+                    f"🔵 區間內波段(20日)全體主力鎖碼觀望（{_span_num(w_per_net)}）({w_cnt}家)"
+                )
+
+                w_stat_parts = [f"區間控盤 {_span_ctrl(w_per_ctrl)}", f"近20日控盤 {_span_ctrl(w_20d_ctrl)}"]
+                if w_20d_z is not None:
+                    w_stat_parts.append(f"Z: <b>{w_20d_z:+.1f}σ</b>")
+                if w_flt_20d is not None:
+                    w_stat_parts.append(f"佔股本 <b>{w_flt_20d:+.2f}%</b>")
+                if w_cost_20d > 0:
+                    w_pnl_seg = f"（帳面 {_span_float(w_pnl_20d)}）" if w_pnl_20d is not None else ""
+                    w_stat_parts.append(f"合力成本 <b style='color:#ffb74d;'>{w_cost_20d:,.2f} 元</b>{w_pnl_seg}")
+
+                w_z_line = (
+                    f"目前 <b>{stock_title}</b> 全體波段分點（{w_cnt}家，排除隔日沖與投信）近 20 日控盤率為 <b>{w_20d_ctrl:+.1f}%</b>，"
+                    f"對應過去 60 日滾動 Z-Score 為 <b>{w_20d_z:+.2f}σ</b>。"
+                    if w_20d_z is not None
+                    else f"目前 <b>{stock_title}</b> 全體波段分點（{w_cnt}家，排除隔日沖與投信）近 20 日控盤率為 <b>{w_20d_ctrl:+.1f}%</b>（Z-Score 樣本累積中）。"
+                )
+                wave_tip_html = (
+                    f"{w_z_line}<br><br>"
+                    "<b>全體波段主力合力說明：</b><br>"
+                    "涵蓋追蹤池內全部非隔日沖分點（買賣兩端合計），是中線趨勢面評分的核心引擎；"
+                    "若與下方「波段(60日)三大主力」同向代表大資金高度共振，若背離則須留意少數硬撐或換手接棒。"
+                )
+                wave_head_html = (
+                    f'  <div class="mf-panel-head">'
+                    f'    <div class="mf-panel-status">{w_status_html}<span class="tip-wrap tip-down">ⓘ<span class="tip-box tip-box-wide">{wave_tip_html}</span></span></div>'
+                    f'    <div class="mf-panel-stats">{" ｜ ".join(w_stat_parts)}</div>'
+                    f'  </div>'
+                )
+
+            # --- 次列：區間內波段(60日)三大主力統計與明細 ---
             top3_ctrl_val = float(analysis.get("top3_period_ctrl_pct", 0.0) or 0.0)
             top3_cost_val = float(analysis.get("top3_cost", 0.0) or 0.0)
             top3_pnl_val = analysis.get("top3_pnl_pct")
@@ -2888,13 +2944,9 @@ if target_stock:
                 p1_cost_v = float(analysis.get("primary_cost", 0.0) or 0.0)
                 p1_cost_seg = f" ｜ 單一均價 <b>{p1_cost_v:,.2f} 元</b>" if p1_cost_v > 0 else ""
                 meta_pills.append(f'<span class="mf-meta-pill">👑 最大主力：{analysis.get("main_force_html", p1_name)}{p1_cost_seg}</span>')
-            if isinstance(wave_agg_info, dict):
-                w20_n = int(wave_agg_info.get("net_20d", 0) or 0)
-                w20_c = float(wave_agg_info.get("ctrl_20d_pct", 0.0) or 0.0)
-                w_cnt = int(wave_agg_info.get("broker_count", 0) or 0)
-                meta_pills.append(f'<span class="mf-meta-pill">🌐 全體波段({w_cnt}家) 20日 {_span_num(w20_n)}（控盤 {_span_ctrl(w20_c)}）</span>')
             if filtered_dt_list:
                 meta_pills.append(f'<span class="mf-meta-pill" style="color:#fcd34d;">⚡ 已過濾短沖：{", ".join(filtered_dt_list[:3])}</span>')
+            meta_row_html = f'  <div class="mf-meta-row">{"".join(meta_pills)}</div>' if meta_pills else ""
 
             if top3_rows:
                 ctrl_tip_text = "計算公式：該分點本區間淨買賣超張數 ÷ 本區間總成交量。滑鼠移到分點名稱可查看今年累計張數、週轉係數與歷史 20 日前瞻勝率。"
@@ -2923,11 +2975,12 @@ if target_stock:
 
             st.markdown(
                 f'<div class="mf-panel">'
+                f'{wave_head_html}'
                 f'  <div class="mf-panel-head">'
                 f'    <div class="mf-panel-status">{display_status_html}<span class="tip-wrap tip-down">ⓘ<span class="tip-box tip-box-wide">{z_tip_html}</span></span></div>'
                 f'    <div class="mf-panel-stats">{" ｜ ".join(stat_parts)}</div>'
                 f'  </div>'
-                f'  <div class="mf-meta-row">{"".join(meta_pills)}</div>'
+                f'{meta_row_html}'
                 f'  {mf_body_html}'
                 f'</div>',
                 unsafe_allow_html=True,
