@@ -1739,6 +1739,43 @@ def analyze_main_force(
     top3_names, filtered_dt = select_wave_main_forces(profiles, top_n=3, exclude_day_traders=True)
     wave_agg_info = compute_wave_aggregate(full_price, full_df, profiles=profiles)
     wave_broker_names = wave_agg_info.get("wave_broker_names", []) if isinstance(wave_agg_info, dict) else []
+
+    period_threshold = 50 if len(df_price) <= 1 else 300
+    if isinstance(wave_agg_info, dict) and wave_broker_names:
+        wave_cols_period = [c for c in wave_broker_names if c in df_chips.columns]
+        if wave_cols_period:
+            w_period_net = int(round(float(df_chips[wave_cols_period].apply(pd.to_numeric, errors="coerce").fillna(0.0).sum().sum())))
+        else:
+            w_period_net = 0
+        w_period_ctrl_pct = round((w_period_net / period_vol * 100.0), 1) if period_vol > 0 else 0.0
+        w_20d_net = int(wave_agg_info.get("net_20d", 0) or 0)
+        w_20d_float_pct = round((w_20d_net / issued_lots * 100.0), 2) if issued_lots > 0 else None
+
+        wave_cols_full = [c for c in wave_broker_names if c in full_df.columns]
+        if wave_cols_full:
+            merged_wave = full_price.merge(full_df[["date"] + wave_cols_full], on="date", how="left").fillna(0.0)
+            wave_daily_series = merged_wave[wave_cols_full].apply(pd.to_numeric, errors="coerce").fillna(0.0).sum(axis=1)
+            _, w_cost_20d, w_inv_20d = calculate_main_force_cost(merged_wave, wave_daily_series, window_days=20)
+            w_pnl_20d = round((latest_close_full - w_cost_20d) / w_cost_20d * 100.0, 2) if (w_cost_20d > 0 and w_inv_20d > 0) else None
+        else:
+            w_cost_20d, w_inv_20d, w_pnl_20d = 0.0, 0.0, None
+
+        w_cnt = int(wave_agg_info.get("broker_count", len(wave_broker_names)) or 0)
+        if w_period_net > period_threshold:
+            w_status_html = f"🔴 區間內波段(20日)全體主力吃貨中（{_fmt_html_num(w_period_net)}）({w_cnt}家)"
+        elif w_period_net < -period_threshold:
+            w_status_html = f"🟢 區間內波段(20日)全體主力出貨中（{_fmt_html_num(w_period_net)}）({w_cnt}家)"
+        else:
+            w_status_html = f"🔵 區間內波段(20日)全體主力鎖碼觀望（{_fmt_html_num(w_period_net)}）({w_cnt}家)"
+
+        wave_agg_info["period_net"] = w_period_net
+        wave_agg_info["period_ctrl_pct"] = w_period_ctrl_pct
+        wave_agg_info["float_20d_pct"] = w_20d_float_pct
+        wave_agg_info["cost_20d"] = w_cost_20d if (w_cost_20d > 0 and w_inv_20d > 0) else 0.0
+        wave_agg_info["inv_20d"] = int(round(w_inv_20d)) if w_inv_20d > 0 else 0
+        wave_agg_info["pnl_20d_pct"] = w_pnl_20d
+        wave_agg_info["status_html"] = w_status_html
+
     breadth_info = (
         compute_broker_breadth(full_df, profiles=profiles, lookback_days=5)
         if completeness["has_broker"]
@@ -1879,14 +1916,13 @@ def analyze_main_force(
     top3_period_net = int(round(period_sum[top3_names].sum()))
     top3_period_ctrl_pct = round((top3_period_net / period_vol * 100.0), 1) if period_vol > 0 else 0.0
     top3_5d = int(round(top3_daily_series.tail(5).sum()))
-    threshold = 50 if len(df_price) <= 1 else 300
 
-    if top3_period_net > threshold:
-        status_html = f"🔴 區間內三大波段主力吃貨中（{_fmt_html_num(top3_period_net)}）"
-    elif top3_period_net < -threshold:
-        status_html = f"🟢 區間內三大波段主力出貨中（{_fmt_html_num(top3_period_net)}）"
+    if top3_period_net > period_threshold:
+        status_html = f"🔴 區間內波段(60日)三大主力吃貨中（{_fmt_html_num(top3_period_net)}）"
+    elif top3_period_net < -period_threshold:
+        status_html = f"🟢 區間內波段(60日)三大主力出貨中（{_fmt_html_num(top3_period_net)}）"
     else:
-        status_html = f"🔵 區間內三大波段主力鎖碼觀望（{_fmt_html_num(top3_period_net)}）"
+        status_html = f"🔵 區間內波段(60日)三大主力鎖碼觀望（{_fmt_html_num(top3_period_net)}）"
 
     status_sub = f"近 60 日波段三大主力：{', '.join(top3_names)}"
     top3_5d_ctrl_pct = round((top3_5d / vol_5d * 100.0), 1) if vol_5d > 0 else 0.0
