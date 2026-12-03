@@ -1,6 +1,7 @@
 import os
 import re
 import ssl
+import html
 import json
 import time
 import urllib.request
@@ -74,10 +75,6 @@ st.markdown("""
 .score-breakdown-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 7px; font-size: 0.75rem; font-variant-numeric: tabular-nums; color: #94a3b8; }
 .sb-pill { background-color: #111622; border: 1px solid #283247; border-radius: 5px; padding: 2px 7px; }
 .sb-pill-sub { color: #64748b; margin-left: 3px; font-size: 0.72rem; }
-.div-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-radius: 7px; padding: 8px 14px; margin-bottom: 10px; font-size: 0.85rem; line-height: 1.45; }
-.div-strip-bull { background-color: rgba(239, 83, 80, 0.12); border: 1px solid rgba(239, 83, 80, 0.35); border-left: 4px solid #ef5350; color: #f8fafc; }
-.div-strip-bear { background-color: rgba(38, 166, 154, 0.12); border: 1px solid rgba(38, 166, 154, 0.35); border-left: 4px solid #26a69a; color: #f8fafc; }
-.div-strip-warn { background-color: rgba(245, 158, 11, 0.13); border: 1px solid rgba(245, 158, 11, 0.42); border-left: 4px solid #f59e0b; color: #fef3c7; }
 .trust-bar { background-color: #181d28; border: 1px solid #2f3b52; border-left: 4px solid #38bdf8; border-radius: 8px; padding: 10px 14px; margin-top: 10px; margin-bottom: 6px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; color: #e2e8f0; }
 .trust-title { font-weight: 700; font-size: 0.9rem; color: #f8fafc; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .trust-tag { font-size: 0.74rem; color: #cbd5e1; background-color: #232a3b; padding: 2px 8px; border-radius: 4px; font-weight: 600; }
@@ -302,7 +299,9 @@ def get_gemini_api_key() -> str:
 
 
 def _strip_html(text: str) -> str:
-    return re.sub(r"<[^>]+>", "", str(text or "")).strip()
+    s = re.sub(r"<br\s*/?>", " ", str(text or ""), flags=re.IGNORECASE)
+    s = re.sub(r"<[^>]+>", "", s)
+    return re.sub(r"\s+", " ", html.unescape(s)).strip()
 
 
 def build_chip_ai_context(
@@ -342,8 +341,8 @@ def build_chip_ai_context(
         f"- 收盤價：{display_close:,.2f} 元（區間漲跌 {pct_change:+.2f}%）｜ 追蹤純券商分點數：{len(pure_cols)} 家",
         f"- 籌碼健康分數：{score_str} ｜ 狀態定調：{sc.get('title', 'N/A')}",
         f"- 波段策略狀態：{sw_status.get('badge_label', 'N/A')}（{sw_status.get('next_signal', '')}）",
-        f"- 狀態說明：{sc.get('desc', '')}",
-        f"- 籌碼解讀：{sc.get('action', '')}",
+        f"- 狀態說明：{_strip_html(sc.get('desc', ''))}",
+        f"- 籌碼解讀：{_strip_html(sc.get('action', ''))}",
     ])
 
     if sb and comp.get("is_complete", True):
@@ -573,12 +572,10 @@ def build_chip_ai_context(
         lines.append(f"【全資料庫已存自選股總覽（共 {len(saved_list)} 檔，支援跨股篩選與比較）】")
         lines.append("代號名稱 | 基準日 | 籌碼分數 | 波段狀態 | 狀態 | 5日/20日集中% | 波段20日控盤% | 投信連買賣 | 集保千張週變動 | 更新時間")
         for sid in saved_list:
-            m_path = os.path.join(DB_DIR, f"{sid}_meta.json")
-            if not os.path.exists(m_path):
+            mo = _load_stock_meta(sid)
+            if not mo:
                 continue
             try:
-                with open(m_path, "r", encoding="utf-8") as f:
-                    mo = json.load(f)
                 s_name = str(mo.get("stock_name", "")).strip()
                 s_lbl = f"{sid} {s_name}".strip()
                 sc_o = mo.get("scenario") or {}
@@ -873,6 +870,28 @@ def _get_stock_cache_key(stock_id: str) -> str:
     return "|".join(parts)
 
 
+def _get_meta_mtime(stock_id: str) -> float:
+    p = os.path.join(DB_DIR, f"{stock_id}_meta.json")
+    return os.path.getmtime(p) if os.path.exists(p) else 0.0
+
+
+@st.cache_data(show_spinner=False)
+def _load_stock_meta_cached(stock_id: str, mtime: float) -> dict:
+    if mtime <= 0:
+        return {}
+    meta_path = os.path.join(DB_DIR, f"{stock_id}_meta.json")
+    try:
+        with open(meta_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _load_stock_meta(stock_id: str) -> dict:
+    return _load_stock_meta_cached(stock_id, _get_meta_mtime(stock_id))
+
+
 @st.cache_data(show_spinner=False)
 def _load_stock_data_cached(stock_id: str, cache_key: str):
     price_path = os.path.join(DB_DIR, f"{stock_id}_price.csv")
@@ -920,25 +939,20 @@ def _cached_fetch_stock_name(stock_id: str) -> str:
 
 
 def get_stock_display_label(stock_id: str) -> str:
-    meta_path = os.path.join(DB_DIR, f"{stock_id}_meta.json")
-    meta_data = {}
-    if os.path.exists(meta_path):
-        try:
-            with open(meta_path, "r", encoding="utf-8") as f:
-                meta_data = json.load(f)
-            name = str(meta_data.get("stock_name", "")).strip()
-            if name:
-                return f"{stock_id} {name}"
-        except Exception:
-            pass
+    meta_data = _load_stock_meta(stock_id)
+    name = str(meta_data.get("stock_name", "")).strip() if meta_data else ""
+    if name:
+        return f"{stock_id} {name}"
 
     fetched_name = _cached_fetch_stock_name(stock_id)
     if fetched_name:
-        if os.path.exists(meta_path) and isinstance(meta_data, dict):
+        meta_path = os.path.join(DB_DIR, f"{stock_id}_meta.json")
+        if os.path.exists(meta_path) and meta_data:
             try:
-                meta_data["stock_name"] = fetched_name
+                meta_copy = dict(meta_data)
+                meta_copy["stock_name"] = fetched_name
                 with open(meta_path, "w", encoding="utf-8") as f:
-                    json.dump(meta_data, f, ensure_ascii=False, indent=2)
+                    json.dump(meta_copy, f, ensure_ascii=False, indent=2)
             except Exception:
                 pass
         return f"{stock_id} {fetched_name}"
@@ -1101,7 +1115,7 @@ def _get_sidebar_swing_cached(
 
 
 def get_stock_sidebar_swing(stock_id: str) -> dict:
-    """一律依目前畫面參數即時計算波段色點（不再吃 meta.json 舊快取，切換確認日或門檻即刻同步）"""
+    """一律依目前畫面參數即時計算波段色點（切換確認日、門檻或停損即刻同步）"""
     cache_key = _get_stock_cache_key(stock_id)
     l_in = int(st.session_state.get("bt_long_entry_std", STRATEGY_PARAMS.get("bull_score_min", 60)))
     l_out = int(st.session_state.get("bt_long_exit_std", STRATEGY_PARAMS.get("long_exit_score", 40)))
@@ -1117,13 +1131,11 @@ def get_stock_sidebar_swing(stock_id: str) -> dict:
 
 def get_stock_sidebar_score(stock_id: str) -> str:
     """最新日已結算直接顯示分數；結算中自動顯示前一個完整日『前日:XX』，無完整歷史才顯示 TBD"""
-    meta_path = os.path.join(DB_DIR, f"{stock_id}_meta.json")
-    if not os.path.exists(meta_path):
+    meta_data = _load_stock_meta(stock_id)
+    if not meta_data:
         return "TBD"
     try:
-        with open(meta_path, "r", encoding="utf-8") as f:
-            meta_data = json.load(f)
-        sc = meta_data.get("scenario") if isinstance(meta_data, dict) else None
+        sc = meta_data.get("scenario")
         if isinstance(sc, dict) and (not sc.get("is_incomplete")):
             score = sc.get("conviction_score")
             if score is not None and not pd.isna(score):
@@ -1685,18 +1697,36 @@ def _compute_health_regimes(
     short_exit: int = 50,
     confirm_days: int = 1,
     short_trend_max: int = -10,
+    closes: pd.Series | None = None,
+    opens: pd.Series | None = None,
+    short_stop_loss_pct: float = 0.0,
 ):
-    """模式 B 波段持倉區塊：同步連 N 日確認與放空趨勢濾網，與波段模擬回測 100% 對齊"""
+    """模式 B 波段持倉區塊：同步連 N 日確認、放空趨勢濾網與放空停損，與波段模擬回測 100% 對齊"""
     safe_l_out = min(long_exit, long_entry)
     safe_s_out = max(short_exit, short_entry)
     eff_confirm = max(1, int(confirm_days))
+    sl_dec = (float(short_stop_loss_pct) / 100.0) if (short_stop_loss_pct and float(short_stop_loss_pct) > 0) else 0.0
     n = len(scores)
     s_vals = scores.to_numpy(dtype=float) if scores is not None else [float("nan")] * n
     t_vals = trend_scores.to_numpy(dtype=float) if trend_scores is not None else [float("nan")] * n
+    c_vals = pd.to_numeric(closes, errors="coerce").to_numpy(dtype=float) if closes is not None else [float("nan")] * n
+    o_vals = pd.to_numeric(opens, errors="coerce").to_numpy(dtype=float) if opens is not None else c_vals
 
     regimes = []
     pos = 0
+    short_entry_px = 0.0
+    short_exec_idx = -1
     c_lin = c_lout = c_sin = c_sout = 0
+
+    def _resolve_exec_px(idx: int) -> float:
+        if idx < n:
+            ov = o_vals[idx]
+            cv = c_vals[idx]
+            if pd.notna(ov) and ov > 0:
+                return float(ov)
+            if pd.notna(cv) and cv > 0:
+                return float(cv)
+        return 0.0
 
     for i in range(n):
         sc = s_vals[i]
@@ -1713,18 +1743,30 @@ def _compute_health_regimes(
             if pos == 1:
                 if can_short:
                     pos = -1
+                    short_exec_idx = i + 1
+                    short_entry_px = _resolve_exec_px(short_exec_idx)
                 elif c_lout >= eff_confirm:
                     pos = 0
             elif pos == -1:
+                hit_sl = False
+                if sl_dec > 0.0 and short_entry_px > 0.0 and i >= short_exec_idx and pd.notna(c_vals[i]):
+                    short_unr = (short_entry_px - float(c_vals[i])) / short_entry_px
+                    hit_sl = short_unr <= -sl_dec
                 if can_long:
                     pos = 1
-                elif c_sout >= eff_confirm:
+                    short_entry_px = 0.0
+                    short_exec_idx = -1
+                elif hit_sl or c_sout >= eff_confirm:
                     pos = 0
+                    short_entry_px = 0.0
+                    short_exec_idx = -1
             else:
                 if can_long:
                     pos = 1
                 elif can_short:
                     pos = -1
+                    short_exec_idx = i + 1
+                    short_entry_px = _resolve_exec_px(short_exec_idx)
 
         regimes.append("bull" if pos == 1 else ("bear" if pos == -1 else "neutral"))
 
@@ -1845,6 +1887,7 @@ with st.sidebar:
                                 except Exception:
                                     pass
 
+                _load_stock_meta_cached.clear()
                 _load_stock_data_cached.clear()
                 _compute_daily_health_cached.clear()
                 _get_snap_date_score_cached.clear()
@@ -1918,6 +1961,7 @@ with st.sidebar:
                     if st.button("✕", key=f"del_{sid}", help=f"刪除 {display_name} 的所有歷史資料", width="stretch"):
                         with st.spinner(f"正在刪除 {display_name}..."):
                             delete_stock_database(sid)
+                            _load_stock_meta_cached.clear()
                             _load_stock_data_cached.clear()
                             _compute_daily_health_cached.clear()
                             _get_snap_date_score_cached.clear()
@@ -1954,6 +1998,7 @@ if target_stock:
             if target_stock not in cur_order:
                 cur_order.insert(0, target_stock)
                 save_stock_order(cur_order, sync_github=True)
+            _load_stock_meta_cached.clear()
             _load_stock_data_cached.clear()
             _compute_daily_health_cached.clear()
             _get_snap_date_score_cached.clear()
@@ -2155,6 +2200,7 @@ if target_stock:
             short_stop_loss_pct=active_short_sl,
         )
     else:
+        df_h_snap = df_health
         sim_res_hero = sim_res
     swing_status = extract_swing_status(sim_res_hero)
 
@@ -2331,7 +2377,7 @@ if target_stock:
             div_title = str(div_alert.get("title", ""))
             if ("急拉" in div_title) or ("急殺" in div_title):
                 div_lvl = "bull" if div_alert.get("type") == "bull" else "warn"
-                div_detail = _strip_html(str(div_alert.get("desc", "")).replace("<br>", " "))
+                div_detail = _strip_html(str(div_alert.get("desc", "")))
                 sc_badges.append({
                     "label": div_title,
                     "level": div_lvl,
@@ -2419,7 +2465,7 @@ if target_stock:
             f"籌碼波段燈號 (多≥{active_bull_in}/<{active_bull_out} · 空≤{active_bear_in}/>{active_bear_out})",
             value=bool(has_health_series),
             disabled=not bool(has_health_series),
-            help=f"模式 B 波段持倉區塊，與回測規則 100% 同步：連 {active_confirm_days} 日達標觸發，站上 ≥{active_bull_in} 分持續亮紅底至跌破 <{active_bull_out} 分；跌破 ≤{active_bear_in} 分且中線趨勢 ≤-10 持續亮綠底至站上 >{active_bear_out} 分。",
+            help=f"模式 B 波段持倉區塊，與回測規則 100% 同步：連 {active_confirm_days} 日達標觸發，站上 ≥{active_bull_in} 分持續亮紅底至跌破 <{active_bull_out} 分；跌破 ≤{active_bear_in} 分且中線趨勢 ≤-10 持續亮綠底至站上 >{active_bear_out} 分（並同步聯動放空停損）。",
         )
     with c_opt3:
         show_trade_markers = st.checkbox(
@@ -2537,6 +2583,9 @@ if target_stock:
                 short_exit=active_bear_out,
                 confirm_days=active_confirm_days,
                 short_trend_max=-10,
+                closes=df_plot["close"],
+                opens=df_plot.get("open"),
+                short_stop_loss_pct=active_short_sl,
             )
             reg_label_map = {"bull": "🔴 波段偏多", "bear": "🟢 波段偏空", "neutral": "🟡 空手觀望"}
             price_hover_texts = [
@@ -3226,8 +3275,9 @@ if target_stock:
         else:
             st.info("目前有效評分交易日樣本不足（需滿 20 日暖身期），尚無法進行籌碼波段模擬回測。")
 
-    # --- 觸發右上角 AI 助理彈窗 ---
+    # --- 觸發右上角 AI 助理彈窗（歷史回放模式同步截斷至基準日，避免偷看未來） ---
     if open_ai_modal:
+        ai_sim_res = sim_res if (valid_anchor_date == latest_trade_date) else sim_res_hero
         show_ai_chip_dialog(
             target_stock=target_stock,
             stock_title=stock_title,
@@ -3240,8 +3290,8 @@ if target_stock:
             df_price_snap=df_price_snap,
             df_chips_snap=df_chips_snap,
             df_aux_snap=df_aux_snap,
-            df_health=df_health,
-            sim_res=sim_res,
+            df_health=df_h_snap,
+            sim_res=ai_sim_res,
             saved_list=saved_list,
         )
 else:
