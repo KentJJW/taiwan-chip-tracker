@@ -282,22 +282,22 @@ section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong span {
     color: #ffffff !important;
     font-weight: 700 !important;
 }
-/* 全市場 Top 10 按鈕：琥珀金漸層，與 AI 助理藍紫按鈕視覺區隔 */
+/* 全市場 Top 10 按鈕：琥珀金漸層配純白粗體字，與 AI 助理藍紫按鈕視覺區隔 */
 [class*="st-key-btn_open_top10_modal"] button {
-    background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%) !important;
-    border: 1px solid #fbbf24 !important;
-    color: #0f172a !important;
+    background: linear-gradient(135deg, #b45309 0%, #d97706 100%) !important;
+    border: 1px solid #f59e0b !important;
+    color: #ffffff !important;
     font-weight: 800 !important;
-    box-shadow: 0 2px 10px rgba(245, 158, 11, 0.25);
+    box-shadow: 0 2px 10px rgba(217, 119, 6, 0.30);
     transition: all 0.18s ease;
 }
 [class*="st-key-btn_open_top10_modal"] button:hover {
-    background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%) !important;
-    border-color: #fde68a !important;
-    box-shadow: 0 4px 14px rgba(245, 158, 11, 0.40);
+    background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%) !important;
+    border-color: #fbbf24 !important;
+    box-shadow: 0 4px 14px rgba(245, 158, 11, 0.44);
 }
 [class*="st-key-btn_open_top10_modal"] button p {
-    color: #0f172a !important;
+    color: #ffffff !important;
     font-weight: 800 !important;
 }
 </style>
@@ -888,40 +888,106 @@ def show_ai_chip_dialog(
 
 @st.dialog("🏆 全市場籌碼 Top 10 掃描榜", width="large")
 def show_market_top10_dialog(saved_list: list):
-    data = load_market_top10()
+    store = load_market_top10()
+    tw_today_str = datetime.now(TW_TZ).strftime("%Y-%m-%d")
 
-    hdr_l, hdr_r = st.columns([3.2, 1.3], vertical_alignment="center")
-    with hdr_l:
-        if data and data.get("top10"):
-            ch = data.get("channel_stats") or {}
-            st.caption(
-                f"掃描時間：**{data.get('scan_time', '-')}** ｜ 籌碼基準日：**{data.get('anchor_date', '-')}** ｜ "
-                f"共評估 **{data.get('evaluated_count', 0)}** 檔（主力5日 {ch.get('ch_a', 0)} ＋ 法人金額 {ch.get('ch_b', 0)} ＋ 收紅量值 {ch.get('ch_c', 0)} ＋ 自選 {data.get('saved_included', 0)}）"
-            )
-        else:
-            st.caption("尚未執行過全市場掃描。點擊右側按鈕即可透過兩階段漏斗精算全市場籌碼分數 Top 10（約需 1～2 分鐘）。")
-    with hdr_r:
+    ctl_l, ctl_mid, ctl_r = st.columns([0.85, 1.95, 1.35], vertical_alignment="center")
+    with ctl_r:
         run_now = st.button("🔍 立即手動掃描", key="btn_run_top10_scan_now", type="primary", width="stretch")
 
+    scan_feedback = None
     if run_now:
         prog_bar = st.progress(0.0, text="準備啟動全市場兩階段掃描...")
         try:
-            data = run_market_top10_scan(
+            scan_res = run_market_top10_scan(
                 max_candidates=55,
                 top_n=10,
                 sync_github=True,
                 progress_cb=lambda pct, msg: prog_bar.progress(pct, text=msg),
             )
             prog_bar.empty()
-            st.success(f"掃描完成！基準日 {data.get('anchor_date')}，共評估 {data.get('evaluated_count')} 檔，耗時 {data.get('elapsed_sec')} 秒。")
+            if scan_res.get("status") == "no_today_data":
+                scan_feedback = ("warn", f"⏳ 尚無今日（{scan_res.get('today', tw_today_str)}）資料：{scan_res.get('reason', '上市或上櫃盤後資料尚未完整公布')}")
+                store = scan_res.get("store") or store
+            else:
+                store = scan_res.get("store") or load_market_top10()
+                rec = scan_res.get("record") or {}
+                st.session_state["top10_view_date"] = rec.get("anchor_date", tw_today_str)
+                scan_feedback = ("ok", f"掃描完成！基準日 {rec.get('anchor_date')}，共評估 {rec.get('evaluated_count')} 檔純市場候選股，耗時 {rec.get('elapsed_sec')} 秒。")
         except Exception as e:
             prog_bar.empty()
-            st.error(f"掃描過程發生異常：{e}")
+            scan_feedback = ("err", f"掃描過程發生異常：{e}")
 
-    top10 = (data or {}).get("top10") or []
-    if not top10:
-        st.info("目前尚無榜單資料，請點擊上方「🔍 立即手動掃描」產出最新排名。")
+    history = store.get("history") or {}
+    avail_dates = sorted(history.keys(), reverse=True)
+
+    with ctl_l:
+        st.markdown(
+            "<div style='font-size:13.5px; color:#cbd5e1; font-weight:600;'>📅 榜單日期：</div>",
+            unsafe_allow_html=True,
+        )
+
+    view_date = ""
+    if avail_dates:
+        if st.session_state.get("top10_view_date") not in avail_dates:
+            st.session_state["top10_view_date"] = avail_dates[0]
+        with ctl_mid:
+            view_date = st.selectbox(
+                "回看榜單日期",
+                options=avail_dates,
+                format_func=lambda d: f"{d}（今日）" if d == tw_today_str else (f"{d}（最新留存）" if d == avail_dates[0] else d),
+                key="top10_view_date",
+                label_visibility="collapsed",
+            )
+    else:
+        with ctl_mid:
+            st.caption("尚無留存歷史榜單（最多保留 20 個交易日）")
+
+    if scan_feedback:
+        lvl, msg = scan_feedback
+        if lvl == "ok":
+            st.success(msg)
+        elif lvl == "warn":
+            st.warning(msg)
+        else:
+            st.error(msg)
+    elif tw_today_str not in history:
+        st.info(f"ℹ️ 尚無今日（{tw_today_str}）掃描紀錄；待上市與上櫃盤後資料皆公布後可點擊「🔍 立即手動掃描」更新。")
+
+    if not view_date or view_date not in history:
         return
+
+    data = history[view_date]
+    ch = data.get("channel_stats") or {}
+    diag = data.get("diagnostics") or {}
+    st.caption(
+        f"掃描時間：**{data.get('scan_time', '-')}** ｜ 基準日：**{data.get('anchor_date', view_date)}** ｜ "
+        f"純市場評估 **{data.get('evaluated_count', 0)}/{diag.get('selected', ch.get('selected', '?'))}** 檔"
+        f"（上市 {diag.get('twse_ok', '?')} ＋ 上櫃 {diag.get('tpex_ok', '?')}）｜ 已保存 **{len(avail_dates)}/20** 日"
+    )
+    drops = diag.get("drops") or {}
+    drop_txt = "、".join(f"{k}:{v}" for k, v in drops.items()) if drops else "無異常剔除"
+    st.caption(
+        f"通道明細：主力5日({ch.get('ch_a_twse', 0)}/{ch.get('ch_a_tpex', 0)}) ＋ "
+        f"法人金額({ch.get('ch_b_twse', 0)}/{ch.get('ch_b_tpex', 0)}) ＋ "
+        f"收紅量值({ch.get('ch_c_twse', 0)}/{ch.get('ch_c_tpex', 0)}) ｜ 剔除：{drop_txt}"
+    )
+
+    top10 = data.get("top10") or []
+    if not top10:
+        st.warning(f"⏳ {view_date} 無有效上榜個股。")
+        return
+
+    # 計算「近 10 個已掃描交易日（含檢視當日）」各股上榜次數與具體日期
+    dates_up_to_view = [d for d in sorted(history.keys()) if d <= view_date]
+    win_10_dates = dates_up_to_view[-10:]
+    win_len = len(win_10_dates)
+    hit_dates_map: dict[str, list[str]] = {}
+    for d_k in win_10_dates:
+        for row_h in (history[d_k].get("top10") or []):
+            c_h = row_h.get("code")
+            if c_h:
+                hit_dates_map.setdefault(c_h, []).append(d_k[5:].replace("-", "/"))
 
     saved_set = set(saved_list or [])
     rows_html = []
@@ -940,6 +1006,18 @@ def show_market_top10_dialog(saved_list: list):
         w20_txt = f'<span style="color:{"#ef5350" if w20 > 0 else "#26a69a"}; font-weight:700;">{w20:+.1f}%</span>' if w20 is not None else "—"
         pct = float(item.get("pct_chg", 0.0) or 0.0)
         p_col = "#ef5350" if pct > 0 else ("#26a69a" if pct < 0 else "#cbd5e1")
+
+        # 近 10 日上榜次數標籤（含上榜日期 hover 提示）
+        h_dates = hit_dates_map.get(code, [])
+        h_cnt = len(h_dates)
+        h_tip = f"近 {win_len} 個已掃描交易日上榜 {h_cnt} 次（{'、'.join(h_dates)}）"
+        if h_cnt >= 3:
+            hit_badge = f'<span title="{h_tip}" style="cursor:help; font-size:0.74rem; padding:2px 6px; border-radius:4px; background:rgba(239,83,80,0.20); color:#fca5a5; font-weight:700;">🔥 {h_cnt}次</span>'
+        elif h_cnt == 2:
+            hit_badge = f'<span title="{h_tip}" style="cursor:help; font-size:0.74rem; padding:2px 6px; border-radius:4px; background:rgba(245,158,11,0.20); color:#fcd34d; font-weight:700;">⚡ 2次</span>'
+        else:
+            hit_badge = f'<span title="{h_tip}" style="cursor:help; font-size:0.74rem; color:#94a3b8;">1次</span>'
+
         src_pills = " ".join(
             f'<span style="font-size:0.69rem; padding:1px 5px; border-radius:4px; background:#1e293b; color:#cbd5e1; border:1px solid #334155;">{s}</span>'
             for s in (item.get("sources") or [])[:3]
@@ -948,7 +1026,8 @@ def show_market_top10_dialog(saved_list: list):
         rows_html.append(
             f'<tr>'
             f'  <td style="color:#fbbf24; font-weight:800;">#{idx}</td>'
-            f'  <td><b>{code} {name}</b>{saved_mark}</td>'
+            f'  <td style="text-align:left;"><b>{code} {name}</b>{saved_mark}</td>'
+            f'  <td style="text-align:center;">{hit_badge}</td>'
             f'  <td style="text-align:right; color:{s_col}; font-weight:800; font-size:0.95rem;">{score}</td>'
             f'  <td style="text-align:left; font-size:0.76rem; color:#cbd5e1;">{item.get("sub_type", "")} <span style="color:#64748b;">(趨{tr_s:+d}/動{mo_s:+d})</span></td>'
             f'  <td style="text-align:right;">{c5_txt} / {c20_txt}</td>'
@@ -961,7 +1040,7 @@ def show_market_top10_dialog(saved_list: list):
     st.markdown(
         f'<table class="bt-table">'
         f'  <thead><tr>'
-        f'    <th>名次</th><th style="text-align:left;">股票</th><th>籌碼分數</th><th style="text-align:left;">結構狀態</th>'
+        f'    <th>名次</th><th style="text-align:left;">股票</th><th style="text-align:center;">近10日上榜</th><th>籌碼分數</th><th style="text-align:left;">結構狀態</th>'
         f'    <th>5日 / 20日集中</th><th>波段20日控盤</th><th>收盤 (漲跌)</th><th style="text-align:left;">入選通道</th>'
         f'  </tr></thead>'
         f'  <tbody>{"".join(rows_html)}</tbody>'
@@ -981,7 +1060,7 @@ def show_market_top10_dialog(saved_list: list):
             in_db = code in saved_set
             lbl = f"👁️ {code} {name}" if in_db else f"➕ {code} {name}"
             with btn_cols[c_idx]:
-                if st.button(lbl, key=f"btn_top10_pick_{code}", width="stretch"):
+                if st.button(lbl, key=f"btn_top10_pick_{view_date}_{code}", width="stretch"):
                     st.session_state["active_stock"] = code
                     if not in_db:
                         st.session_state["pending_add_stock"] = code
