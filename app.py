@@ -109,7 +109,7 @@ st.markdown("""
 .res-warn { background-color: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
 .res-info { background-color: rgba(148, 163, 184, 0.14); border-color: rgba(148, 163, 184, 0.35); color: #cbd5e1; }
 .mf-panel { background-color: #161b26; border: 1px solid #2d364a; border-radius: 10px; padding: 12px 16px; margin-top: 4px; margin-bottom: 8px; overflow: visible; }
-.mf-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid #263044; }
+.mf-panel-head { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding-bottom: 8px; border-bottom: 1px solid #263044; }
 .mf-panel-head + .mf-panel-head { padding-top: 8px; }
 .mf-panel-status { font-size: 0.96rem; font-weight: 700; color: #f8fafc; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .mf-panel-stats { font-size: 0.82rem; color: #cbd5e1; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
