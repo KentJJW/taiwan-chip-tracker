@@ -1,14 +1,11 @@
 {
   "completeness": {
-    "is_complete": false,
-    "missing_items": [
-      "融資融券",
-      "借券賣出"
-    ],
+    "is_complete": true,
+    "missing_items": [],
     "has_broker": true,
     "has_conc5": true,
-    "has_margin": false,
-    "has_sbl": false,
+    "has_margin": true,
+    "has_sbl": true,
     "has_trust": true,
     "anchor_date": "2026-12-03"
   },
@@ -42,7 +39,7 @@
         "detail": "千張大戶持股比率單週大增且總股東人數減少，歸戶籌碼強烈集中。"
       }
     ],
-    "conviction_score": null,
+    "conviction_score": 49,
     "score_breakdown": {
       "base": 50,
       "trend_total": 3,
@@ -63,11 +60,8 @@
     "margin_quadrant": 0,
     "sbl_mode": "neutral",
     "few_holding_up": false,
-    "is_incomplete": true,
-    "missing_items": [
-      "融資融券",
-      "借券賣出"
-    ]
+    "is_incomplete": false,
+    "missing_items": []
   },
   "concentrations": {
     "d5": {
@@ -355,8 +349,32 @@
     "few_holding_up": false
   },
   "broker_diff_info": null,
-  "margin_info": null,
-  "sbl_info": null,
+  "margin_info": {
+    "date": "2026-12-03",
+    "lag_days": 0,
+    "is_latest": true,
+    "latest_bal": 2164,
+    "chg_5d": -96,
+    "chg_5d_pct": -4.25,
+    "chg_5d_z": -0.04,
+    "chg_5d_vol_pct": 1.17,
+    "short_bal": 100,
+    "short_margin_ratio": 4.62,
+    "quadrant": 0,
+    "domestic_top_buy_5d": 594
+  },
+  "sbl_info": {
+    "date": "2026-12-03",
+    "lag_days": 0,
+    "is_latest": true,
+    "latest_bal": 1350,
+    "chg_5d": 39,
+    "chg_5d_pct": 2.97,
+    "chg_5d_z": 0.35,
+    "chg_5d_vol_pct": 0.48,
+    "chg_1d": 0,
+    "sbl_mode": "neutral"
+  },
   "tdcc_info": {
     "date": "2026-11-27",
     "age_days": 6,
@@ -767,7 +785,7 @@
       "total_holders": 41498
     }
   ],
-  "last_updated": "2026-12-03 20:36",
+  "last_updated": "2026-12-03 21:34",
   "debug_notes": [],
-  "github_sync": "✅ 已單次打包同步 4 個檔案至 GitHub database/"
+  "github_sync": "✅ GitHub Actions 自動滾動同步（近 22 日）"
 }

@@ -1,14 +1,11 @@
 {
   "completeness": {
-    "is_complete": false,
-    "missing_items": [
-      "融資融券",
-      "借券賣出"
-    ],
+    "is_complete": true,
+    "missing_items": [],
     "has_broker": true,
     "has_conc5": true,
-    "has_margin": false,
-    "has_sbl": false,
+    "has_margin": true,
+    "has_sbl": true,
     "has_trust": true,
     "anchor_date": "2026-12-03"
   },
@@ -42,7 +39,7 @@
         "detail": "全市場 5/10/20 日集中度同步為正（+1.5% / +2.0% / +0.7%）。"
       }
     ],
-    "conviction_score": null,
+    "conviction_score": 65,
     "score_breakdown": {
       "base": 50,
       "trend_total": 14,
@@ -63,11 +60,8 @@
     "margin_quadrant": 0,
     "sbl_mode": "neutral",
     "few_holding_up": false,
-    "is_incomplete": true,
-    "missing_items": [
-      "融資融券",
-      "借券賣出"
-    ]
+    "is_incomplete": false,
+    "missing_items": []
   },
   "concentrations": {
     "d5": {
@@ -358,8 +352,32 @@
     "few_holding_up": false
   },
   "broker_diff_info": null,
-  "margin_info": null,
-  "sbl_info": null,
+  "margin_info": {
+    "date": "2026-12-03",
+    "lag_days": 0,
+    "is_latest": true,
+    "latest_bal": 31581,
+    "chg_5d": -702,
+    "chg_5d_pct": -2.17,
+    "chg_5d_z": 0.33,
+    "chg_5d_vol_pct": 0.56,
+    "short_bal": 425,
+    "short_margin_ratio": 1.35,
+    "quadrant": 0,
+    "domestic_top_buy_5d": 139
+  },
+  "sbl_info": {
+    "date": "2026-12-03",
+    "lag_days": 0,
+    "is_latest": true,
+    "latest_bal": 49634,
+    "chg_5d": -934,
+    "chg_5d_pct": -1.85,
+    "chg_5d_z": -0.4,
+    "chg_5d_vol_pct": 0.75,
+    "chg_1d": 107,
+    "sbl_mode": "neutral"
+  },
   "tdcc_info": {
     "date": "2026-11-27",
     "age_days": 6,
@@ -771,7 +789,7 @@
       "total_holders": 254005
     }
   ],
-  "last_updated": "2026-12-03 20:39",
+  "last_updated": "2026-12-03 21:34",
   "debug_notes": [],
-  "github_sync": "✅ 已單次打包同步 4 個檔案至 GitHub database/"
+  "github_sync": "✅ GitHub Actions 自動滾動同步（近 22 日）"
 }
