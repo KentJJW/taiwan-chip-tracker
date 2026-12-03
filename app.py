@@ -1081,7 +1081,7 @@ def _get_sidebar_swing_cached(stock_id: str, cache_key: str) -> dict:
             short_entry=int(STRATEGY_PARAMS.get("bear_score_max", 30)),
             short_exit=int(STRATEGY_PARAMS.get("short_exit_score", 50)),
             round_trip_cost_pct=0.5,
-            confirm_days=2,
+            confirm_days=1,
             short_trend_max=-10,
             short_stop_loss_pct=0.0,
         )
@@ -1505,7 +1505,7 @@ def _render_swing_summary_html(sim_res: dict) -> str:
     l_out = int(params.get("long_exit", 40))
     s_in = int(params.get("short_entry", 30))
     s_out = int(params.get("short_exit", 50))
-    c_days = int(params.get("confirm_days", 2))
+    c_days = int(params.get("confirm_days", 1))
     main_s = strategies.get("both_pure") or strategies[order[0]]
 
     rows_html = []
@@ -1674,7 +1674,7 @@ def _compute_health_regimes(
     long_exit: int = 40,
     short_entry: int = 30,
     short_exit: int = 50,
-    confirm_days: int = 2,
+    confirm_days: int = 1,
     short_trend_max: int = -10,
 ):
     """模式 B 波段持倉區塊：同步連 N 日確認與放空趨勢濾網，與波段模擬回測 100% 對齊"""
@@ -2111,7 +2111,7 @@ if target_stock:
     raw_bear_out = int(st.session_state.get("bt_short_exit_std", short_exit_default))
     active_bear_out = max(raw_bear_out, active_bear_in)
     active_cost_pct = float(st.session_state.get("bt_cost_pct", 0.50))
-    active_confirm_days = int(st.session_state.get("bt_confirm_days", 2))
+    active_confirm_days = int(st.session_state.get("bt_confirm_days", 1))
     active_short_sl = float(st.session_state.get("bt_short_sl_pct", 0.0))
 
     sim_res = (
@@ -3156,7 +3156,7 @@ if target_stock:
             with p_col5:
                 round_trip_cost = st.number_input("來回交易成本 (%)", min_value=0.0, max_value=2.0, value=0.50, step=0.10, format="%.2f", help="單筆進出合計扣除之手續費與證交稅摩擦成本（預設 0.50%）", key="bt_cost_pct")
             with p_col6:
-                bt_confirm_days = st.number_input("連續確認 (日)", min_value=1, max_value=5, value=2, step=1, help="連續 N 個交易日分數達標才執行進出，過濾單日鋸齒雜訊", key="bt_confirm_days")
+                bt_confirm_days = st.number_input("連續確認 (日)", min_value=1, max_value=5, value=1, step=1, help="連續 N 個交易日分數達標才執行進出，過濾單日鋸齒雜訊", key="bt_confirm_days")
             with p_col7:
                 bt_short_sl = st.number_input("放空停損 (%)", min_value=0.0, max_value=30.0, value=0.0, step=2.0, format="%.0f", help="放空未實現虧損達此上限時次日開盤強制回補（0=關閉）", key="bt_short_sl_pct")
 
