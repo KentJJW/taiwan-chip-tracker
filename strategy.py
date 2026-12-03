@@ -1443,7 +1443,7 @@ def simulate_swing_backtest(
     short_entry: int = 30,
     short_exit: int = 50,
     round_trip_cost_pct: float = 0.5,
-    confirm_days: int = 2,
+    confirm_days: int = 1,
     short_trend_max: int = -10,
     short_stop_loss_pct: float = 0.0,
 ) -> dict:
