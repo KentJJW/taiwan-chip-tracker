@@ -109,10 +109,10 @@ st.markdown("""
 .res-warn { background-color: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
 .res-info { background-color: rgba(148, 163, 184, 0.14); border-color: rgba(148, 163, 184, 0.35); color: #cbd5e1; }
 .mf-panel { background-color: #161b26; border: 1px solid #2d364a; border-radius: 10px; padding: 12px 16px; margin-top: 4px; margin-bottom: 8px; overflow: visible; }
-.mf-panel-head { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding-bottom: 8px; border-bottom: 1px solid #263044; }
+.mf-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid #263044; }
 .mf-panel-head + .mf-panel-head { padding-top: 8px; }
-.mf-panel-status { font-size: 0.96rem; font-weight: 700; color: #f8fafc; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
-.mf-panel-stats { font-size: 0.82rem; color: #cbd5e1; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.mf-panel-status { font-size: 0.94rem; font-weight: 700; color: #f8fafc; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.mf-panel-stats { font-size: 0.8rem; color: #cbd5e1; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
 .mf-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 0.8rem; color: #94a3b8; margin: 7px 0 6px 0; font-variant-numeric: tabular-nums; }
 .mf-meta-pill { background-color: #111622; border: 1px solid #283247; border-radius: 5px; padding: 2px 8px; color: #cbd5e1; }
 .mf-list { margin: 2px 0 4px 4px; overflow: visible; }
@@ -2900,8 +2900,8 @@ if target_stock:
                 if w_flt_20d is not None:
                     w_stat_parts.append(f"佔股本 <b>{w_flt_20d:+.2f}%</b>")
                 if w_cost_20d > 0:
-                    w_pnl_seg = f"（帳面 {_span_float(w_pnl_20d)}）" if w_pnl_20d is not None else ""
-                    w_stat_parts.append(f"合力成本 <b style='color:#ffb74d;'>{w_cost_20d:,.2f} 元</b>{w_pnl_seg}")
+                    w_pnl_tip = f' title="帳面損益 {w_pnl_20d:+.2f}%"' if w_pnl_20d is not None else ""
+                    w_stat_parts.append(f"<span{w_pnl_tip}>合力成本 <b style='color:#ffb74d;'>{w_cost_20d:,.2f} 元</b></span>")
 
                 w_z_line = (
                     f"目前 <b>{stock_title}</b> 全體波段分點（{w_cnt}家，排除隔日沖與投信）近 20 日控盤率為 <b>{w_20d_ctrl:+.1f}%</b>，"
@@ -2918,7 +2918,7 @@ if target_stock:
                 wave_head_html = (
                     f'  <div class="mf-panel-head">'
                     f'    <div class="mf-panel-status">{w_status_html}<span class="tip-wrap tip-down">ⓘ<span class="tip-box tip-box-wide">{wave_tip_html}</span></span></div>'
-                    f'    <div class="mf-panel-stats">{" ｜ ".join(w_stat_parts)}</div>'
+                    f'    <div class="mf-panel-stats">{"｜".join(w_stat_parts)}</div>'
                     f'  </div>'
                 )
 
@@ -2935,8 +2935,8 @@ if target_stock:
             if flt5 is not None:
                 stat_parts.append(f"佔股本 <b>{flt5:+.2f}%</b>")
             if top3_cost_val > 0:
-                pnl_seg = f"（帳面 {_span_float(top3_pnl_val)}）" if top3_pnl_val is not None else ""
-                stat_parts.append(f"合力成本 <b style='color:#ffb74d;'>{top3_cost_val:,.2f} 元</b>{pnl_seg}")
+                pnl_tip = f' title="帳面損益 {top3_pnl_val:+.2f}%"' if top3_pnl_val is not None else ""
+                stat_parts.append(f"<span{pnl_tip}>合力成本 <b style='color:#ffb74d;'>{top3_cost_val:,.2f} 元</b></span>")
 
             meta_pills = []
             if top3_names:
@@ -2978,7 +2978,7 @@ if target_stock:
                 f'{wave_head_html}'
                 f'  <div class="mf-panel-head">'
                 f'    <div class="mf-panel-status">{display_status_html}<span class="tip-wrap tip-down">ⓘ<span class="tip-box tip-box-wide">{z_tip_html}</span></span></div>'
-                f'    <div class="mf-panel-stats">{" ｜ ".join(stat_parts)}</div>'
+                f'    <div class="mf-panel-stats">{"｜".join(stat_parts)}</div>'
                 f'  </div>'
                 f'{meta_row_html}'
                 f'  {mf_body_html}'
