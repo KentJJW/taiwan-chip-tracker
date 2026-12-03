@@ -7,6 +7,7 @@ import json
 import time
 import base64
 import logging
+import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import urlparse, parse_qs
 from datetime import datetime, timedelta
@@ -32,7 +33,6 @@ from strategy import (
     evaluate_divergence_alert,
     simulate_swing_backtest,
     extract_swing_status,
-    compute_score_backtest,  # noqa: F401
     build_z_tooltip_html,  # noqa: F401
 )
 
@@ -59,6 +59,8 @@ FINMIND_API_URL = "https://api.finmindtrade.com/api/v4/data"
 _TDCC_CACHE: dict = {"ts": 0.0, "map": {}}
 _TDCC_CACHE_TTL = 3600
 _SBL_OFFICIAL_CACHE: dict[tuple[str, str], dict[str, float]] = {}
+_SBL_OFFICIAL_CACHE_MAX = 10
+_THREAD_LOCAL = threading.local()
 
 
 class LegacySSLAdapter(HTTPAdapter):
@@ -81,6 +83,15 @@ def _create_session() -> requests.Session:
         "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.8",
     })
     return session
+
+
+def _get_thread_session() -> requests.Session:
+    """每條執行緒重用單一 requests.Session，保留 HTTP Keep-Alive 並避免重複建立 SSLContext"""
+    sess = getattr(_THREAD_LOCAL, "session", None)
+    if sess is None:
+        sess = _create_session()
+        _THREAD_LOCAL.session = sess
+    return sess
 
 
 def _get_finmind_token() -> str:
@@ -305,7 +316,7 @@ def _safe_vwap(amt: float | None, vol: float | None, op: float, hi: float, lo: f
 
 def _fetch_twse_tpex_price(stock_id: str, start_date: str, end_date: str, preferred_suffix: str = None) -> tuple[pd.DataFrame, str]:
     """向證交所 (TWSE) 或櫃買中心 (TPEx 新版優先、舊版備援) 抓取每日 OHLC、成交量(張)與精準 VWAP"""
-    session = _create_session()
+    session = _get_thread_session()
     dt_start = datetime.strptime(start_date, "%Y-%m-%d")
     dt_end = datetime.strptime(end_date, "%Y-%m-%d")
 
@@ -481,7 +492,7 @@ def fetch_stock_name(session: requests.Session = None, stock_id: str = "", mirro
     if not stock_id:
         return ""
 
-    sess = session or _create_session()
+    sess = session or _get_thread_session()
     try:
         html, _, _ = _fetch_dj_html(sess, f"/z/zc/zco/zco.djhtm?a={stock_id}", mirror, timeout=5)
         if html:
@@ -722,7 +733,7 @@ def fetch_daily_market_top5(
     session: requests.Session | None = None,
 ) -> dict:
     """抓取指定單日之全市場買超／賣超前 N 大分點（純供看板排行榜顯示，不寫入 chips.csv 影響計分）"""
-    sess = session or _create_session()
+    sess = session or _get_thread_session()
     d_fmt = _format_dj_date(target_date)
     html, _, _ = _fetch_dj_html(
         sess,
@@ -737,7 +748,7 @@ def fetch_daily_market_top5(
 
 
 def fetch_period_concentration(stock_id: str, start_date: str, end_date: str, period_vol: float, mirror: str = None) -> dict:
-    session = _create_session()
+    session = _get_thread_session()
     s_fmt = _format_dj_date(start_date)
     e_fmt = _format_dj_date(end_date)
     html, _, _ = _fetch_dj_html(session, f"/z/zc/zco/zco.djhtm?a={stock_id}&e={s_fmt}&f={e_fmt}", mirror, timeout=6)
@@ -808,7 +819,7 @@ def fetch_top_brokers(session: requests.Session, stock_id: str, start_date: str,
 
 
 def fetch_broker_daily_history(stock_id: str, broker_info: dict, start_date: str, end_date: str, mirror: str) -> pd.DataFrame:
-    session = _create_session()
+    session = _get_thread_session()
     bhid = broker_info["bhid"]
     b_hex = broker_info["b"]
     broker_name = broker_info["name"]
@@ -1008,6 +1019,9 @@ def _fetch_official_sbl_day_map(session: requests.Session, ad_date: str, market:
 
     if day_map:
         _SBL_OFFICIAL_CACHE[cache_key] = day_map
+        while len(_SBL_OFFICIAL_CACHE) > _SBL_OFFICIAL_CACHE_MAX:
+            oldest_key = next(iter(_SBL_OFFICIAL_CACHE))
+            _SBL_OFFICIAL_CACHE.pop(oldest_key, None)
     return day_map
 
 
@@ -1332,7 +1346,6 @@ def _populate_aux_concentrations(
                 continue
 
     return df_out
-
 
 # =====================================================================
 # 核心分析引擎（日頻齊全檢核 ＋ 趨勢 60% ＋ 動能 40% 單日診斷與純 NumPy 回算）
@@ -2036,7 +2049,7 @@ def compute_daily_health_scores(
 ) -> pd.DataFrame:
     """
     純 NumPy 向量化回算每日「籌碼健康分數 (0~100)」與對應狀態：
-    - 100% 對齊看板 analyze_main_force() 口徑（動態隔日沖過濾、Z-Score dropna/min_periods=10、融資/借券 dropna 5日變動、TDCC 天數差）
+    - 100% 對齊看板 analyze_main_force() 口徑（動態隔日沖過濾、Z-Score dropna/min_periods=15、融資/借券 dropna 5日變動、TDCC 天數差）
     - 若當日分點明細、5日集中度或近 3 日融資／借券尚未齊全，該日不計分 (NaN)
     - 同步輸出 trend_score（中線趨勢面總分），供放空防軋空濾網使用
     """
@@ -2672,7 +2685,7 @@ def update_stock_database(stock_id: str, incremental_days: int = None, sync_gith
     recent_trade_dates = df_price_recent["date"].tail(3).astype(str).tolist()
     active_suffix = matched_suffix or preferred_suffix
 
-    session = _create_session()
+    session = _get_thread_session()
     df_chips_recent = df_price_recent[["date"]].copy()
     df_aux_recent = df_price_recent[["date"]].copy()
     debug_notes = []
@@ -2888,19 +2901,17 @@ def update_stock_database(stock_id: str, incremental_days: int = None, sync_gith
         vol_s_chk = pd.to_numeric(tmp_chk["volume"], errors="coerce").fillna(0.0)
         valid_broker_dates = set(tmp_chk.loc[(row_abs > 0) | (vol_s_chk <= 0), "date"].astype(str).tolist())
 
-    # 7. 補齊 _aux.csv 中的官方每日集中度（增量模式掃描近 1 個月以自動修復偶發缺漏）
-    conc_scan_days = max(7, int(incremental_days) + 4) if is_incremental else None
-    df_aux = _populate_aux_concentrations(
-        stock_id=stock_id,
-        df_price=df_price,
-        df_aux=df_aux,
-        mirror=active_mirror,
-        only_recent_days=conc_scan_days,
-        max_workers=8,
-        valid_broker_dates=valid_broker_dates,
-    )
+    # 7. 先對齊 df_aux 並抓取最新交易日 5/10/20 日集中度寫入（避免下方歷史回補重複發送 3 次請求）
+    if not df_price.empty:
+        df_aux = (
+            df_price[["date"]].merge(df_aux.drop_duplicates(subset=["date"], keep="last"), on="date", how="left")
+            if not df_aux.empty
+            else df_price[["date"]].copy()
+        )
+        for col in ("conc_5d", "conc_10d", "conc_20d"):
+            if col not in df_aux.columns:
+                df_aux[col] = np.nan
 
-    # 8. 僅在最新交易日已具備有效分點明細時，才抓取並寫入最新 5/10/20 日集中度
     latest_dt_str = str(df_price["date"].iloc[-1]) if not df_price.empty else ""
     concentrations = {}
     if latest_dt_str and (latest_dt_str in valid_broker_dates):
@@ -2911,6 +2922,18 @@ def update_stock_database(stock_id: str, incremental_days: int = None, sync_gith
                 pct_val = concentrations.get(k, {}).get("pct")
                 if pct_val is not None:
                     df_aux.loc[last_i, col] = pct_val
+
+    # 8. 補齊 _aux.csv 中其餘缺漏的官方每日集中度（已寫入最新日數值會自動跳過不重抓）
+    conc_scan_days = max(7, int(incremental_days) + 4) if is_incremental else None
+    df_aux = _populate_aux_concentrations(
+        stock_id=stock_id,
+        df_price=df_price,
+        df_aux=df_aux,
+        mirror=active_mirror,
+        only_recent_days=conc_scan_days,
+        max_workers=8,
+        valid_broker_dates=valid_broker_dates,
+    )
 
     # 8.5 抓取近 5 個有效交易日之「全市場單日買賣超前 5 大」（純供排行榜顯示，不寫入 chips.csv 波段池）
     saved_daily_top5 = saved_meta.get("daily_market_top5", {}) if isinstance(saved_meta, dict) else {}
