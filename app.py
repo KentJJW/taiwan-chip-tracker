@@ -1932,7 +1932,7 @@ with st.sidebar:
                         st.rerun()
         else:
             st.markdown(
-                '<div class="sidebar-legend">🔴持多 🟢持空 ⚪空手 ｜ 🔺🔻🟡明日開盤訊號</div>',
+                '<div class="sidebar-legend">🔴持多 🟢持空 ⚪空手 ｜ 🔺<span style="color:#26a69a;">▼</span>🟡明日開盤訊號</div>',
                 unsafe_allow_html=True,
             )
             for sid in saved_list:
@@ -1941,11 +1941,12 @@ with st.sidebar:
                 score_txt = get_stock_sidebar_score(sid)
                 sw_info = get_stock_sidebar_swing(sid)
                 sw_dot = sw_info.get("sidebar_dot", "⚪")
+                sw_dot_md = ":green[▼]" if sw_dot == "▼" else sw_dot
                 sw_pending = bool(sw_info.get("has_pending", False))
                 sw_help = f"{sw_info.get('badge_label', '')}｜{sw_info.get('next_signal', '')}" if sw_info.get("valid") else "波段資料累積中"
                 with col_s:
                     is_current = (sid == st.session_state.get("active_stock"))
-                    btn_label = f"{sw_dot} :orange[**{score_txt}**] {display_name}"
+                    btn_label = f"{sw_dot_md} :orange[**{score_txt}**] {display_name}"
                     if is_current and sw_pending:
                         btn_key = f"sel_active_pending_{sid}"
                     elif is_current:
