@@ -3228,7 +3228,7 @@ if target_stock:
         )
 
         matched_id = scenario.get("id", 0) if is_chip_complete else 0
-        with st.expander("📖 籌碼結構 5 大狀態判讀矩陣（100% 籌碼｜趨勢 60% ＋ 動能 40%）", expanded=False):
+        with st.expander("📖 籌碼結構 5 大狀態判讀矩陣（100% 籌碼｜趨勢 60% ＋ 動能 40%）", expanded=True):
             m_rows = []
             for item in SCENARIO_MATRIX:
                 is_match = (item["id"] == matched_id)
