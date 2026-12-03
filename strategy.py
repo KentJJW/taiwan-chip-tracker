@@ -1788,9 +1788,9 @@ def extract_swing_status(sim_res: dict | None) -> dict:
     elif pa == "rev_to_long":
         state, dot, lbl, lvl = "pending_long", "🔺", "明日開盤空翻多", "bull"
     elif pa == "enter_short":
-        state, dot, lbl, lvl = "pending_short", "🔻", "明日開盤放空", "bear"
+        state, dot, lbl, lvl = "pending_short", "▼", "明日開盤放空", "bear"
     elif pa == "rev_to_short":
-        state, dot, lbl, lvl = "pending_short", "🔻", "明日開盤多翻空", "bear"
+        state, dot, lbl, lvl = "pending_short", "▼", "明日開盤多翻空", "bear"
     elif pa == "exit":
         state, dot, lbl, lvl = "pending_exit", "🟡", "明日開盤平倉", "warn"
     elif pos == 1:
