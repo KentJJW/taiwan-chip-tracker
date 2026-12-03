@@ -2987,7 +2987,7 @@ def update_stock_database(stock_id: str, incremental_days: int = None, sync_gith
             short_entry=int(STRATEGY_PARAMS.get("bear_score_max", 30)),
             short_exit=int(STRATEGY_PARAMS.get("short_exit_score", 50)),
             round_trip_cost_pct=0.5,
-            confirm_days=2,
+            confirm_days=1,
             short_trend_max=-10,
             short_stop_loss_pct=0.0,
         )
