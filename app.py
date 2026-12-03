@@ -1049,8 +1049,18 @@ def _get_prev_complete_score_cached(stock_id: str, cache_key: str) -> int | None
 
 
 @st.cache_data(show_spinner=False)
-def _get_sidebar_swing_cached(stock_id: str, cache_key: str) -> dict:
-    """舊版 meta.json 尚未存有 swing_status 時，依現行波段參數回算並依 mtime 快取"""
+def _get_sidebar_swing_cached(
+    stock_id: str,
+    cache_key: str,
+    long_entry: int,
+    long_exit: int,
+    short_entry: int,
+    short_exit: int,
+    round_trip_cost_pct: float,
+    confirm_days: int,
+    short_stop_loss_pct: float,
+) -> dict:
+    """依現行回測參數即時計算個股波段狀態，並以 (檔案 mtime + 策略參數) 快取"""
     try:
         df_price_raw, df_chips_raw, df_aux_raw, meta_saved = _load_stock_data_cached(stock_id, cache_key)
         if df_price_raw is None or df_price_raw.empty or df_chips_raw is None or df_chips_raw.empty:
@@ -1076,14 +1086,14 @@ def _get_sidebar_swing_cached(stock_id: str, cache_key: str) -> dict:
         sim_r = simulate_swing_backtest(
             df_price_full=df_p_full,
             df_health=df_h,
-            long_entry=int(STRATEGY_PARAMS.get("bull_score_min", 60)),
-            long_exit=int(STRATEGY_PARAMS.get("long_exit_score", 40)),
-            short_entry=int(STRATEGY_PARAMS.get("bear_score_max", 30)),
-            short_exit=int(STRATEGY_PARAMS.get("short_exit_score", 50)),
-            round_trip_cost_pct=0.5,
-            confirm_days=1,
+            long_entry=long_entry,
+            long_exit=long_exit,
+            short_entry=short_entry,
+            short_exit=short_exit,
+            round_trip_cost_pct=round_trip_cost_pct,
+            confirm_days=confirm_days,
             short_trend_max=-10,
-            short_stop_loss_pct=0.0,
+            short_stop_loss_pct=short_stop_loss_pct,
         )
         return extract_swing_status(sim_r)
     except Exception:
@@ -1091,19 +1101,18 @@ def _get_sidebar_swing_cached(stock_id: str, cache_key: str) -> dict:
 
 
 def get_stock_sidebar_swing(stock_id: str) -> dict:
-    """讀取個股波段狀態色點：優先讀 meta.json 零延遲快取，舊檔自動回算一次"""
-    meta_path = os.path.join(DB_DIR, f"{stock_id}_meta.json")
-    if os.path.exists(meta_path):
-        try:
-            with open(meta_path, "r", encoding="utf-8") as f:
-                meta_data = json.load(f)
-            sw = meta_data.get("swing_status") if isinstance(meta_data, dict) else None
-            if isinstance(sw, dict) and sw.get("valid"):
-                return sw
-        except Exception:
-            pass
+    """一律依目前畫面參數即時計算波段色點（不再吃 meta.json 舊快取，切換確認日或門檻即刻同步）"""
     cache_key = _get_stock_cache_key(stock_id)
-    return _get_sidebar_swing_cached(stock_id, cache_key)
+    l_in = int(st.session_state.get("bt_long_entry_std", STRATEGY_PARAMS.get("bull_score_min", 60)))
+    l_out = int(st.session_state.get("bt_long_exit_std", STRATEGY_PARAMS.get("long_exit_score", 40)))
+    s_in = int(st.session_state.get("bt_short_entry_std", STRATEGY_PARAMS.get("bear_score_max", 30)))
+    s_out = int(st.session_state.get("bt_short_exit_std", STRATEGY_PARAMS.get("short_exit_score", 50)))
+    cost_pct = float(st.session_state.get("bt_cost_pct", 0.50))
+    c_days = int(st.session_state.get("bt_confirm_days", 1))
+    s_sl = float(st.session_state.get("bt_short_sl_pct", 0.0))
+    return _get_sidebar_swing_cached(
+        stock_id, cache_key, l_in, l_out, s_in, s_out, cost_pct, c_days, s_sl
+    )
 
 
 def get_stock_sidebar_score(stock_id: str) -> str:
