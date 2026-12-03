@@ -75,49 +75,93 @@ def _calc_pct_change(close_v: float, raw_chg: str) -> float:
 # 第一關：全市場整批資料抓取（TWSE / TPEx 官方盤後表 ＋ MoneyDJ 5日主力）
 # =====================================================================
 def _fetch_twse_daily_all(session) -> tuple[str, dict[str, dict]]:
-    url = "https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY_ALL?response=json"
     market_date = ""
     out: dict[str, dict] = {}
+
+    # 1. 優先：證交所 RWD 盤後整批表
     try:
+        url = "https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY_ALL?response=json"
         resp = session.get(url, timeout=15, verify=False)
-        if resp.status_code != 200:
-            return "", {}
-        payload = resp.json()
-        if payload.get("stat") != "OK" or not payload.get("data"):
-            return "", {}
-        market_date = _parse_roc_compact_date(payload.get("date", ""))
-        for row in payload["data"]:
-            if len(row) < 9:
-                continue
-            code = str(row[0]).strip()
-            if not VALID_STOCK_RE.match(code):
-                continue
-            cl = _to_clean_float(row[7])
-            if cl is None or cl <= 0:
-                continue
-            op = _to_clean_float(row[4]) or cl
-            hi = _to_clean_float(row[5]) or cl
-            lo = _to_clean_float(row[6]) or cl
-            vol_sh = _to_clean_float(row[2]) or 0.0
-            val_ntd = _to_clean_float(row[3]) or 0.0
-            vwap = round(val_ntd / vol_sh, 2) if vol_sh > 0 else round((op + hi + lo + cl) / 4.0, 2)
-            if not (lo * 0.99 <= vwap <= hi * 1.01):
-                vwap = round((op + hi + lo + cl) / 4.0, 2)
-            out[code] = {
-                "code": code,
-                "name": str(row[1]).strip(),
-                "market": ".TW",
-                "open": op,
-                "high": hi,
-                "low": lo,
-                "close": cl,
-                "volume": round(vol_sh / 1000.0),
-                "turnover": val_ntd,
-                "vwap": vwap,
-                "pct_chg": _calc_pct_change(cl, row[8]),
-            }
+        if resp.status_code == 200:
+            payload = resp.json()
+            if payload.get("stat") == "OK" and payload.get("data"):
+                market_date = _parse_roc_compact_date(payload.get("date", ""))
+                for row in payload["data"]:
+                    if len(row) < 9:
+                        continue
+                    code = str(row[0]).strip()
+                    if not VALID_STOCK_RE.match(code):
+                        continue
+                    cl = _to_clean_float(row[7])
+                    if cl is None or cl <= 0:
+                        continue
+                    op = _to_clean_float(row[4]) or cl
+                    hi = _to_clean_float(row[5]) or cl
+                    lo = _to_clean_float(row[6]) or cl
+                    vol_sh = _to_clean_float(row[2]) or 0.0
+                    val_ntd = _to_clean_float(row[3]) or 0.0
+                    vwap = round(val_ntd / vol_sh, 2) if vol_sh > 0 else round((op + hi + lo + cl) / 4.0, 2)
+                    if not (lo * 0.99 <= vwap <= hi * 1.01):
+                        vwap = round((op + hi + lo + cl) / 4.0, 2)
+                    out[code] = {
+                        "code": code,
+                        "name": str(row[1]).strip(),
+                        "market": ".TW",
+                        "open": op,
+                        "high": hi,
+                        "low": lo,
+                        "close": cl,
+                        "volume": round(vol_sh / 1000.0),
+                        "turnover": val_ntd,
+                        "vwap": vwap,
+                        "pct_chg": _calc_pct_change(cl, row[8]),
+                    }
     except Exception:
         pass
+
+    if out:
+        return market_date, out
+
+    # 2. 備援：證交所 OpenAPI
+    try:
+        url_open = "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL"
+        resp = session.get(url_open, timeout=15, verify=False)
+        if resp.status_code == 200:
+            rows = resp.json()
+            if isinstance(rows, list):
+                for item in rows:
+                    code = str(item.get("Code", "")).strip()
+                    if not VALID_STOCK_RE.match(code):
+                        continue
+                    cl = _to_clean_float(item.get("ClosingPrice"))
+                    if cl is None or cl <= 0:
+                        continue
+                    if not market_date and item.get("Date"):
+                        market_date = _parse_roc_compact_date(item.get("Date"))
+                    op = _to_clean_float(item.get("OpeningPrice")) or cl
+                    hi = _to_clean_float(item.get("HighestPrice")) or cl
+                    lo = _to_clean_float(item.get("LowestPrice")) or cl
+                    vol_sh = _to_clean_float(item.get("TradeVolume")) or 0.0
+                    val_ntd = _to_clean_float(item.get("TradeValue")) or 0.0
+                    vwap = round(val_ntd / vol_sh, 2) if vol_sh > 0 else round((op + hi + lo + cl) / 4.0, 2)
+                    if not (lo * 0.99 <= vwap <= hi * 1.01):
+                        vwap = round((op + hi + lo + cl) / 4.0, 2)
+                    out[code] = {
+                        "code": code,
+                        "name": str(item.get("Name", "")).strip(),
+                        "market": ".TW",
+                        "open": op,
+                        "high": hi,
+                        "low": lo,
+                        "close": cl,
+                        "volume": round(vol_sh / 1000.0),
+                        "turnover": val_ntd,
+                        "vwap": vwap,
+                        "pct_chg": _calc_pct_change(cl, item.get("Change", "")),
+                    }
+    except Exception:
+        pass
+
     return market_date, out
 
 
@@ -125,7 +169,6 @@ def _fetch_tpex_daily_all(session) -> tuple[str, dict[str, dict]]:
     market_date = ""
     out: dict[str, dict] = {}
 
-    # 1. 優先使用櫃買中心 OpenAPI（自動回傳最新交易日）
     try:
         url = "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes"
         resp = session.get(url, timeout=15, verify=False)
@@ -168,7 +211,6 @@ def _fetch_tpex_daily_all(session) -> tuple[str, dict[str, dict]]:
     if out:
         return market_date, out
 
-    # 2. 備援：新版櫃買每日收盤行情 JSON
     now_tw = _get_tw_now()
     for d_back in range(0, 6):
         dt_obj = now_tw - timedelta(days=d_back)
@@ -225,7 +267,6 @@ def _fetch_tpex_daily_all(session) -> tuple[str, dict[str, dict]]:
 
 
 def _fetch_twse_insti_net(session, start_date: str) -> dict[str, float]:
-    """抓取上市三大法人買賣超股數（若當日未公布自動往前回溯至多 5 天）"""
     base_dt = datetime.strptime(start_date, "%Y-%m-%d")
     for d_back in range(0, 6):
         dt_obj = base_dt - timedelta(days=d_back)
@@ -260,7 +301,6 @@ def _fetch_twse_insti_net(session, start_date: str) -> dict[str, float]:
 
 
 def _fetch_tpex_insti_net(session, start_date: str) -> dict[str, float]:
-    """抓取上櫃三大法人買賣超股數（新版 API 優先、舊版備援）"""
     base_dt = datetime.strptime(start_date, "%Y-%m-%d")
     for d_back in range(0, 6):
         dt_obj = base_dt - timedelta(days=d_back)
@@ -315,16 +355,14 @@ def _fetch_tpex_insti_net(session, start_date: str) -> dict[str, float]:
 
 
 def _fetch_moneydj_5d_main_buy(session, market_code: str = "0", limit: int = 25, mirror: str = None) -> list[str]:
-    """
-    抓取 MoneyDJ 主力 5 日買超排行（market_code: '0'=上市, '1'=上櫃）
-    自動濾除非 4 碼普通股（剔除所有 0 開頭 ETF、債券與權證）
-    """
+    """抓取 MoneyDJ 主力 5 日買超排行（market_code: '0'=上市, '1'=上櫃）"""
     paths = [
         f"/z/zg/zg_F_{market_code}_5.djhtm",
         f"/z/zg/zgk_F_{market_code}_5.djhtm",
+        f"/z/zg/zgk.djhtm?A=F&B={market_code}&C=5",
     ]
     for path in paths:
-        is_side_by_side = "zgk_" in path.lower()
+        is_side_by_side = "zgk" in path.lower()
         html_txt, _, _ = _fetch_dj_html(session, path, preferred_mirror=mirror, timeout=8)
         if not html_txt:
             continue
@@ -381,7 +419,6 @@ def run_stage1_funnel(session, max_candidates: int = 55) -> tuple[str, dict[str,
 
     ch_a_list = ch_a_twse + ch_a_tpex
 
-    # 通道 B：法人買超金額（買超股數 × 收盤價）
     twse_b_ranked = sorted(
         [(c, twse_insti[c] * twse_map[c]["close"]) for c in twse_insti if c in twse_map and twse_insti[c] > 0],
         key=lambda x: x[1],
@@ -392,9 +429,10 @@ def run_stage1_funnel(session, max_candidates: int = 55) -> tuple[str, dict[str,
         key=lambda x: x[1],
         reverse=True,
     )
-    ch_b_list = [c for c, _ in twse_b_ranked[:25]] + [c for c, _ in tpex_b_ranked[:15]]
+    ch_b_twse = [c for c, _ in twse_b_ranked[:25]]
+    ch_b_tpex = [c for c, _ in tpex_b_ranked[:15]]
+    ch_b_list = ch_b_twse + ch_b_tpex
 
-    # 通道 C：當日收紅且高成交金額
     twse_c_ranked = sorted(
         [(c, info["turnover"]) for c, info in twse_map.items() if info["pct_chg"] > 0 and info["turnover"] > 0],
         key=lambda x: x[1],
@@ -405,7 +443,9 @@ def run_stage1_funnel(session, max_candidates: int = 55) -> tuple[str, dict[str,
         key=lambda x: x[1],
         reverse=True,
     )
-    ch_c_list = [c for c, _ in twse_c_ranked[:15]] + [c for c, _ in tpex_c_ranked[:10]]
+    ch_c_twse = [c for c, _ in twse_c_ranked[:15]]
+    ch_c_tpex = [c for c, _ in tpex_c_ranked[:10]]
+    ch_c_list = ch_c_twse + ch_c_tpex
 
     cand_sources: dict[str, list[str]] = {}
     cand_best_rank: dict[str, int] = {}
@@ -423,7 +463,6 @@ def run_stage1_funnel(session, max_candidates: int = 55) -> tuple[str, dict[str,
     _register(ch_b_list, "法人金額")
     _register(ch_c_list, "收紅量值")
 
-    # 硬過濾：流動性（≥500張 或 ≥5000萬）＋ 剔除重挫或長黑出貨
     filtered: list[dict] = []
     for code, tags in cand_sources.items():
         info = market_map[code]
@@ -444,14 +483,21 @@ def run_stage1_funnel(session, max_candidates: int = 55) -> tuple[str, dict[str,
             "best_rank": cand_best_rank.get(code, 999),
         })
 
-    # 多通道共振優先，再依原榜名次排序並截斷至上限
     filtered.sort(key=lambda x: (-x["channel_hits"], x["best_rank"]))
     selected = filtered[:max_candidates]
 
     channel_stats = {
+        "twse_daily": len(twse_map),
+        "tpex_daily": len(tpex_map),
         "ch_a": len(ch_a_list),
+        "ch_a_twse": len(ch_a_twse),
+        "ch_a_tpex": len(ch_a_tpex),
         "ch_b": len(ch_b_list),
+        "ch_b_twse": len(ch_b_twse),
+        "ch_b_tpex": len(ch_b_tpex),
         "ch_c": len(ch_c_list),
+        "ch_c_twse": len(ch_c_twse),
+        "ch_c_tpex": len(ch_c_tpex),
         "after_filter": len(filtered),
         "selected": len(selected),
     }
@@ -459,8 +505,30 @@ def run_stage1_funnel(session, max_candidates: int = 55) -> tuple[str, dict[str,
 
 
 # =====================================================================
-# 第二關：批次股價 / 官方借券共抓 ＋ 原版 100 分引擎精算
+# 第二關：批次股價 / 上市櫃分流官方借券 ＋ 原版 100 分引擎精算
 # =====================================================================
+def _extract_ticker_df(raw: pd.DataFrame, tk: str, single_mode: bool) -> pd.DataFrame | None:
+    try:
+        if single_mode:
+            sub = raw.copy()
+        elif isinstance(raw.columns, pd.MultiIndex):
+            lvl0 = set(raw.columns.get_level_values(0))
+            lvl1 = set(raw.columns.get_level_values(1))
+            if tk in lvl0:
+                sub = raw[tk].copy()
+            elif tk in lvl1:
+                sub = raw.xs(tk, axis=1, level=1).copy()
+            else:
+                return None
+        else:
+            return None
+        if isinstance(sub.columns, pd.MultiIndex):
+            sub.columns = sub.columns.get_level_values(0)
+        return sub
+    except Exception:
+        return None
+
+
 def _fetch_batch_yf_prices(
     candidates: list[dict],
     start_date: str,
@@ -468,7 +536,6 @@ def _fetch_batch_yf_prices(
     market_map: dict[str, dict],
     market_date: str,
 ) -> dict[str, pd.DataFrame]:
-    """單次批次抓取所有候選股近 4 個月 OHLCV，若 Yahoo 尚未更新最新日則用官方盤後價補齊"""
     if not candidates:
         return {}
 
@@ -490,10 +557,10 @@ def _fetch_batch_yf_prices(
         if raw is not None and not raw.empty:
             single_mode = len(tickers) == 1
             for tk, code in ticker_to_code.items():
+                sub = _extract_ticker_df(raw, tk, single_mode)
+                if sub is None or sub.empty or "Close" not in sub.columns:
+                    continue
                 try:
-                    sub = raw.copy() if single_mode else raw[tk].copy()
-                    if isinstance(sub.columns, pd.MultiIndex):
-                        sub.columns = sub.columns.get_level_values(0)
                     sub = sub.dropna(subset=["Close"]).reset_index()
                     if sub.empty:
                         continue
@@ -518,7 +585,19 @@ def _fetch_batch_yf_prices(
     except Exception:
         pass
 
-    # 用第一關官方最新盤後價補齊／校正最新交易日（防 Yahoo Finance 延遲）
+    # 針對批次漏抓標的做完整併發備援補抓（不設 10 檔上限）
+    missing_cands = [c for c in candidates if c["code"] not in price_dfs or len(price_dfs[c["code"]]) < 20]
+    if missing_cands:
+        def _fb_one(mc: dict):
+            df_fb, _ = fetch_price_history(mc["code"], start_date, market_date, preferred_suffix=mc["market"])
+            return mc["code"], df_fb
+
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            for c_code, df_fb in ex.map(_fb_one, missing_cands):
+                if df_fb is not None and len(df_fb) >= 20:
+                    price_dfs[c_code] = df_fb
+
+    # 用第一關官方最新盤後價補齊／校正最新交易日
     for c in candidates:
         code = c["code"]
         info = market_map.get(code)
@@ -527,7 +606,6 @@ def _fetch_batch_yf_prices(
         df_p = price_dfs.get(code)
         if df_p is None or df_p.empty:
             continue
-        # 剔除可能多出來的未收盤未來列
         df_p = df_p[df_p["date"] <= market_date].reset_index(drop=True)
         off_row = {
             "date": market_date,
@@ -549,8 +627,14 @@ def _fetch_batch_yf_prices(
     return price_dfs
 
 
-def _fetch_recent_official_sbl_maps(market_date: str, need_days: int = 7) -> tuple[str, dict[str, dict[str, float]]]:
-    """一次抓取近 7 個交易日之全市場上市／上櫃官方借券賣出餘額表，供全體候選股共用（零 FinMind 額度消耗）"""
+def _fetch_recent_official_sbl_maps(
+    market_date: str,
+    need_days: int = 7,
+) -> tuple[dict[str, str], dict[str, dict[str, dict[str, float]]]]:
+    """
+    上市（.TW）與上櫃（.TWO）分流抓取近 7 個交易日官方借券賣出餘額表，
+    避免其中一邊尚未發布最新日時連累另一邊全部被判結算中
+    """
     base_dt = datetime.strptime(market_date, "%Y-%m-%d")
     cand_dates = []
     for d_back in range(0, 18):
@@ -564,30 +648,40 @@ def _fetch_recent_official_sbl_maps(market_date: str, need_days: int = 7) -> tup
         sess = _get_thread_session()
         m_tw = _fetch_official_sbl_day_map(sess, ad_date, ".TW")
         m_otc = _fetch_official_sbl_day_map(sess, ad_date, ".TWO")
-        merged = {}
-        merged.update(m_tw)
-        merged.update(m_otc)
-        return ad_date, merged
+        return ad_date, m_tw, m_otc
 
-    date_maps: dict[str, dict[str, float]] = {}
+    raw_by_mkt: dict[str, dict[str, dict[str, float]]] = {".TW": {}, ".TWO": {}}
     with ThreadPoolExecutor(max_workers=4) as ex:
-        for ad_dt, m_day in ex.map(_fetch_one, cand_dates):
-            if m_day:
-                date_maps[ad_dt] = m_day
+        for ad_dt, m_tw, m_otc in ex.map(_fetch_one, cand_dates):
+            if m_tw:
+                raw_by_mkt[".TW"][ad_dt] = m_tw
+            if m_otc:
+                raw_by_mkt[".TWO"][ad_dt] = m_otc
 
-    valid_dates = sorted(date_maps.keys())[-need_days:]
-    trimmed = {d: date_maps[d] for d in valid_dates}
-    latest_sbl_dt = valid_dates[-1] if valid_dates else ""
-    return latest_sbl_dt, trimmed
+    trimmed_by_mkt: dict[str, dict[str, dict[str, float]]] = {}
+    latest_by_mkt: dict[str, str] = {}
+    for mkt in (".TW", ".TWO"):
+        valid_dates = sorted(raw_by_mkt[mkt].keys())[-need_days:]
+        trimmed_by_mkt[mkt] = {d: raw_by_mkt[mkt][d] for d in valid_dates}
+        latest_by_mkt[mkt] = valid_dates[-1] if valid_dates else ""
+
+    return latest_by_mkt, trimmed_by_mkt
 
 
-def _build_sbl_df_for_stock(code: str, sbl_date_maps: dict[str, dict[str, float]]) -> pd.DataFrame:
-    rows = []
-    for dt_k in sorted(sbl_date_maps.keys()):
-        if code in sbl_date_maps[dt_k]:
-            rows.append({"date": dt_k, "sbl_bal": sbl_date_maps[dt_k][code]})
-    if not rows:
+def _build_sbl_df_for_stock(code: str, mkt_sbl_maps: dict[str, dict[str, float]]) -> pd.DataFrame:
+    """
+    組裝單檔借券餘額序列：
+    若該檔曾在近 7 日任一天出現借券餘額，其餘已公告但未上榜的日期自動補 0.0（代表當日借券餘額為 0，不誤判缺資料）
+    """
+    if not mkt_sbl_maps:
         return pd.DataFrame(columns=["date", "sbl_bal"])
+    has_any = any(code in day_map for day_map in mkt_sbl_maps.values())
+    if not has_any:
+        return pd.DataFrame(columns=["date", "sbl_bal"])
+    rows = [
+        {"date": dt_k, "sbl_bal": float(mkt_sbl_maps[dt_k].get(code, 0.0))}
+        for dt_k in sorted(mkt_sbl_maps.keys())
+    ]
     return pd.DataFrame(rows)
 
 
@@ -641,7 +735,6 @@ def _evaluate_saved_stock(
     sources: list[str],
     market_map: dict[str, dict],
 ) -> dict | None:
-    """已追蹤自選股直接讀本地檔案計算（免重抓）"""
     p_path = os.path.join(DB_DIR, f"{stock_id}_price.csv")
     c_path = os.path.join(DB_DIR, f"{stock_id}_chips.csv")
     a_path = os.path.join(DB_DIR, f"{stock_id}_aux.csv")
@@ -701,14 +794,15 @@ def _evaluate_saved_stock(
 def _evaluate_new_candidate(
     cand: dict,
     df_price: pd.DataFrame,
-    sbl_date_maps: dict[str, dict[str, float]],
+    mkt_sbl_maps: dict[str, dict[str, float]],
     tdcc_market_map: dict[str, dict],
     target_anchor_date: str,
     mirror: str,
-) -> tuple[dict | None, dict | None]:
+    backup_mirror: str,
+) -> tuple[dict | None, dict | None, str]:
     """
     對非自選股候選標的執行原版 100 分精算（不寫入長期 CSV）：
-    回傳 (rank_item, refine_payload) 供後續前 18 名補抓 2 週 TDCC 複算
+    回傳 (rank_item, refine_payload, status_tag)
     """
     code = cand["code"]
     name = cand["name"]
@@ -716,32 +810,36 @@ def _evaluate_new_candidate(
     session = _get_thread_session()
 
     if df_price is None or len(df_price) < 20:
-        return None, None
+        return None, None, "no_price"
 
     df_p = df_price[df_price["date"].astype(str) <= target_anchor_date].sort_values("date").reset_index(drop=True)
     if len(df_p) < 20:
-        return None, None
+        return None, None, "no_price"
 
     start_dt = str(df_p["date"].iloc[0])
     end_dt = str(df_p["date"].iloc[-1])
 
-    # 1. 抓波段分點名單（近 60 日前 24 大 ＋ 近 20 日前 10 大）
-    brokers_60, ok_mirror, _ = fetch_top_brokers(session, code, start_dt, end_dt, preferred_mirror=mirror, limit=24) if False else fetch_top_brokers(session, code, start_dt, end_dt, mirror, limit=24)
+    # 1. 抓波段分點名單（若主鏡像失敗自動切換備援鏡像重試 1 次）
+    brokers_60, ok_mirror, _ = fetch_top_brokers(session, code, start_dt, end_dt, mirror, limit=24)
+    if not brokers_60:
+        brokers_60, ok_mirror, _ = fetch_top_brokers(session, code, start_dt, end_dt, backup_mirror, limit=24)
     active_mirror = ok_mirror or mirror
     b_map = {b["name"]: b for b in brokers_60}
 
     recent_20_start = str(df_p.tail(20)["date"].iloc[0])
-    brokers_20, active_mirror, _ = fetch_top_brokers(session, code, recent_20_start, end_dt, active_mirror, limit=10)
+    brokers_20, ok_m2, _ = fetch_top_brokers(session, code, recent_20_start, end_dt, active_mirror, limit=10)
+    if ok_m2:
+        active_mirror = ok_m2
     for b in brokers_20:
         if b["name"] not in b_map:
             b_map[b["name"]] = b
     target_brokers = list(b_map.values())
     if not target_brokers:
-        return None, None
+        return None, None, "no_brokers"
 
-    # 2. 併發抓取各分點每日買賣超明細與融資融券
+    # 2. 節流併發抓取各分點明細與融資（單檔最多 4 條連線，避免觸發 MoneyDJ 限流）
     df_chips = df_p[["date"]].copy()
-    with ThreadPoolExecutor(max_workers=6) as ex:
+    with ThreadPoolExecutor(max_workers=4) as ex:
         f_margin = ex.submit(_fetch_margin_moneydj_fallback, session, code, start_dt, end_dt, active_mirror)
         fmap_b = {
             ex.submit(fetch_broker_daily_history, code, b, start_dt, end_dt, active_mirror): b["name"]
@@ -759,29 +857,39 @@ def _evaluate_new_candidate(
 
     pure_cols = [c for c in df_chips.columns if c not in ("date", "投信")]
     if not pure_cols:
-        return None, None
+        return None, None, "no_brokers"
     df_chips[pure_cols] = df_chips[pure_cols].fillna(0.0)
 
-    # 3. 確認最新交易日分點與融資是否已公布，若尚未公布則自動退回前 1 個完整交易日
+    # 3. 依分點、融資與該市場借券最新日對齊共同完整交易日
     anchor_idx = len(df_p) - 1
     row_abs = df_chips[pure_cols].abs().sum(axis=1)
-    if float(row_abs.iloc[anchor_idx]) <= 0 and float(df_p["volume"].iloc[anchor_idx]) > 0 and anchor_idx >= 1:
+    while anchor_idx >= 1 and float(row_abs.iloc[anchor_idx]) <= 0 and float(df_p["volume"].iloc[anchor_idx]) > 0:
         anchor_idx -= 1
     if not df_margin.empty:
         m_max_dt = str(df_margin["date"].max())
         while anchor_idx >= 1 and str(df_p["date"].iloc[anchor_idx]) > m_max_dt:
             anchor_idx -= 1
 
+    df_sbl = _build_sbl_df_for_stock(code, mkt_sbl_maps)
+    if not df_sbl.empty:
+        sbl_max_dt = str(df_sbl["date"].max())
+        while anchor_idx >= 1 and str(df_p["date"].iloc[anchor_idx]) > sbl_max_dt:
+            anchor_idx -= 1
+
     df_p_eff = df_p.iloc[: anchor_idx + 1].reset_index(drop=True)
     df_c_eff = df_chips.iloc[: anchor_idx + 1].reset_index(drop=True)
     anchor_dt = str(df_p_eff["date"].iloc[-1])
 
-    # 4. 抓取基準日 5/10/20 日全市場集中度並寫入 df_aux
+    # 4. 抓取基準日 5/10/20 日集中度（若缺 5 日集中度，切換備援鏡像重試 1 次）
     conc = fetch_rolling_concentrations(code, df_p_eff, active_mirror)
+    if (conc.get("d5") or {}).get("pct") is None:
+        conc_retry = fetch_rolling_concentrations(code, df_p_eff, backup_mirror)
+        if (conc_retry.get("d5") or {}).get("pct") is not None:
+            conc = conc_retry
+
     df_aux = df_p_eff[["date"]].copy()
     if not df_margin.empty:
         df_aux = df_aux.merge(df_margin, on="date", how="left")
-    df_sbl = _build_sbl_df_for_stock(code, sbl_date_maps)
     if not df_sbl.empty:
         df_aux = df_aux.merge(df_sbl, on="date", how="left")
     for k_c, col_c in (("d5", "conc_5d"), ("d10", "conc_10d"), ("d20", "conc_20d")):
@@ -810,7 +918,8 @@ def _evaluate_new_candidate(
 
     item = _pack_rank_item(code, name, market, anchor_dt, close_v, pct_v, res, cand["sources"], is_saved=False)
     if item is None:
-        return None, None
+        missing = (res.get("completeness") or {}).get("missing_items") or ["未知"]
+        return None, None, f"incomplete:{'+'.join(missing)}"
 
     refine_payload = {
         "code": code,
@@ -826,7 +935,7 @@ def _evaluate_new_candidate(
         "conc": conc,
         "tdcc_init": tdcc_init,
     }
-    return item, refine_payload
+    return item, refine_payload, "ok"
 
 
 def run_market_top10_scan(
@@ -855,7 +964,7 @@ def run_market_top10_scan(
     cand_sources_map = {c["code"]: c["sources"] for c in selected_cands}
     new_cands = [c for c in selected_cands if c["code"] not in saved_ids]
 
-    _emit(0.15, f"第一關篩出 {len(selected_cands)} 檔候選股（其中 {len(new_cands)} 檔需即時抓分點），正在批次取得股價與官方借券表...")
+    _emit(0.15, f"第一關篩出 {len(selected_cands)} 檔候選（{len(new_cands)} 檔新標的），正在批次取得股價與上市／上櫃官方借券表...")
     start_4m = (datetime.strptime(market_date, "%Y-%m-%d") - timedelta(days=115)).strftime("%Y-%m-%d")
 
     with ThreadPoolExecutor(max_workers=3) as ex:
@@ -863,63 +972,64 @@ def run_market_top10_scan(
         f_sbl = ex.submit(_fetch_recent_official_sbl_maps, market_date, 7)
         f_tdcc = ex.submit(_get_tdcc_market_map, session)
         price_dfs = f_yf.result()
-        latest_sbl_dt, sbl_date_maps = f_sbl.result()
+        latest_sbl_by_mkt, sbl_by_mkt = f_sbl.result()
         tdcc_market_map = f_tdcc.result()
-
-    # 若今日借券尚未公布（例如盤中或傍晚掃描），自動對齊最近一個完整借券日期，確保 100% 計分完整
-    target_anchor_date = latest_sbl_dt if (latest_sbl_dt and latest_sbl_dt <= market_date) else market_date
-
-    # 針對批次 yf 漏抓的少數標的做單檔備援補抓
-    missing_price_cands = [c for c in new_cands if c["code"] not in price_dfs or len(price_dfs[c["code"]]) < 20]
-    if missing_price_cands:
-        for mc in missing_price_cands[:10]:
-            df_fb, _ = fetch_price_history(mc["code"], start_4m, target_anchor_date, preferred_suffix=mc["market"])
-            if not df_fb.empty:
-                price_dfs[mc["code"]] = df_fb
 
     scored_items: dict[str, dict] = {}
     refine_map: dict[str, dict] = {}
+    drop_counts: dict[str, int] = {}
 
     # 1. 先納入所有已追蹤自選股（讀本地檔案免網路請求）
+    saved_ok = 0
     for sid in saved_ids:
         item = _evaluate_saved_stock(sid, cand_sources_map.get(sid, []), market_map)
         if item is not None:
             scored_items[sid] = item
+            saved_ok += 1
 
-    # 2. 併發精算第一關篩出的非自選候選股（分散至 6 個 MoneyDJ 鏡像站）
+    # 2. 降溫併發（外層 2 × 內層 4 = 最多 8 條連線）精算第一關非自選候選股
     total_new = max(1, len(new_cands))
     done_cnt = 0
-    _emit(0.25, f"第二關：開始精算 {len(new_cands)} 檔候選股分點籌碼與集中度（對齊基準日 {target_anchor_date}）...")
+    new_ok = 0
+    _emit(0.24, f"第二關：開始精算 {len(new_cands)} 檔候選股分點籌碼與集中度（已取到 {len(price_dfs)} 檔股價）...")
 
-    with ThreadPoolExecutor(max_workers=3) as ex:
+    with ThreadPoolExecutor(max_workers=2) as ex:
         fmap = {}
         for idx, cand in enumerate(new_cands):
+            mkt = cand["market"]
             mirror = DJ_MIRRORS[idx % len(DJ_MIRRORS)]
-            df_p_c = price_dfs.get(cand["code"])
+            backup_mirror = DJ_MIRRORS[(idx + 3) % len(DJ_MIRRORS)]
+            mkt_sbl_dt = latest_sbl_by_mkt.get(mkt, "")
+            cand_anchor = mkt_sbl_dt if (mkt_sbl_dt and mkt_sbl_dt <= market_date) else market_date
             fut = ex.submit(
                 _evaluate_new_candidate,
                 cand,
-                df_p_c,
-                sbl_date_maps,
+                price_dfs.get(cand["code"]),
+                sbl_by_mkt.get(mkt, {}),
                 tdcc_market_map,
-                target_anchor_date,
+                cand_anchor,
                 mirror,
+                backup_mirror,
             )
             fmap[fut] = cand
 
         for fut in as_completed(fmap):
             cand = fmap[fut]
             done_cnt += 1
-            pct_now = 0.25 + 0.60 * (done_cnt / total_new)
-            _emit(pct_now, f"第二關精算中 ({done_cnt}/{len(new_cands)})：{cand['code']} {cand['name']}...")
+            pct_now = 0.24 + 0.62 * (done_cnt / total_new)
+            _emit(pct_now, f"第二關精算中 ({done_cnt}/{len(new_cands)})：{cand['code']} {cand['name']}（成功 {new_ok} 檔）...")
             try:
-                item, ref_payload = fut.result()
+                item, ref_payload, status_tag = fut.result()
                 if item is not None:
                     scored_items[cand["code"]] = item
+                    new_ok += 1
                     if ref_payload is not None:
                         refine_map[cand["code"]] = ref_payload
-            except Exception:
-                continue
+                else:
+                    drop_counts[status_tag] = drop_counts.get(status_tag, 0) + 1
+            except Exception as e:
+                k_err = f"err:{type(e).__name__}"
+                drop_counts[k_err] = drop_counts.get(k_err, 0) + 1
 
     # 3. 針對前 18 名非自選候選股補抓 2 週 TDCC 集保大戶週變化，精修最後 ±4 分
     prelim_sorted = sorted(
@@ -971,14 +1081,26 @@ def run_market_top10_scan(
     )
     top_list = final_ranked[:top_n]
 
+    anchor_dates_used = [x.get("anchor_date", "") for x in top_list if x.get("anchor_date")]
+    display_anchor = max(anchor_dates_used) if anchor_dates_used else market_date
+
     result = {
         "scan_time": now_tw.strftime("%Y-%m-%d %H:%M"),
         "market_date": market_date,
-        "anchor_date": target_anchor_date,
+        "anchor_date": display_anchor,
         "elapsed_sec": round(time.time() - t0, 1),
         "channel_stats": ch_stats,
+        "diagnostics": {
+            "new_cands": len(new_cands),
+            "yf_ok": len(price_dfs),
+            "new_ok": new_ok,
+            "saved_ok": saved_ok,
+            "sbl_tw_dt": latest_sbl_by_mkt.get(".TW", ""),
+            "sbl_two_dt": latest_sbl_by_mkt.get(".TWO", ""),
+            "drops": drop_counts,
+        },
         "evaluated_count": len(scored_items),
-        "saved_included": len(saved_ids),
+        "saved_included": saved_ok,
         "top10": top_list,
     }
 
@@ -990,7 +1112,7 @@ def run_market_top10_scan(
         _emit(0.96, "正在同步掃描結果至 GitHub database/market_top10.json...")
         ok_sync, sync_msg = sync_files_to_github_batch(
             [(TOP10_FILE, "database/market_top10.json")],
-            commit_message=f"Update market Top 10 ({target_anchor_date})",
+            commit_message=f"Update market Top 10 ({display_anchor})",
         )
         result["github_sync"] = f"✅ {sync_msg}" if ok_sync else f"⚠️ {sync_msg}"
         with open(TOP10_FILE, "w", encoding="utf-8") as f:
@@ -1008,6 +1130,6 @@ if __name__ == "__main__":
         sync_github=False,
         progress_cb=lambda p, m: print(f"  [{int(p * 100):3d}%] {m}", flush=True),
     )
-    print(f"[Market Top 10 Scanner] 完成（基準日 {res['anchor_date']}，共評估 {res['evaluated_count']} 檔，耗時 {res['elapsed_sec']} 秒）：", flush=True)
+    print(f"[Market Top 10 Scanner] 完成（基準日 {res['anchor_date']}，共評估 {res['evaluated_count']} 檔，診斷 {res.get('diagnostics')}，耗時 {res['elapsed_sec']} 秒）：", flush=True)
     for idx, row in enumerate(res.get("top10") or [], 1):
         print(f"  #{idx:2d} {row['code']} {row['name']} | {row['score']}分 ({row['sub_type']}) | 來源: {'/'.join(row['sources'])}", flush=True)
