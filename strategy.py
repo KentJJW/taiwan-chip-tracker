@@ -640,16 +640,21 @@ def evaluate_divergence_alert(
     top3_1d: int | None = None,
     day_trade_info: dict | None = None,
 ) -> dict | None:
-    """價量籌碼背離視覺警示條（純視覺參考，不介入純籌碼健康分數計算）"""
-    _ = (latest_close, trust_info, margin_info, sbl_info)
+    """當日即時價量籌碼背離防呆標籤（已移除滯後的 5 日規則，不介入純籌碼健康分數計算）"""
+    _ = (
+        price_5d_pct,
+        top3_5d,
+        top3_5d_ctrl_pct,
+        latest_close,
+        top3_5d_amount_ntd,
+        top3_5d_ctrl_z,
+        trust_info,
+        margin_info,
+        sbl_info,
+    )
     p = STRATEGY_PARAMS
-    amt_ok = (top3_5d_amount_ntd == 0.0) or (abs(top3_5d_amount_ntd) >= p["top3_min_amount_ntd"] * 0.5)
 
     agg_1d = wave_agg_info.get("net_1d") if isinstance(wave_agg_info, dict) else None
-    agg_5d = wave_agg_info.get("net_5d") if isinstance(wave_agg_info, dict) else None
-    agg_bull_ok = True if agg_5d is None else (agg_5d > 0)
-    agg_bear_ok = True if agg_5d is None else (agg_5d < 0)
-
     dt_vol_pct = float((day_trade_info or {}).get("dt_vol_pct", 0.0) or 0.0)
     dt_buyers = (day_trade_info or {}).get("dt_buyers") or []
 
@@ -675,28 +680,7 @@ def evaluate_divergence_alert(
                 ),
             }
 
-    # 2. 近 5 日價漲籌碼散（空方頂背離）
-    if (
-        price_5d_pct >= 3.0
-        and (top3_5d < 0 or (agg_5d is not None and agg_5d < 0))
-        and agg_bear_ok
-        and (
-            (conc_5d is not None and conc_5d <= -p["conc_mod_pct"])
-            or (conviction_score is not None and conviction_score <= 35)
-        )
-    ):
-        conc_seg = f"且全市場 5 日集中度為 {conc_5d:+.2f}%" if conc_5d is not None else ""
-        score_seg = f"（健康分數 {conviction_score} 分）" if conviction_score is not None else ""
-        return {
-            "type": "bear",
-            "title": "⚠️ 價漲籌碼散（空方頂背離）",
-            "desc": (
-                f"近 5 日股價上漲 {price_5d_pct:+.2f}%，但全體波段分點逢高調節{conc_seg}{score_seg}。"
-                "<br>代表大資金正趁拉抬派發籌碼，追高風險顯著升高。"
-            ),
-        }
-
-    # 3. 當日急殺但籌碼偏多／主力逆勢護盤（壓低吸籌警訊）
+    # 2. 當日急殺但籌碼偏多／主力逆勢護盤（壓低吸籌警訊）
     if price_1d_pct <= -2.5 and conviction_score is not None and conviction_score >= p["bull_score_min"]:
         dip_reasons = []
         if top3_1d is not None and top3_1d > 0:
@@ -715,29 +699,6 @@ def evaluate_divergence_alert(
                     "<br>代表波段大資金逢低承接、並未隨殺盤撤退，可觀察洗盤後止穩力道。"
                 ),
             }
-
-    # 4. 近 5 日價跌籌碼收（多方底背離）
-    if (
-        price_5d_pct <= -3.0
-        and top3_5d > 0
-        and agg_bull_ok
-        and amt_ok
-        and (
-            top3_5d_ctrl_pct >= p["top3_ctrl_mod_pct"]
-            or (top3_5d_ctrl_z is not None and top3_5d_ctrl_z >= p["z_bull_min"])
-            or (conviction_score is not None and conviction_score >= p["bull_score_min"])
-        )
-        and (conc_5d is not None and conc_5d >= p["conc_mod_pct"])
-    ):
-        return {
-            "type": "bull",
-            "title": "🧲 價跌籌碼收（多方底背離）",
-            "desc": (
-                f"近 5 日股價回檔 {price_5d_pct:+.2f}%，但全體波段分點與三大主力同步買超"
-                f"且全市場 5 日集中度達 {conc_5d:+.2f}%。"
-                "<br>代表大資金趁拉回承接籌碼，可留意下方承接力道與止穩訊號。"
-            ),
-        }
 
     return None
 
@@ -1382,59 +1343,6 @@ def evaluate_chip_scenario(
     }
 
 
-def compute_score_backtest(
-    df_price_full: pd.DataFrame,
-    df_health: pd.DataFrame,
-    horizons: tuple[int, ...] = (5, 10, 20),
-) -> dict:
-    """保留向下相容之純籌碼分數區間固定天期回測函式"""
-    empty_res = {"rows": [], "filter_rows": [], "total_scored_days": 0, "verdict": ""}
-    if df_price_full is None or df_price_full.empty or df_health is None or df_health.empty:
-        return empty_res
-
-    bull_min = STRATEGY_PARAMS["bull_score_min"]
-    strong_bull_min = STRATEGY_PARAMS["strong_bull_score_min"]
-    bear_max = STRATEGY_PARAMS["bear_score_max"]
-
-    df = (
-        df_price_full[["date", "close"]]
-        .sort_values("date")
-        .merge(df_health[["date", "health_score"]], on="date", how="left")
-        .reset_index(drop=True)
-    )
-    df["close"] = pd.to_numeric(df["close"], errors="coerce")
-    df["health_score"] = pd.to_numeric(df["health_score"], errors="coerce")
-    for h in horizons:
-        df[f"fwd_{h}d"] = (df["close"].shift(-h) / df["close"] - 1.0) * 100.0
-
-    scored = df.dropna(subset=["health_score"]).copy()
-    if scored.empty:
-        return empty_res
-
-    buckets = [
-        (f"≥ {strong_bull_min} 分（強力共振）", "bull", lambda d: d["health_score"] >= strong_bull_min),
-        (f"{bull_min} ～ {strong_bull_min - 1} 分（偏多吸籌）", "warn", lambda d: (d["health_score"] >= bull_min) & (d["health_score"] < strong_bull_min)),
-        (f"{bear_max + 1} ～ {bull_min - 1} 分（中性分歧）", "info", lambda d: (d["health_score"] > bear_max) & (d["health_score"] < bull_min)),
-        (f"≤ {bear_max} 分（明顯偏空）", "bear", lambda d: d["health_score"] <= bear_max),
-    ]
-    rows = []
-    for label, level, cond_fn in buckets:
-        sub = scored[cond_fn(scored)]
-        row_item = {"label": label, "level": level, "days": int(len(sub)), "stats": {}}
-        for h in horizons:
-            rets = sub[f"fwd_{h}d"].dropna()
-            cnt = int(len(rets))
-            row_item["stats"][h] = {
-                "count": cnt,
-                "long_wr": round(float((rets > 0).mean()) * 100.0, 1) if cnt > 0 else None,
-                "short_wr": round(float((rets < 0).mean()) * 100.0, 1) if cnt > 0 else None,
-                "avg_ret": round(float(rets.mean()), 2) if cnt > 0 else None,
-            }
-        rows.append(row_item)
-
-    return {"rows": rows, "filter_rows": [], "total_scored_days": int(len(scored)), "verdict": ""}
-
-
 def simulate_swing_backtest(
     df_price_full: pd.DataFrame,
     df_health: pd.DataFrame,
@@ -1842,6 +1750,7 @@ def simulate_swing_backtest(
         "threshold_compare": threshold_compare,
         "summary_text": summary_text,
     }
+
 
 def extract_swing_status(sim_res: dict | None) -> dict:
     """從波段模擬回測結果萃取最新持倉與次日開盤訊號，供左側清單色點與主診斷卡共用"""
