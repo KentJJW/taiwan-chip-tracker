@@ -2116,6 +2116,26 @@ def analyze_main_force(
     }
 
 
+_HEALTH_SCORE_COLS = [
+    "date",
+    "health_score",
+    "trend_score",
+    "trend_wave",
+    "trend_conc",
+    "trend_tdcc",
+    "momentum_score",
+    "mom_conc_breadth",
+    "mom_credit_sbl",
+    "day_trade",
+    "wave_20d_ctrl",
+    "breadth_5d",
+    "conc_5d",
+    "conc_20d",
+    "scenario_id",
+    "sub_type",
+]
+
+
 def compute_daily_health_scores(
     df_price_full: pd.DataFrame,
     df_chips_full: pd.DataFrame,
@@ -2125,15 +2145,14 @@ def compute_daily_health_scores(
     min_warmup_days: int = 20,
 ) -> pd.DataFrame:
     """
-    純 NumPy 向量化回算每日「籌碼健康分數 (0~100)」與對應狀態：
+    純 NumPy 向量化回算每日「籌碼健康分數 (0~100)」與完整因子拆解：
     - 100% 對齊看板 analyze_main_force() 口徑（動態隔日沖過濾、Z-Score dropna/min_periods=15、融資/借券 dropna 5日變動、TDCC 天數差）
-    - 已清除不參與總分計算之投信與多餘 top3 衍生指標運算以加速回算
     - 若當日分點明細、5日集中度或近 3 日融資／借券尚未齊全，該日不計分 (NaN)
-    - 同步輸出 trend_score（中線趨勢面總分），供放空防軋空濾網使用
+    - 同步輸出 6 大子因子分數與關鍵原始數值，供「分數拆解與因子診斷」分頁與 CSV 匯出使用
     """
     _ = issued_lots
     if df_price_full is None or df_price_full.empty or df_chips_full is None or df_chips_full.empty:
-        return pd.DataFrame(columns=["date", "health_score", "trend_score", "scenario_id", "sub_type"])
+        return pd.DataFrame(columns=_HEALTH_SCORE_COLS)
 
     df_p = df_price_full.sort_values("date").reset_index(drop=True)
     df_c = df_p[["date"]].merge(df_chips_full, on="date", how="left").fillna(0.0)
@@ -2145,11 +2164,11 @@ def compute_daily_health_scores(
 
     n = len(df_p)
     if n < min_warmup_days:
-        return pd.DataFrame(columns=["date", "health_score", "trend_score", "scenario_id", "sub_type"])
+        return pd.DataFrame(columns=_HEALTH_SCORE_COLS)
 
     pure_cols = [c for c in df_c.columns if c not in ("date", "投信")]
     if not pure_cols:
-        return pd.DataFrame(columns=["date", "health_score", "trend_score", "scenario_id", "sub_type"])
+        return pd.DataFrame(columns=_HEALTH_SCORE_COLS)
 
     n_brokers = len(pure_cols)
     pure_mat = df_c[pure_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0).to_numpy(dtype=float)
@@ -2423,15 +2442,27 @@ def compute_daily_health_scores(
             domestic_top_buy_5d=dom_buy_5d,
             wave_agg_info=wave_agg_i,
         )
+        sb_i = sc.get("score_breakdown") or {}
         records.append({
             "date": dt_str,
             "health_score": sc.get("conviction_score", 50),
-            "trend_score": (sc.get("score_breakdown") or {}).get("trend_total", 0),
+            "trend_score": sb_i.get("trend_total", 0),
+            "trend_wave": sb_i.get("trend_wave", 0),
+            "trend_conc": sb_i.get("trend_conc", 0),
+            "trend_tdcc": sb_i.get("trend_tdcc", 0),
+            "momentum_score": sb_i.get("momentum_total", 0),
+            "mom_conc_breadth": sb_i.get("mom_conc_breadth", 0),
+            "mom_credit_sbl": sb_i.get("mom_credit_sbl", 0),
+            "day_trade": sb_i.get("day_trade", 0),
+            "wave_20d_ctrl": ctrl_20d_i,
+            "breadth_5d": b5_pct_i if b5_pct_i is not None else np.nan,
+            "conc_5d": round(float(c5_arr[i]), 2) if not np.isnan(c5_arr[i]) else np.nan,
+            "conc_20d": round(float(c20_arr[i]), 2) if not np.isnan(c20_arr[i]) else np.nan,
             "scenario_id": sc.get("id", 0),
             "sub_type": sc.get("sub_type", ""),
         })
 
-    return pd.DataFrame(records)
+    return pd.DataFrame(records, columns=_HEALTH_SCORE_COLS)
 
 
 # =====================================================================
