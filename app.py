@@ -298,6 +298,15 @@ section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong span {
     color: #ffffff !important;
     font-weight: 800 !important;
 }
+/* 分數拆解與因子診斷明細表（捲動＋固定表頭） */
+.diag-scroll { max-height: 540px; overflow-y: auto; overflow-x: auto; border: 1px solid #263044; border-radius: 8px; background-color: #121722; }
+.diag-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; font-variant-numeric: tabular-nums; background-color: #121722; }
+.diag-table thead th { position: sticky; top: 0; z-index: 2; background-color: #1f2636; color: #cbd5e1; padding: 7px 8px; text-align: right; font-weight: 600; white-space: nowrap; border-bottom: 1px solid #334155; }
+.diag-table thead th:first-child, .diag-table thead th:nth-last-child(2), .diag-table thead th:last-child { text-align: left; }
+.diag-table td { padding: 6px 8px; border-top: 1px solid #222a3b; text-align: right; color: #e2e8f0; white-space: nowrap; }
+.diag-table td:first-child, .diag-table td:nth-last-child(2), .diag-table td:last-child { text-align: left; }
+.diag-row-sig td { background-color: rgba(245, 158, 11, 0.11); }
+.diag-row-pending td { background-color: rgba(148, 163, 184, 0.08); color: #94a3b8; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -2041,6 +2050,386 @@ def _build_health_regime_bands(
 
     return bands, regimes
 
+
+def _calc_rank_ic(s_factor: pd.Series, s_ret: pd.Series, min_samples: int = 15) -> float | None:
+    """純 Pandas 計算 Spearman Rank IC（排序相關係數，不需 scipy）"""
+    df_tmp = pd.DataFrame({
+        "f": pd.to_numeric(s_factor, errors="coerce"),
+        "r": pd.to_numeric(s_ret, errors="coerce"),
+    }).dropna()
+    if len(df_tmp) < min_samples:
+        return None
+    if df_tmp["f"].nunique() < 2 or df_tmp["r"].nunique() < 2:
+        return None
+    ic = df_tmp["f"].rank().corr(df_tmp["r"].rank())
+    return round(float(ic), 3) if pd.notna(ic) else None
+
+
+def _build_factor_diag_df(
+    df_price_full: pd.DataFrame,
+    df_health: pd.DataFrame,
+    sim_res: dict | None,
+) -> pd.DataFrame:
+    """組裝「每日分數拆解與後續報酬」總表，並對齊標記回測的觸發日與開盤執行日"""
+    if df_price_full is None or df_price_full.empty or df_health is None or df_health.empty:
+        return pd.DataFrame()
+
+    df_p = (
+        df_price_full[["date", "close"]]
+        .drop_duplicates(subset=["date"], keep="last")
+        .sort_values("date")
+        .reset_index(drop=True)
+        .copy()
+    )
+    df_p["date"] = df_p["date"].astype(str)
+    df_p["close"] = pd.to_numeric(df_p["close"], errors="coerce")
+    df_p["pct_1d"] = df_p["close"].pct_change() * 100.0
+    df_p["fwd_5d"] = (df_p["close"].shift(-5) / df_p["close"] - 1.0) * 100.0
+    df_p["fwd_10d"] = (df_p["close"].shift(-10) / df_p["close"] - 1.0) * 100.0
+    df_p["fwd_20d"] = (df_p["close"].shift(-20) / df_p["close"] - 1.0) * 100.0
+
+    df_h = df_health.drop_duplicates(subset=["date"], keep="last").copy()
+    df_h["date"] = df_h["date"].astype(str)
+    df_m = df_p.merge(df_h, on="date", how="left")
+    df_m["score_chg"] = pd.to_numeric(df_m["health_score"], errors="coerce").diff()
+
+    # 對應波段多空雙向的觸發日 (T) 與實際開盤執行日 (T+1)
+    all_dates = df_m["date"].tolist()
+    date_to_idx = {d: idx for idx, d in enumerate(all_dates)}
+    sig_map: dict[str, list[str]] = {}
+
+    def _add_sig(dt_str: str, label: str):
+        if not dt_str:
+            return
+        lst = sig_map.setdefault(dt_str, [])
+        if label not in lst:
+            lst.append(label)
+
+    if isinstance(sim_res, dict) and sim_res.get("valid"):
+        both_s = (sim_res.get("strategies") or {}).get("both_pure") or {}
+        trades = both_s.get("trades") or []
+        entry_by_date = {str(t["entry_date"]): t for t in trades}
+        exit_by_date = {
+            str(t["exit_date"]): t
+            for t in trades
+            if not t.get("is_open", False)
+        }
+
+        for t in trades:
+            e_dt = str(t["entry_date"])
+            e_dir = t["direction"]
+            t_no = t["no"]
+            prev_exit = exit_by_date.get(e_dt)
+            is_rev_entry = (prev_exit is not None) and (prev_exit["no"] != t_no)
+
+            if is_rev_entry:
+                exec_lbl = "🔄 執行空翻多" if e_dir == "做多" else "🔄 執行多翻空"
+                trig_lbl = "📩 觸發空翻多" if e_dir == "做多" else "📩 觸發多翻空"
+            else:
+                exec_lbl = "🔴 執行進多" if e_dir == "做多" else "🟢 執行進空"
+                trig_lbl = "📩 觸發進多" if e_dir == "做多" else "📩 觸發進空"
+
+            _add_sig(e_dt, exec_lbl)
+            if e_dt in date_to_idx and date_to_idx[e_dt] > 0:
+                _add_sig(all_dates[date_to_idx[e_dt] - 1], trig_lbl)
+
+            if not t.get("is_open", False):
+                x_dt = str(t["exit_date"])
+                next_ent = entry_by_date.get(x_dt)
+                is_direct_rev = (next_ent is not None) and (next_ent["no"] != t_no)
+                if not is_direct_rev:
+                    is_sl = "停損" in str(t.get("exit_reason", ""))
+                    if is_sl:
+                        x_exec_lbl, x_trig_lbl = "🛑 執行空損", "📩 觸發停損"
+                    elif e_dir == "做多":
+                        x_exec_lbl, x_trig_lbl = "⚪ 執行多出", "📩 觸發多出"
+                    else:
+                        x_exec_lbl, x_trig_lbl = "⚪ 執行空出", "📩 觸發空出"
+                    _add_sig(x_dt, x_exec_lbl)
+                    if x_dt in date_to_idx and date_to_idx[x_dt] > 0:
+                        _add_sig(all_dates[date_to_idx[x_dt] - 1], x_trig_lbl)
+
+        pa = both_s.get("pending_action")
+        end_dt = str(sim_res.get("end_date", "") or "")
+        if pa and end_dt:
+            pa_map = {
+                "enter_long": "📩 觸發明日進多",
+                "enter_short": "📩 觸發明日進空",
+                "rev_to_long": "📩 觸發明日空翻多",
+                "rev_to_short": "📩 觸發明日多翻空",
+                "exit": "📩 觸發明日平倉",
+            }
+            _add_sig(end_dt, pa_map.get(pa, "📩 觸發明日開盤"))
+
+    df_m["signal_tag"] = [
+        " ｜ ".join(sig_map.get(d, [])) for d in df_m["date"].tolist()
+    ]
+
+    # 僅保留暖身期後（有分數或結算中）的交易日
+    has_score_mask = pd.to_numeric(df_m["health_score"], errors="coerce").notna()
+    is_pending_mask = df_m["sub_type"].fillna("").astype(str) == "結算中"
+    return df_m[has_score_mask | is_pending_mask].reset_index(drop=True)
+
+
+def _render_factor_ic_table_html(df_diag: pd.DataFrame) -> str:
+    """渲染「各子因子有效性與 Rank IC 診斷總表」"""
+    df_valid = df_diag[pd.to_numeric(df_diag["health_score"], errors="coerce").notna()].copy()
+    if len(df_valid) < 10:
+        return '<div class="bt-note">有效評分交易日樣本不足（需滿 10 日），尚無法計算子因子統計。</div>'
+
+    factor_defs = [
+        ("health_score", "⭐ 籌碼總分 (0~100)", "total"),
+        ("trend_score", "🌊 中線趨勢合計 (±30)", "layer"),
+        ("trend_wave", " ├ 全體波段合力 (±16)", "sub"),
+        ("trend_conc", " ├ 10/20日集中度 (±10)", "sub"),
+        ("trend_tdcc", " └ TDCC 集保大戶 (±4)", "sub"),
+        ("momentum_score", "⚡ 短線動能合計 (±20)", "layer"),
+        ("mom_conc_breadth", " ├ 5日集中與廣度 (±10)", "sub"),
+        ("mom_credit_sbl", " └ 融資與借券 (±10)", "sub"),
+        ("day_trade", "⚡ 隔日沖濾網 (0~-10)", "penalty"),
+    ]
+
+    def _fmt_ic(v: float | None) -> str:
+        if v is None:
+            return '<span style="color:#64748b;">—</span>'
+        col = "#ef5350" if v >= 0.10 else ("#fca5a5" if v >= 0.03 else ("#26a69a" if v <= -0.10 else "#cbd5e1"))
+        return f'<span style="color:{col}; font-weight:700;">{v:+.3f}</span>'
+
+    def _fmt_ret_wr(sub_df: pd.DataFrame, ret_col: str) -> tuple[str, float | None]:
+        s = pd.to_numeric(sub_df[ret_col], errors="coerce").dropna()
+        n_s = len(s)
+        if n_s == 0:
+            return '<span style="color:#64748b;">—</span>', None
+        avg_v = float(s.mean())
+        wr_v = float((s > 0).mean() * 100.0)
+        col = "#ef5350" if avg_v > 0 else ("#26a69a" if avg_v < 0 else "#cbd5e1")
+        return (
+            f'<span style="color:{col}; font-weight:700;">{avg_v:+.1f}%</span> '
+            f'<span style="color:#94a3b8; font-size:0.74rem;">({wr_v:.0f}% / {n_s}日)</span>',
+            avg_v,
+        )
+
+    rows_html = []
+    for col, label, kind in factor_defs:
+        if col not in df_valid.columns:
+            continue
+        s_f = pd.to_numeric(df_valid[col], errors="coerce")
+        ic_5 = _calc_rank_ic(s_f, df_valid["fwd_5d"])
+        ic_20 = _calc_rank_ic(s_f, df_valid["fwd_20d"])
+
+        if kind == "total":
+            pos_df = df_valid[s_f >= STRATEGY_PARAMS["bull_score_min"]]
+            neg_df = df_valid[s_f <= STRATEGY_PARAMS["bear_score_max"]]
+            active_days = int(((s_f >= STRATEGY_PARAMS["bull_score_min"]) | (s_f <= STRATEGY_PARAMS["bear_score_max"])).sum())
+        else:
+            pos_df = df_valid[s_f > 0]
+            neg_df = df_valid[s_f < 0]
+            active_days = int((s_f != 0).sum())
+
+        if kind == "penalty":
+            pos_txt, pos_avg = '<span style="color:#64748b;">無正分</span>', None
+            neg_txt, neg_avg = _fmt_ret_wr(neg_df, "fwd_5d")
+            zero_s5 = pd.to_numeric(df_valid[s_f == 0]["fwd_5d"], errors="coerce").dropna()
+            zero_avg5 = float(zero_s5.mean()) if len(zero_s5) > 0 else None
+            spread_v = (zero_avg5 - neg_avg) if (zero_avg5 is not None and neg_avg is not None) else None
+            spread_txt = _fmt_bt_pct(spread_v) if spread_v is not None else '<span style="color:#64748b;">—</span>'
+            if len(neg_df) < 3:
+                verdict = '<span style="color:#94a3b8;">觸發樣本少</span>'
+            elif neg_avg is not None and neg_avg < 0:
+                verdict = '<span style="color:#fca5a5; font-weight:700;">🛡️ 避險有效 (後5日走弱)</span>'
+            else:
+                verdict = '<span style="color:#fcd34d;">⚪ 扣分後仍偏強</span>'
+        else:
+            pos_txt, pos_avg = _fmt_ret_wr(pos_df, "fwd_20d")
+            neg_txt, neg_avg = _fmt_ret_wr(neg_df, "fwd_20d")
+            spread_v = (pos_avg - neg_avg) if (pos_avg is not None and neg_avg is not None) else None
+            spread_txt = _fmt_bt_pct(spread_v) if spread_v is not None else '<span style="color:#64748b;">—</span>'
+
+            if active_days < 8 or (ic_20 is None and spread_v is None):
+                verdict = '<span style="color:#94a3b8;">樣本不足</span>'
+            elif (ic_20 is not None and ic_20 >= 0.15) or (spread_v is not None and spread_v >= 5.0):
+                verdict = '<span style="color:#ef5350; font-weight:700;">🔥 核心有效</span>'
+            elif (ic_20 is not None and ic_20 >= 0.05) or (spread_v is not None and spread_v >= 1.5):
+                verdict = '<span style="color:#fca5a5; font-weight:700;">📈 偏有效</span>'
+            elif (ic_20 is not None and ic_20 <= -0.10) or (spread_v is not None and spread_v <= -4.0):
+                verdict = '<span style="color:#80cbc4; font-weight:700;">⚠️ 偏反指標</span>'
+            else:
+                verdict = '<span style="color:#cbd5e1;">⚪ 中性／一般</span>'
+
+        row_cls = "bt-row-highlight" if kind == "total" else ("bt-row-bh" if kind == "layer" else "")
+        rows_html.append(
+            f'<tr class="{row_cls}">'
+            f'  <td>{label}</td>'
+            f'  <td>{active_days} / {len(df_valid)} 日</td>'
+            f'  <td>{_fmt_ic(ic_5)}</td>'
+            f'  <td>{_fmt_ic(ic_20)}</td>'
+            f'  <td>{pos_txt}</td>'
+            f'  <td>{neg_txt}</td>'
+            f'  <td>{spread_txt}</td>'
+            f'  <td style="text-align:left;">{verdict}</td>'
+            f'</tr>'
+        )
+
+    return (
+        f'<table class="bt-table bt-table-main">'
+        f'  <thead><tr>'
+        f'    <th>因子項目</th><th>觸發天數</th><th>5日 IC</th><th>20日 IC</th>'
+        f'    <th>正分後20日均報 (勝率)</th><th>負分後20日均報 (勝率)</th><th>多空報酬差</th><th>診斷判讀</th>'
+        f'  </tr></thead>'
+        f'  <tbody>{"".join(rows_html)}</tbody>'
+        f'</table>'
+        f'<div class="bt-note">'
+        f'說明：<b>IC（Spearman 排序相關係數）</b>衡量「當日該項分數高低」與「未來 5／20 個交易日漲跌幅」的一致程度（&gt; +0.10 具領先鑑別力，&lt; -0.10 偏反指標）；'
+        f'籌碼總分列之正／負分係對照現行門檻（≥{STRATEGY_PARAMS["bull_score_min"]} 分 vs ≤{STRATEGY_PARAMS["bear_score_max"]} 分）；隔日沖濾網僅為負向扣分，負分欄改顯示其<b>後 5 日均報</b>以驗證短線避險效果。'
+        f'</div>'
+    )
+
+
+def _render_score_bucket_table_html(df_diag: pd.DataFrame) -> str:
+    """渲染「籌碼分數區間報酬分布表」，輔助檢驗 60 / 40 / 30 / 50 門檻切點"""
+    df_valid = df_diag[pd.to_numeric(df_diag["health_score"], errors="coerce").notna()].copy()
+    if df_valid.empty:
+        return '<div class="bt-note">尚無有效評分資料。</div>'
+
+    s_sc = pd.to_numeric(df_valid["health_score"], errors="coerce")
+    total_n = len(df_valid)
+    buckets = [
+        ("🔥 70 ～ 100 分（強多共振）", df_valid[s_sc >= 70]),
+        ("📈 60 ～ 69 分（偏多吸籌）", df_valid[(s_sc >= 60) & (s_sc < 70)]),
+        ("⚪ 41 ～ 59 分（中性整理）", df_valid[(s_sc > 40) & (s_sc < 60)]),
+        ("🟡 31 ～ 40 分（轉弱警戒）", df_valid[(s_sc > 30) & (s_sc <= 40)]),
+        ("🟢 0 ～ 30 分（全面發散）", df_valid[s_sc <= 30]),
+    ]
+
+    def _stat_pair(sub_df: pd.DataFrame, col: str) -> tuple[str, str]:
+        s = pd.to_numeric(sub_df[col], errors="coerce").dropna()
+        if len(s) == 0:
+            return '<span style="color:#64748b;">—</span>', '<span style="color:#64748b;">—</span>'
+        avg_v = float(s.mean())
+        wr_v = float((s > 0).mean() * 100.0)
+        return _fmt_bt_pct(avg_v), _fmt_bt_wr(len(s), wr_v)
+
+    rows_html = []
+    for b_lbl, sub_df in buckets:
+        cnt = len(sub_df)
+        ratio = (cnt / total_n * 100.0) if total_n > 0 else 0.0
+        r5, w5 = _stat_pair(sub_df, "fwd_5d")
+        r10, _ = _stat_pair(sub_df, "fwd_10d")
+        r20, w20 = _stat_pair(sub_df, "fwd_20d")
+        rows_html.append(
+            f'<tr>'
+            f'  <td>{b_lbl}</td>'
+            f'  <td>{cnt} 日 ({ratio:.1f}%)</td>'
+            f'  <td>{r5}</td>'
+            f'  <td>{w5}</td>'
+            f'  <td>{r10}</td>'
+            f'  <td>{r20}</td>'
+            f'  <td>{w20}</td>'
+            f'</tr>'
+        )
+
+    return (
+        f'<table class="bt-table">'
+        f'  <thead><tr>'
+        f'    <th>籌碼分數區間</th><th>出現天數 (佔比)</th><th>後5日均報</th><th>後5日勝率</th>'
+        f'    <th>後10日均報</th><th>後20日均報</th><th>後20日勝率</th>'
+        f'  </tr></thead>'
+        f'  <tbody>{"".join(rows_html)}</tbody>'
+        f'</table>'
+    )
+
+
+def _render_daily_breakdown_table_html(df_view: pd.DataFrame) -> str:
+    """渲染可捲動、固定表頭的「歷史每日分數拆解明細表」"""
+    if df_view is None or df_view.empty:
+        return '<div class="bt-note">目前篩選條件下查無符合交易日。</div>'
+
+    bull_min = int(STRATEGY_PARAMS.get("bull_score_min", 60))
+    strong_bull_min = int(STRATEGY_PARAMS.get("strong_bull_score_min", 70))
+    bear_max = int(STRATEGY_PARAMS.get("bear_score_max", 30))
+
+    def _fmt_sub_int(val) -> str:
+        if pd.isna(val):
+            return '<span style="color:#64748b;">—</span>'
+        return _span_delta_score(int(round(float(val))))
+
+    def _fmt_pct_cell(val) -> str:
+        if pd.isna(val):
+            return '<span style="color:#64748b;">—</span>'
+        v = float(val)
+        col = "#ef5350" if v > 0 else ("#26a69a" if v < 0 else "#cbd5e1")
+        return f'<span style="color:{col}; font-weight:600;">{v:+.1f}%</span>'
+
+    rows_html = []
+    for _, r in df_view.iterrows():
+        sig_txt = str(r.get("signal_tag", "") or "")
+        is_pending = pd.isna(r.get("health_score"))
+        row_cls = "diag-row-pending" if is_pending else ("diag-row-sig" if sig_txt else "")
+
+        if is_pending:
+            score_cell = '<span style="color:#fbbf24; font-weight:700;">⏳ 結算中</span>'
+        else:
+            sc_int = int(round(float(r["health_score"])))
+            s_col = "#ef5350" if sc_int >= strong_bull_min else ("#fb7185" if sc_int >= bull_min else ("#26a69a" if sc_int <= bear_max else "#e2e8f0"))
+            chg_seg = ""
+            if pd.notna(r.get("score_chg")) and abs(float(r["score_chg"])) >= 0.5:
+                d_sc = int(round(float(r["score_chg"])))
+                d_col = "#fca5a5" if d_sc > 0 else "#80cbc4"
+                chg_seg = f' <span style="color:{d_col}; font-size:0.72rem;">({d_sc:+d})</span>'
+            score_cell = f'<span style="color:{s_col}; font-weight:800;">{sc_int}</span>{chg_seg}'
+
+        cl_txt = f'{float(r["close"]):,.2f}' if pd.notna(r.get("close")) else "—"
+        st_txt = html.escape(str(r.get("sub_type", "") or ""))
+        sig_html = f'<span style="color:#fde68a; font-weight:700;">{html.escape(sig_txt)}</span>' if sig_txt else '<span style="color:#475569;">—</span>'
+
+        # 懸浮提示顯示該日關鍵原始數值（20日控盤 / 5日廣度 / 5日&20日集中度）
+        raw_tips = []
+        if pd.notna(r.get("wave_20d_ctrl")):
+            raw_tips.append(f"波段20日控盤 {float(r['wave_20d_ctrl']):+.1f}%")
+        if pd.notna(r.get("breadth_5d")):
+            raw_tips.append(f"5日廣度 {float(r['breadth_5d']):.0f}%")
+        if pd.notna(r.get("conc_5d")):
+            raw_tips.append(f"5日集中 {float(r['conc_5d']):+.1f}%")
+        if pd.notna(r.get("conc_20d")):
+            raw_tips.append(f"20日集中 {float(r['conc_20d']):+.1f}%")
+        tip_attr = f' title="{html.escape(" ｜ ".join(raw_tips))}"' if raw_tips else ""
+
+        rows_html.append(
+            f'<tr class="{row_cls}"{tip_attr}>'
+            f'  <td><b>{r["date"]}</b></td>'
+            f'  <td>{cl_txt}</td>'
+            f'  <td>{_fmt_pct_cell(r.get("pct_1d"))}</td>'
+            f'  <td>{_fmt_pct_cell(r.get("fwd_5d"))}</td>'
+            f'  <td>{_fmt_pct_cell(r.get("fwd_20d"))}</td>'
+            f'  <td>{score_cell}</td>'
+            f'  <td style="border-left:1px solid #2b354b;">{_fmt_sub_int(r.get("trend_score"))}</td>'
+            f'  <td>{_fmt_sub_int(r.get("trend_wave"))}</td>'
+            f'  <td>{_fmt_sub_int(r.get("trend_conc"))}</td>'
+            f'  <td>{_fmt_sub_int(r.get("trend_tdcc"))}</td>'
+            f'  <td style="border-left:1px solid #2b354b;">{_fmt_sub_int(r.get("momentum_score"))}</td>'
+            f'  <td>{_fmt_sub_int(r.get("mom_conc_breadth"))}</td>'
+            f'  <td>{_fmt_sub_int(r.get("mom_credit_sbl"))}</td>'
+            f'  <td style="border-left:1px solid #2b354b;">{_fmt_sub_int(r.get("day_trade"))}</td>'
+            f'  <td>{st_txt}</td>'
+            f'  <td>{sig_html}</td>'
+            f'</tr>'
+        )
+
+    return (
+        f'<div class="diag-scroll">'
+        f'  <table class="diag-table">'
+        f'    <thead><tr>'
+        f'      <th>日期</th><th>收盤</th><th>日漲跌</th><th>後5日</th><th>後20日</th>'
+        f'      <th>總分 (變動)</th>'
+        f'      <th style="border-left:1px solid #334155;">趨勢(±30)</th><th>合力(±16)</th><th>10/20集中(±10)</th><th>集保(±4)</th>'
+        f'      <th style="border-left:1px solid #334155;">動能(±20)</th><th>5日/廣度(±10)</th><th>資/借(±10)</th>'
+        f'      <th style="border-left:1px solid #334155;">隔日沖</th><th>狀態</th><th>回測訊號（觸發／執行）</th>'
+        f'    </tr></thead>'
+        f'    <tbody>{"".join(rows_html)}</tbody>'
+        f'  </table>'
+        f'</div>'
+    )
+
 st.markdown("### 📈 台股籌碼追蹤")
 open_ai_modal = False
 open_top10_modal = False
@@ -2397,7 +2786,7 @@ if target_stock:
     top3_names = analysis.get("top3_names", [])
     winner_brokers = analysis.get("winner_brokers") or []
 
-    # --- 提前計算每日籌碼健康分數與波段回測（供主診斷卡、主走勢圖與回測分頁 100% 同步） ---
+    # --- 提前計算每日籌碼健康分數與波段回測（供主診斷卡、主走勢圖、回測與因子診斷分頁 100% 同步） ---
     bull_min = int(STRATEGY_PARAMS.get("bull_score_min", 60))
     strong_bull_min = int(STRATEGY_PARAMS.get("strong_bull_score_min", 70))
     bear_max = int(STRATEGY_PARAMS.get("bear_score_max", 30))
@@ -3126,12 +3515,13 @@ if target_stock:
     st.write("")
 
     # =====================================================================
-    # 下方三大深度分頁：分點與主力動向 ／ 信用、集保與籌碼結構 ／ 波段模擬回測
+    # 下方四大深度分頁：分點與主力動向 ／ 信用、集保與籌碼結構 ／ 波段模擬回測 ／ 分數拆解與因子診斷
     # =====================================================================
-    tab_brokers, tab_structure, tab_backtest = st.tabs([
+    tab_brokers, tab_structure, tab_backtest, tab_diag = st.tabs([
         "📊 分點與主力動向",
         "💳 信用、集保與籌碼結構",
         "🧪 波段模擬回測",
+        "📋 分數拆解與因子診斷",
     ])
 
     # ---------------------------------------------------------------------
@@ -3607,6 +3997,112 @@ if target_stock:
                 st.markdown(_render_swing_summary_html(sim_res), unsafe_allow_html=True)
         else:
             st.info("目前有效評分交易日樣本不足（需滿 20 日暖身期），尚無法進行籌碼波段模擬回測。")
+
+    # ---------------------------------------------------------------------
+    # 分頁四：歷史每日分數拆解、子因子有效性診斷與分數區間統計
+    # ---------------------------------------------------------------------
+    with tab_diag:
+        has_breakdown_cols = has_health_series and ("trend_wave" in df_health.columns)
+        if not has_health_series:
+            st.info("目前有效評分交易日樣本不足（需滿 20 日暖身期），尚無法進行歷史分數拆解與因子診斷。")
+        elif not has_breakdown_cols:
+            st.warning("偵測到舊版快取尚未包含子因子拆解欄位，請點右上角 `⋮` → `Clear cache`（或右下角 `Manage app` → `Reboot app`）重新載入。")
+        else:
+            st.markdown(f"#### 📋 {stock_title} 歷史分數拆解與因子有效性診斷")
+            st.caption(
+                "公式：籌碼總分 ＝ 基準 50 ＋ 中線趨勢(±30) ＋ 短線動能(±20) ＋ 隔日沖濾網(0~-10)，上下限 0～100 分。"
+                "※ 策略調參建議跨檔比對多檔不同股性標的，避免針對單一個股過度擬合。"
+            )
+
+            df_diag = _build_factor_diag_df(df_price_full, df_health, sim_res)
+
+            with st.expander("📊 子因子有效性診斷（各因子分數 vs 未來 5 / 20 日報酬｜自動抓藥）", expanded=True):
+                st.markdown(_render_factor_ic_table_html(df_diag), unsafe_allow_html=True)
+
+            with st.expander("🎯 籌碼分數區間報酬分布（驗證現行 60 / 40 / 30 / 50 多空門檻切點）", expanded=True):
+                st.markdown(_render_score_bucket_table_html(df_diag), unsafe_allow_html=True)
+
+            with st.expander("🧾 歷史每日分數拆解明細（滑鼠移至任意列可看當日原始控盤、廣度與集中度）", expanded=True):
+                f_col1, f_col2, f_col3 = st.columns([2.5, 1.35, 1.15], vertical_alignment="center")
+                with f_col1:
+                    diag_filter = st.selectbox(
+                        "快速篩選條件",
+                        options=[
+                            "全部交易日",
+                            "僅看回測訊號日（觸發／執行）",
+                            "分數單日跳動 ≥ 10 分",
+                            f"高分多方區 (≥ {bull_min} 分)",
+                            f"低分空方區 (≤ {bear_max} 分)",
+                        ],
+                        index=0,
+                        key=f"diag_filter_{target_stock}",
+                        label_visibility="collapsed",
+                    )
+                with f_col2:
+                    diag_order = st.radio(
+                        "排序方式",
+                        options=["最新在前", "最舊在前"],
+                        index=0,
+                        horizontal=True,
+                        key=f"diag_order_{target_stock}",
+                        label_visibility="collapsed",
+                    )
+
+                df_view = df_diag.copy()
+                if diag_filter == "僅看回測訊號日（觸發／執行）":
+                    df_view = df_view[df_view["signal_tag"].astype(str) != ""]
+                elif diag_filter == "分數單日跳動 ≥ 10 分":
+                    df_view = df_view[pd.to_numeric(df_view["score_chg"], errors="coerce").abs() >= 10.0]
+                elif diag_filter.startswith("高分多方區"):
+                    df_view = df_view[pd.to_numeric(df_view["health_score"], errors="coerce") >= bull_min]
+                elif diag_filter.startswith("低分空方區"):
+                    df_view = df_view[pd.to_numeric(df_view["health_score"], errors="coerce") <= bear_max]
+
+                if diag_order == "最新在前":
+                    df_view = df_view.iloc[::-1].reset_index(drop=True)
+
+                export_col_map = {
+                    "date": "日期",
+                    "close": "收盤價",
+                    "pct_1d": "日漲跌%",
+                    "fwd_5d": "後5日報酬%",
+                    "fwd_10d": "後10日報酬%",
+                    "fwd_20d": "後20日報酬%",
+                    "health_score": "籌碼總分",
+                    "score_chg": "分數日變動",
+                    "trend_score": "中線趨勢(±30)",
+                    "trend_wave": "波段合力(±16)",
+                    "trend_conc": "10/20日集中(±10)",
+                    "trend_tdcc": "集保大戶(±4)",
+                    "momentum_score": "短線動能(±20)",
+                    "mom_conc_breadth": "5日集中與廣度(±10)",
+                    "mom_credit_sbl": "融資與借券(±10)",
+                    "day_trade": "隔日沖濾網",
+                    "wave_20d_ctrl": "波段20日控盤%",
+                    "breadth_5d": "5日主力廣度%",
+                    "conc_5d": "5日集中度%",
+                    "conc_20d": "20日集中度%",
+                    "sub_type": "籌碼狀態",
+                    "signal_tag": "回測訊號",
+                }
+                avail_exp_cols = [c for c in export_col_map.keys() if c in df_view.columns]
+                df_export = df_view[avail_exp_cols].rename(columns=export_col_map).copy()
+                for num_c in ("日漲跌%", "後5日報酬%", "後10日報酬%", "後20日報酬%"):
+                    if num_c in df_export.columns:
+                        df_export[num_c] = pd.to_numeric(df_export[num_c], errors="coerce").round(2)
+                csv_bytes = df_export.to_csv(index=False).encode("utf-8-sig")
+
+                with f_col3:
+                    st.download_button(
+                        label=f"📥 匯出 CSV ({len(df_view)}筆)",
+                        data=csv_bytes,
+                        file_name=f"{target_stock}_score_breakdown.csv",
+                        mime="text/csv",
+                        key=f"dl_diag_csv_{target_stock}",
+                        width="stretch",
+                    )
+
+                st.markdown(_render_daily_breakdown_table_html(df_view), unsafe_allow_html=True)
 
     # --- 觸發右上角 AI 助理與市場 Top 10 彈窗（歷史回放模式同步截斷至基準日，避免偷看未來） ---
     if open_ai_modal:
