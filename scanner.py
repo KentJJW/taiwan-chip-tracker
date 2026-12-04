@@ -13,6 +13,7 @@ from bs4 import BeautifulSoup
 from data_engine import (
     DB_DIR,
     DJ_MIRRORS,
+    GEMINI_MODEL_OPTIONS,
     _get_thread_session,
     _fetch_dj_html,
     _get_tw_now,
@@ -36,12 +37,10 @@ TOP10_FILE = os.path.join(DB_DIR, "market_top10.json")
 VALID_STOCK_RE = re.compile(r"^[1-9]\d{3}$")
 MAX_HISTORY_DAYS = 20
 
-
 CONCEPT_CACHE_FILE = os.path.join(DB_DIR, "concept_cache.json")
-CONCEPT_GEMINI_MODELS = [
-    "gemini-3-flash-preview",
-    "gemini-2.5-flash",
-]
+CONCEPT_GEMINI_MODELS = list(
+    dict.fromkeys([m_id for _, m_id in GEMINI_MODEL_OPTIONS] + ["gemini-2.5-flash"])
+)
 
 
 def load_concept_cache() -> dict[str, dict]:
@@ -206,7 +205,7 @@ def _refine_concepts_with_gemini(api_key: str, profiles: list[dict]) -> dict[str
                 "generationConfig": gen_cfg,
             }
             try:
-                resp = sess.post(url, json=payload, timeout=30, verify=False)
+                resp = sess.post(url, json=payload, timeout=25, verify=False)
                 if resp.status_code == 400 and cfg_mode == "json_no_think":
                     continue
                 if resp.status_code != 200:
@@ -237,11 +236,11 @@ def _refine_concepts_with_gemini(api_key: str, profiles: list[dict]) -> dict[str
     return {}
 
 
-def enrich_top10_concepts(top_list: list[dict], upgrade_fallback: bool = False) -> tuple[list[dict], bool]:
+def enrich_top10_concepts(top_list: list[dict], upgrade_fallback: bool = True) -> tuple[list[dict], bool]:
     """
     為 Top 10 補齊概念股標籤：
-    - 已存在 database/concept_cache.json 者直接複用（0 請求）
-    - 僅對快取缺漏的新面孔（最多 10 檔）抓取 MoneyDJ 底稿，有 GEMINI_API_KEY 時單次批次濃縮，失敗自動降級純 MoneyDJ
+    - 已存在 database/concept_cache.json 且為 gemini/manual 來源者直接複用（0 請求）
+    - 若偵測到 GEMINI_API_KEY 且 upgrade_fallback=True，自動將先前 moneydj 降級快取升級為 Gemini 精煉標籤
     """
     if not top_list:
         return top_list, False
@@ -370,10 +369,11 @@ def _calc_pct_change(close_v: float, raw_chg: str) -> float:
 
 
 # =====================================================================
-# 第一關：全市場整批資料抓取（TWSE / TPEx 官方盤後表 ＋ MoneyDJ 5日主力）
+# 第一關：全市場整批資料抓取（各子執行緒獨立取得 Thread-Local Session）
 # =====================================================================
-def _fetch_twse_daily_all(session, target_today: str) -> tuple[str, dict[str, dict]]:
+def _fetch_twse_daily_all(target_today: str) -> tuple[str, dict[str, dict]]:
     """抓取上市全市場每日盤後報價（exchangeReport → rwd/MI_INDEX → OpenAPI 三重備援）"""
+    session = _get_thread_session()
     market_date = ""
     out: dict[str, dict] = {}
 
@@ -556,8 +556,9 @@ def _fetch_twse_daily_all(session, target_today: str) -> tuple[str, dict[str, di
     return market_date, out
 
 
-def _fetch_tpex_daily_all(session, target_today: str) -> tuple[str, dict[str, dict]]:
+def _fetch_tpex_daily_all(target_today: str) -> tuple[str, dict[str, dict]]:
     """抓取上櫃全市場每日盤後報價（OpenAPI ＋ 新版 dailyQuotes 備援）"""
+    session = _get_thread_session()
     market_date = ""
     out: dict[str, dict] = {}
 
@@ -659,8 +660,9 @@ def _fetch_tpex_daily_all(session, target_today: str) -> tuple[str, dict[str, di
     return market_date, out
 
 
-def _fetch_twse_insti_net(session, target_today: str) -> tuple[str, dict[str, float]]:
+def _fetch_twse_insti_net(target_today: str) -> tuple[str, dict[str, float]]:
     """抓取上市三大法人買賣超股數，回傳 (資料日期, {代號: 買賣超股數})"""
+    session = _get_thread_session()
     base_dt = datetime.strptime(target_today, "%Y-%m-%d")
     for d_back in range(0, 5):
         dt_obj = base_dt - timedelta(days=d_back)
@@ -699,8 +701,9 @@ def _fetch_twse_insti_net(session, target_today: str) -> tuple[str, dict[str, fl
     return "", {}
 
 
-def _fetch_tpex_insti_net(session, target_today: str) -> tuple[str, dict[str, float]]:
+def _fetch_tpex_insti_net(target_today: str) -> tuple[str, dict[str, float]]:
     """抓取上櫃三大法人買賣超股數，回傳 (資料日期, {代號: 買賣超股數})"""
+    session = _get_thread_session()
     base_dt = datetime.strptime(target_today, "%Y-%m-%d")
     for d_back in range(0, 5):
         dt_obj = base_dt - timedelta(days=d_back)
@@ -755,8 +758,9 @@ def _fetch_tpex_insti_net(session, target_today: str) -> tuple[str, dict[str, fl
     return "", {}
 
 
-def _fetch_moneydj_5d_main_buy(session, market_code: str = "0", limit: int = 25, mirror: str = None) -> list[str]:
+def _fetch_moneydj_5d_main_buy(market_code: str = "0", limit: int = 25, mirror: str = None) -> list[str]:
     """抓取 MoneyDJ 主力 5 日買超排行（market_code: '0'=上市, '1'=上櫃）"""
+    session = _get_thread_session()
     paths = [
         f"/z/zg/zg_F_{market_code}_5.djhtm",
         f"/z/zg/zgk_F_{market_code}_5.djhtm",
@@ -794,7 +798,7 @@ def _fetch_moneydj_5d_main_buy(session, market_code: str = "0", limit: int = 25,
 
 
 # =====================================================================
-# 第二關：批次股價 / 上市櫃分流官方借券 ＋ 原版 100 分引擎精算
+# 第二關：批次股價 / 上市櫃分流官方借券 ＋ 原版 100 分引擎精算（統一無 Z-Score 公平口徑）
 # =====================================================================
 def _extract_ticker_df(raw: pd.DataFrame, tk: str, single_mode: bool) -> pd.DataFrame | None:
     try:
@@ -1015,7 +1019,7 @@ def _try_evaluate_saved_exact_date(
     sources: list[str],
     market_map: dict[str, dict],
 ) -> dict | None:
-    """若第一關市場候選股剛好已在自選清單且本地檔已完整更新到今日，直接讀檔加速（僅保留市場通道標籤）"""
+    """若第一關市場候選股剛好已在自選清單且本地檔已完整更新到今日，直接讀檔加速（採 enable_zscore=False 與純市場新股統一公平口徑）"""
     p_path = os.path.join(DB_DIR, f"{stock_id}_price.csv")
     c_path = os.path.join(DB_DIR, f"{stock_id}_chips.csv")
     a_path = os.path.join(DB_DIR, f"{stock_id}_aux.csv")
@@ -1053,6 +1057,7 @@ def _try_evaluate_saved_exact_date(
             df_aux_full=df_a_s,
             tdcc_history=meta.get("tdcc_history", []),
             issued_lots=float(meta.get("issued_lots", 0.0) or 0.0),
+            enable_zscore=False,
         )
         close_v = float(df_p_s.iloc[-1]["close"])
         prev_v = float(df_p_s.iloc[-2]["close"]) if len(df_p_s) >= 2 else close_v
@@ -1076,7 +1081,7 @@ def _evaluate_candidate_strict_today(
     mirror: str,
     backup_mirror: str,
 ) -> tuple[dict | None, dict | None, str]:
-    """嚴格針對今日（target_date）執行原版 100 分精算，不回退昨日冒充今日"""
+    """嚴格針對今日（target_date）執行原版 100 分精算（採 enable_zscore=False 與全榜統一公平口徑），不回退昨日冒充今日"""
     code = cand["code"]
     name = cand["name"]
     market = cand["market"]
@@ -1111,7 +1116,8 @@ def _evaluate_candidate_strict_today(
 
     df_chips = df_p[["date"]].copy()
     with ThreadPoolExecutor(max_workers=4) as ex:
-        f_margin = ex.submit(_fetch_margin_moneydj_fallback, session, code, start_dt, end_dt, active_mirror)
+        # 子執行緒不傳入父層 session，改傳 None 讓各 worker 各自使用 Thread-Local Session
+        f_margin = ex.submit(_fetch_margin_moneydj_fallback, None, code, start_dt, end_dt, active_mirror)
         fmap_b = {
             ex.submit(fetch_broker_daily_history, code, b, start_dt, end_dt, active_mirror): b["name"]
             for b in target_brokers
@@ -1167,6 +1173,7 @@ def _evaluate_candidate_strict_today(
         df_aux_full=df_aux,
         tdcc_history=tdcc_init,
         issued_lots=0.0,
+        enable_zscore=False,
     )
 
     close_v = float(df_p.iloc[-1]["close"])
@@ -1208,7 +1215,6 @@ def run_market_top10_scan(
     t0 = time.time()
     now_tw = _get_tw_now()
     tw_today = now_tw.strftime("%Y-%m-%d")
-    session = _get_thread_session()
 
     def _emit(pct: float, msg: str):
         if callable(progress_cb):
@@ -1226,8 +1232,8 @@ def run_market_top10_scan(
     # --- 1. 先檢核上市與上櫃是否皆已有今日盤後報價 ---
     _emit(0.05, f"第一關：檢查上市／上櫃今日（{tw_today}）盤後報價...")
     with ThreadPoolExecutor(max_workers=2) as ex:
-        f_twse = ex.submit(_fetch_twse_daily_all, session, tw_today)
-        f_tpex = ex.submit(_fetch_tpex_daily_all, session, tw_today)
+        f_twse = ex.submit(_fetch_twse_daily_all, tw_today)
+        f_tpex = ex.submit(_fetch_tpex_daily_all, tw_today)
         twse_dt, twse_map = f_twse.result()
         tpex_dt, tpex_map = f_tpex.result()
 
@@ -1244,10 +1250,10 @@ def run_market_top10_scan(
     # --- 2. 檢核上市與上櫃三大法人及官方借券是否皆已有今日資料，並同步抓 MoneyDJ 5 日主力 ---
     _emit(0.12, f"第一關：抓取今日（{tw_today}）法人金額、官方借券與 MoneyDJ 5 日主力排行...")
     with ThreadPoolExecutor(max_workers=5) as ex:
-        f_twse_insti = ex.submit(_fetch_twse_insti_net, session, tw_today)
-        f_tpex_insti = ex.submit(_fetch_tpex_insti_net, session, tw_today)
-        f_dj_twse = ex.submit(_fetch_moneydj_5d_main_buy, session, "0", 25, DJ_MIRRORS[0])
-        f_dj_tpex = ex.submit(_fetch_moneydj_5d_main_buy, session, "1", 15, DJ_MIRRORS[1])
+        f_twse_insti = ex.submit(_fetch_twse_insti_net, tw_today)
+        f_tpex_insti = ex.submit(_fetch_tpex_insti_net, tw_today)
+        f_dj_twse = ex.submit(_fetch_moneydj_5d_main_buy, "0", 25, DJ_MIRRORS[0])
+        f_dj_tpex = ex.submit(_fetch_moneydj_5d_main_buy, "1", 15, DJ_MIRRORS[1])
         f_sbl = ex.submit(_fetch_recent_official_sbl_maps, tw_today, 7)
 
         twse_insti_dt, twse_insti = f_twse_insti.result()
@@ -1383,7 +1389,7 @@ def run_market_top10_scan(
 
     with ThreadPoolExecutor(max_workers=2) as ex:
         f_yf = ex.submit(_fetch_batch_yf_prices, fetch_cands, start_4m, tw_today, market_map, tw_today)
-        f_tdcc = ex.submit(_get_tdcc_market_map, session)
+        f_tdcc = ex.submit(_get_tdcc_market_map, None)
         price_dfs = f_yf.result()
         tdcc_market_map = f_tdcc.result()
 
@@ -1467,6 +1473,7 @@ def run_market_top10_scan(
                 df_aux_full=rp["df_aux"],
                 tdcc_history=tdcc_hist,
                 issued_lots=0.0,
+                enable_zscore=False,
             )
             return _pack_rank_item(
                 rp["code"], rp["name"], rp["market"], rp["anchor_dt"],
@@ -1489,7 +1496,7 @@ def run_market_top10_scan(
     )
     top_list = final_ranked[:top_n]
     _emit(0.93, "正在為 Top 10 補齊概念股標籤（MoneyDJ 底稿 ＋ Gemini 精煉）...")
-    top_list, _ = enrich_top10_concepts(top_list)
+    top_list, _ = enrich_top10_concepts(top_list, upgrade_fallback=True)
 
     day_record = {
         "scan_time": now_tw.strftime("%Y-%m-%d %H:%M"),
