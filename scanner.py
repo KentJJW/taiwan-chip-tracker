@@ -37,6 +37,316 @@ VALID_STOCK_RE = re.compile(r"^[1-9]\d{3}$")
 MAX_HISTORY_DAYS = 20
 
 
+CONCEPT_CACHE_FILE = os.path.join(DB_DIR, "concept_cache.json")
+CONCEPT_GEMINI_MODELS = [
+    "gemini-3.8-flash",
+    "gemini-3.6-flash",
+    "gemini-3-flash-preview",
+    "gemini-2.5-flash",
+]
+
+
+def load_concept_cache() -> dict[str, dict]:
+    """讀取 database/concept_cache.json（相容手動編輯的簡易 list 格式與完整 dict 格式）"""
+    if not os.path.exists(CONCEPT_CACHE_FILE):
+        return {}
+    try:
+        with open(CONCEPT_CACHE_FILE, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+        if not isinstance(raw, dict):
+            return {}
+        out: dict[str, dict] = {}
+        for code, val in raw.items():
+            c_str = str(code).strip()
+            if isinstance(val, list):
+                tags = [str(x).strip() for x in val if str(x).strip()][:3]
+                if tags:
+                    out[c_str] = {"name": "", "tags": tags, "industry": "", "source": "manual"}
+            elif isinstance(val, dict):
+                tags = [str(x).strip() for x in (val.get("tags") or []) if str(x).strip()][:3]
+                if tags:
+                    out[c_str] = {
+                        "name": str(val.get("name", "")).strip(),
+                        "tags": tags,
+                        "industry": str(val.get("industry", "")).strip(),
+                        "source": str(val.get("source", "manual")).strip() or "manual",
+                        "updated_at": str(val.get("updated_at", "")).strip(),
+                    }
+        return out
+    except Exception:
+        return {}
+
+
+def save_concept_cache(cache: dict[str, dict]) -> None:
+    os.makedirs(DB_DIR, exist_ok=True)
+    ordered = {k: cache[k] for k in sorted(cache.keys())}
+    with open(CONCEPT_CACHE_FILE, "w", encoding="utf-8") as f:
+        json.dump(ordered, f, ensure_ascii=False, indent=2)
+
+
+def _get_scanner_gemini_key() -> str:
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if key:
+        return key
+    try:
+        import streamlit as st
+        key = str(st.secrets.get("GEMINI_API_KEY", "")).strip()
+        if not key and st.session_state.get("user_gemini_api_key"):
+            key = str(st.session_state["user_gemini_api_key"]).strip()
+    except Exception:
+        pass
+    return key
+
+
+def _fetch_moneydj_company_profile(code: str, name: str = "", mirror: str = None) -> dict:
+    """從 MoneyDJ 基本資料頁 (zca) 抓取產業類別、營收比重與主要業務作為底稿"""
+    sess = _get_thread_session()
+    html_txt, _, _ = _fetch_dj_html(sess, f"/z/zc/zca/zca_{code}.djhtm", preferred_mirror=mirror, timeout=7)
+    profile = {"code": code, "name": name, "industry": "", "rev_mix": "", "business": "", "dj_concepts": []}
+    if not html_txt:
+        return profile
+
+    soup = BeautifulSoup(html_txt, "html.parser")
+    for tr in soup.find_all("tr"):
+        tds = tr.find_all(["td", "th"], recursive=False)
+        texts = [c.get_text(" ", strip=True) for c in tds]
+        for i, t in enumerate(texts):
+            clean_t = t.replace(" ", "")
+            if i + 1 >= len(texts):
+                continue
+            val = texts[i + 1].strip()
+            if not val or val in ("--", "-"):
+                continue
+            if ("產業類別" in clean_t or "所屬產業" in clean_t) and not profile["industry"]:
+                profile["industry"] = val[:30]
+            elif ("營收比重" in clean_t) and not profile["rev_mix"]:
+                profile["rev_mix"] = val[:160]
+            elif ("主要業務" in clean_t or "營業項目" in clean_t) and not profile["business"]:
+                profile["business"] = val[:180]
+
+    # 若頁面含概念股連結 (zge_) 一併擷取
+    seen_c: set[str] = set()
+    for a in soup.find_all("a", href=True):
+        if "zge_" in a["href"].lower():
+            c_txt = re.sub(r"概念股$", "", a.get_text(strip=True)).strip()
+            if c_txt and c_txt not in seen_c:
+                seen_c.add(c_txt)
+                profile["dj_concepts"].append(c_txt)
+                if len(profile["dj_concepts"]) >= 4:
+                    break
+    return profile
+
+
+def _fallback_concepts_from_profile(profile: dict) -> list[str]:
+    """無 Gemini Key 或 API 異常時的純 MoneyDJ 降級標籤解析"""
+    tags: list[str] = []
+    for c in (profile.get("dj_concepts") or []):
+        if c not in tags:
+            tags.append(c)
+        if len(tags) >= 2:
+            return tags
+
+    rev_mix = str(profile.get("rev_mix", "") or "")
+    rev_mix = re.sub(r"\(\d{4}年?\)", "", rev_mix)
+    skip_words = ("其他", "其餘", "商品", "銷貨", "勞務", "收入", "加工", "買賣", "總計")
+    for seg in re.split(r"[、，,;；/]+", rev_mix):
+        clean_seg = re.sub(r"\d+(?:\.\d+)?%?", "", seg).strip(" ()（）:：-")
+        if not clean_seg or any(sw == clean_seg or clean_seg.startswith("其他") for sw in skip_words):
+            continue
+        if len(clean_seg) > 8:
+            clean_seg = clean_seg[:8]
+        if clean_seg not in tags:
+            tags.append(clean_seg)
+        if len(tags) >= 1:
+            break
+
+    ind = re.sub(r"業$", "", str(profile.get("industry", "") or "")).strip()
+    if ind and ind not in tags and len(tags) < 2:
+        tags.append(ind)
+
+    return tags[:2]
+
+
+def _refine_concepts_with_gemini(api_key: str, profiles: list[dict]) -> dict[str, list[str]]:
+    """將缺漏的概念股底稿一次打包交給 Gemini 精煉成每檔 2 個台股盤面主流概念標籤"""
+    if not api_key or not profiles:
+        return {}
+
+    lines = []
+    for p in profiles:
+        parts = [f"{p['code']} {p['name']}"]
+        if p.get("industry"):
+            parts.append(f"產業:{p['industry']}")
+        if p.get("dj_concepts"):
+            parts.append(f"概念:{'/'.join(p['dj_concepts'][:3])}")
+        if p.get("rev_mix"):
+            parts.append(f"營收比重:{p['rev_mix'][:90]}")
+        elif p.get("business"):
+            parts.append(f"業務:{p['business'][:90]}")
+        lines.append(" | ".join(parts))
+
+    prompt = (
+        "你是專業台股研究員。請根據以下每檔台股的代號、名稱與 MoneyDJ 基本資料，"
+        "為每檔個股標註 **2 個最能代表目前台股資金題材的主流概念股標籤**。\n"
+        "規則：\n"
+        "1. 每個標籤精簡控制在 2～6 個中英文字（例如：AI伺服器、低軌衛星、車用PCB、先進封裝、探針卡、記憶體控制IC、散熱模組、矽光子、生技新藥、航空客運、不鏽鋼通路）。\n"
+        "2. 避免空泛大類詞（如：電子零組件、其他電子、製造業），優先寫出具體細分族群或盤面熱門題材。\n"
+        "3. 僅回傳純 JSON 物件，key 為 4 碼股票代號字串，value 為 2 個字串的陣列，不要附加任何說明或 markdown。\n\n"
+        "清單：\n" + "\n".join(lines)
+    )
+
+    sess = _get_thread_session()
+    for model_name in CONCEPT_GEMINI_MODELS:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+        for use_json_mime in (True, False):
+            gen_cfg = {"temperature": 0.1, "maxOutputTokens": 1024}
+            if use_json_mime:
+                gen_cfg["responseMimeType"] = "application/json"
+            payload = {
+                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "generationConfig": gen_cfg,
+            }
+            try:
+                resp = sess.post(url, json=payload, timeout=25, verify=False)
+                if resp.status_code == 400 and use_json_mime:
+                    continue
+                if resp.status_code != 200:
+                    break
+                res_json = resp.json()
+                cands = res_json.get("candidates") or []
+                if not cands:
+                    break
+                parts_out = cands[0].get("content", {}).get("parts") or []
+                txt = "".join(p.get("text", "") for p in parts_out if not p.get("thought")).strip()
+                m_obj = re.search(r"\{[\s\S]*\}", txt)
+                if not m_obj:
+                    break
+                parsed = json.loads(m_obj.group(0))
+                if not isinstance(parsed, dict):
+                    break
+                cleaned: dict[str, list[str]] = {}
+                for k, v in parsed.items():
+                    code_k = str(k).strip()
+                    if isinstance(v, list):
+                        tags = [str(x).strip()[:10] for x in v if str(x).strip()][:2]
+                        if tags:
+                            cleaned[code_k] = tags
+                if cleaned:
+                    return cleaned
+            except Exception:
+                break
+    return {}
+
+
+def enrich_top10_concepts(top_list: list[dict], upgrade_fallback: bool = False) -> tuple[list[dict], bool]:
+    """
+    為 Top 10 補齊概念股標籤：
+    - 已存在 database/concept_cache.json 者直接複用（0 請求）
+    - 僅對快取缺漏的新面孔（最多 10 檔）抓取 MoneyDJ 底稿，有 GEMINI_API_KEY 時單次批次濃縮，失敗自動降級純 MoneyDJ
+    """
+    if not top_list:
+        return top_list, False
+
+    cache = load_concept_cache()
+    api_key = _get_scanner_gemini_key()
+    today_str = _get_tw_now().strftime("%Y-%m-%d")
+
+    need_items: list[dict] = []
+    for item in top_list:
+        code = str(item.get("code", "")).strip()
+        if not code:
+            continue
+        cached = cache.get(code)
+        if not cached or not cached.get("tags"):
+            need_items.append(item)
+        elif upgrade_fallback and api_key and cached.get("source") == "moneydj":
+            need_items.append(item)
+
+    cache_changed = False
+    if need_items:
+        profiles: list[dict] = []
+        with ThreadPoolExecutor(max_workers=min(5, len(need_items))) as ex:
+            fmap = {
+                ex.submit(
+                    _fetch_moneydj_company_profile,
+                    str(it["code"]),
+                    str(it.get("name", "")),
+                    DJ_MIRRORS[idx % len(DJ_MIRRORS)],
+                ): it
+                for idx, it in enumerate(need_items)
+            }
+            for fut in as_completed(fmap):
+                it = fmap[fut]
+                try:
+                    profiles.append(fut.result())
+                except Exception:
+                    profiles.append({"code": str(it["code"]), "name": str(it.get("name", "")), "industry": "", "rev_mix": "", "business": "", "dj_concepts": []})
+
+        gemini_map = _refine_concepts_with_gemini(api_key, profiles) if api_key else {}
+
+        for prof in profiles:
+            c_code = prof["code"]
+            if c_code in gemini_map and gemini_map[c_code]:
+                tags = gemini_map[c_code]
+                src = "gemini"
+            else:
+                tags = _fallback_concepts_from_profile(prof)
+                src = "moneydj"
+            if tags:
+                cache[c_code] = {
+                    "name": prof.get("name", ""),
+                    "tags": tags,
+                    "industry": prof.get("industry", ""),
+                    "source": src,
+                    "updated_at": today_str,
+                }
+                cache_changed = True
+
+        if cache_changed:
+            save_concept_cache(cache)
+
+    for item in top_list:
+        c_code = str(item.get("code", "")).strip()
+        c_entry = cache.get(c_code)
+        if c_entry and c_entry.get("tags"):
+            item["concepts"] = list(c_entry["tags"][:2])
+        else:
+            item.setdefault("concepts", [])
+
+    return top_list, cache_changed
+
+
+def backfill_top10_concepts(view_date: str, sync_github: bool = True) -> tuple[bool, str]:
+    """針對既有已存日期的 Top 10 榜單補齊概念股標籤並寫入快取（免重跑 55 檔掃描）"""
+    store = load_market_top10()
+    history = dict(store.get("history") or {})
+    if view_date not in history:
+        return False, f"找不到 {view_date} 的榜單紀錄"
+
+    day_rec = dict(history[view_date])
+    top10 = list(day_rec.get("top10") or [])
+    if not top10:
+        return False, "該日無上榜個股"
+
+    top10, _ = enrich_top10_concepts(top10, upgrade_fallback=True)
+    day_rec["top10"] = top10
+    history[view_date] = day_rec
+    store["history"] = history
+
+    with open(TOP10_FILE, "w", encoding="utf-8") as f:
+        json.dump(store, f, ensure_ascii=False, indent=2)
+
+    is_gha = os.environ.get("GITHUB_ACTIONS", "").lower() == "true"
+    if sync_github and not is_gha:
+        files_to_sync = [(TOP10_FILE, "database/market_top10.json")]
+        if os.path.exists(CONCEPT_CACHE_FILE):
+            files_to_sync.append((CONCEPT_CACHE_FILE, "database/concept_cache.json"))
+        sync_files_to_github_batch(files_to_sync, commit_message=f"Update Top 10 concepts ({view_date})")
+
+    filled = sum(1 for x in top10 if x.get("concepts"))
+    return True, f"已完成 {view_date} 概念股補齊（{filled}/{len(top10)} 檔已標註並存入 concept_cache.json）"
+
+
 def load_market_top10() -> dict:
     """讀取本地已儲存的全市場 Top 10 歷史資料（相容舊版單日格式）"""
     empty_store = {"latest_date": "", "history": {}}
@@ -1210,6 +1520,8 @@ def run_market_top10_scan(
         reverse=True,
     )
     top_list = final_ranked[:top_n]
+    _emit(0.93, "正在為 Top 10 補齊概念股標籤（MoneyDJ 底稿 ＋ Gemini 精煉）...")
+    top_list, _ = enrich_top10_concepts(top_list)
 
     day_record = {
         "scan_time": now_tw.strftime("%Y-%m-%d %H:%M"),
@@ -1246,10 +1558,13 @@ def run_market_top10_scan(
 
     is_gha = os.environ.get("GITHUB_ACTIONS", "").lower() == "true"
     if sync_github and not is_gha:
-        _emit(0.96, "正在同步 20 日 Top 10 紀錄至 GitHub database/market_top10.json...")
+        _emit(0.96, "正在同步 Top 10 與概念股快取至 GitHub database/...")
+        files_to_sync = [(TOP10_FILE, "database/market_top10.json")]
+        if os.path.exists(CONCEPT_CACHE_FILE):
+            files_to_sync.append((CONCEPT_CACHE_FILE, "database/concept_cache.json"))
         ok_sync, sync_msg = sync_files_to_github_batch(
-            [(TOP10_FILE, "database/market_top10.json")],
-            commit_message=f"Update market Top 10 ({tw_today})",
+            files_to_sync,
+            commit_message=f"Update market Top 10 & concepts ({tw_today})",
         )
         full_store["github_sync"] = f"✅ {sync_msg}" if ok_sync else f"⚠️ {sync_msg}"
         with open(TOP10_FILE, "w", encoding="utf-8") as f:
