@@ -36,7 +36,6 @@ from scanner import (
     load_market_top10,
     run_market_top10_scan,
     load_concept_cache,
-    backfill_top10_concepts,
 )
 
 TW_TZ = timezone(timedelta(hours=8))
@@ -995,25 +994,6 @@ def show_market_top10_dialog(saved_list: list):
                 hit_dates_map.setdefault(c_h, []).append(d_k[5:].replace("-", "/"))
 
     concept_cache = load_concept_cache()
-    missing_concept_cnt = sum(
-        1 for it in top10
-        if not ((concept_cache.get(it["code"]) or {}).get("tags") or it.get("concepts"))
-    )
-    if missing_concept_cnt > 0:
-        bf_l, bf_r = st.columns([3.2, 1.3], vertical_alignment="center")
-        with bf_l:
-            st.caption(f"💡 本日榜單尚有 **{missing_concept_cnt}** 檔未建立概念股標籤，可一鍵補齊並存入共用快取（約 2 秒）。")
-        with bf_r:
-            if st.button("🏷️ 補齊本頁概念股", key=f"btn_bf_concept_{view_date}", width="stretch"):
-                with st.spinner("正在從 MoneyDJ 取得基本面並透過 Gemini 精煉概念股標籤..."):
-                    ok_bf, bf_msg = backfill_top10_concepts(view_date, sync_github=True)
-                if ok_bf:
-                    st.success(bf_msg)
-                    store = load_market_top10()
-                    top10 = ((store.get("history") or {}).get(view_date) or {}).get("top10") or top10
-                    concept_cache = load_concept_cache()
-                else:
-                    st.warning(bf_msg)
 
     saved_set = set(saved_list or [])
     rows_html = []
