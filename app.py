@@ -1074,12 +1074,11 @@ def show_market_top10_dialog(saved_list: list):
                 t_key = _norm_concept(t_str)
                 if t_key in dup_style_map:
                     bg_c, txt_c, bd_c, glow_c = dup_style_map[t_key]
-                    cnt_c = concept_counts[t_key]
                     tag_pills.append(
                         f'<span{c_tip_attr} style="cursor:help; font-size:0.73rem; padding:2px 7px; border-radius:4px; '
                         f'background:{bg_c}; color:{txt_c}; border:1px solid {bd_c}; font-weight:700; '
                         f'box-shadow:0 0 8px {glow_c}; white-space:nowrap;">'
-                        f'🔥 {html.escape(t_str)} ×{cnt_c}</span>'
+                        f'🔥 {html.escape(t_str)}</span>'
                     )
                 else:
                     tag_pills.append(
