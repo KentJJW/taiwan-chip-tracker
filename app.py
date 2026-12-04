@@ -21,6 +21,8 @@ from data_engine import (
     DB_DIR,
     SCENARIO_MATRIX,
     STRATEGY_PARAMS,
+    GEMINI_MODEL_OPTIONS,
+    DEFAULT_GEMINI_MODEL,
     check_chip_completeness,
     update_stock_database,
     analyze_main_force,
@@ -39,14 +41,6 @@ from scanner import (
 )
 
 TW_TZ = timezone(timedelta(hours=8))
-
-GEMINI_MODEL_OPTIONS = [
-    ("Gemini 3.8 Flash", "gemini-3.8-flash"),
-    ("Gemini 3.6 Flash", "gemini-3.6-flash"),
-    ("Gemini 4 Hydrogen", "gemini-4-hydrogen"),
-    ("Gemini 3 Flash", "gemini-3-flash-preview"),
-]
-DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 
 st.set_page_config(page_title="台股主力分點吃貨／出貨追蹤系統", layout="wide")
 
@@ -680,13 +674,7 @@ def call_gemini_chip_assistant(
 
     base_ids = [m_id for _, m_id in GEMINI_MODEL_OPTIONS]
     primary_model = selected_model if (selected_model and selected_model in base_ids) else DEFAULT_GEMINI_MODEL
-
-    expanded_priority = []
-    for m in [primary_model] + [x for x in base_ids if x != primary_model]:
-        if m not in expanded_priority:
-            expanded_priority.append(m)
-        if not m.endswith("-preview") and f"{m}-preview" not in expanded_priority:
-            expanded_priority.append(f"{m}-preview")
+    model_priority = [primary_model] + [m for m in base_ids if m != primary_model]
 
     def _send_req(model_name: str, use_thinking_budget: bool = True) -> str:
         gen_cfg = {
@@ -708,7 +696,7 @@ def call_gemini_chip_assistant(
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=85, context=ssl_ctx) as resp:
+        with urllib.request.urlopen(req, timeout=45, context=ssl_ctx) as resp:
             res_json = json.loads(resp.read().decode("utf-8", errors="replace"))
             cands = res_json.get("candidates", [])
             if cands:
@@ -721,11 +709,11 @@ def call_gemini_chip_assistant(
     err_logs = []
     st.session_state["ai_last_fallback_err"] = ""
 
-    for model_name in expanded_priority:
-        max_tries = 2 if model_name in (primary_model, f"{primary_model}-preview") else 1
+    for model_name in model_priority:
+        max_tries = 2 if model_name == primary_model else 1
         for attempt in range(max_tries):
             if attempt > 0:
-                time.sleep(2.5)
+                time.sleep(1.5)
             try:
                 reply_text = _send_req(model_name, use_thinking_budget=True)
                 if reply_text:
@@ -749,7 +737,7 @@ def call_gemini_chip_assistant(
                         err_logs.append(f"{model_name}: {str(e2)[:120]}")
                         break
                 err_logs.append(f"{model_name} HTTP {e.code}: {err_body[:120]}")
-                if e.code in (403, 404):
+                if e.code not in (429, 500, 502, 503, 504):
                     break
             except Exception as e:
                 err_logs.append(f"{model_name}: {str(e)[:120]}")
@@ -786,9 +774,11 @@ def show_ai_chip_dialog(
     if not gemini_key:
         st.warning("🔑 尚未偵測到 `GEMINI_API_KEY`。請貼上 Google AI Studio 金鑰立即啟用（或寫入 Streamlit Secrets：`GEMINI_API_KEY`）：")
         key_in = st.text_input("貼上 Gemini API Key：", type="password", placeholder="AIzaSy...", key="modal_gemini_key_in")
-        if key_in:
-            st.session_state["user_gemini_api_key"] = key_in.strip()
-        return
+        if key_in and key_in.strip():
+            gemini_key = key_in.strip()
+            st.session_state["user_gemini_api_key"] = gemini_key
+        else:
+            return
 
     chip_ctx = build_chip_ai_context(
         target_stock=target_stock,
@@ -826,8 +816,8 @@ def show_ai_chip_dialog(
     )
     summary_clicked = act_c2.button("📊 今日總結", width="stretch", type="primary")
 
-    msg_key = f"ai_modal_messages_{target_stock}"
-    used_model_key = f"ai_modal_model_{target_stock}"
+    msg_key = f"ai_modal_messages_{target_stock}_{valid_anchor_date}"
+    used_model_key = f"ai_modal_model_{target_stock}_{valid_anchor_date}"
     if msg_key not in st.session_state:
         st.session_state[msg_key] = []
 
@@ -1045,6 +1035,12 @@ def show_market_top10_dialog(saved_list: list):
             unsafe_allow_html=True,
         )
 
+    def _top10_pct_span(val: float | None) -> str:
+        if val is None:
+            return "—"
+        col = "#ef5350" if val > 0 else ("#26a69a" if val < 0 else "#cbd5e1")
+        return f'<span style="color:{col}; font-weight:700;">{val:+.1f}%</span>'
+
     saved_set = set(saved_list or [])
     rows_html = []
     for idx, item in enumerate(top10, 1):
@@ -1090,12 +1086,9 @@ def show_market_top10_dialog(saved_list: list):
         else:
             concept_html = '<span style="color:#64748b; font-size:0.76rem;">—</span>'
 
-        c5 = item.get("conc_5d")
-        c20 = item.get("conc_20d")
-        c5_txt = f'<span style="color:{"#ef5350" if c5 > 0 else "#26a69a"}; font-weight:700;">{c5:+.1f}%</span>' if c5 is not None else "—"
-        c20_txt = f'<span style="color:{"#ef5350" if c20 > 0 else "#26a69a"}; font-weight:700;">{c20:+.1f}%</span>' if c20 is not None else "—"
-        w20 = item.get("wave_20d_ctrl")
-        w20_txt = f'<span style="color:{"#ef5350" if w20 > 0 else "#26a69a"}; font-weight:700;">{w20:+.1f}%</span>' if w20 is not None else "—"
+        c5_txt = _top10_pct_span(item.get("conc_5d"))
+        c20_txt = _top10_pct_span(item.get("conc_20d"))
+        w20_txt = _top10_pct_span(item.get("wave_20d_ctrl"))
         pct = float(item.get("pct_chg", 0.0) or 0.0)
         p_col = "#ef5350" if pct > 0 else ("#26a69a" if pct < 0 else "#cbd5e1")
 
@@ -1378,7 +1371,7 @@ def _get_sidebar_swing_cached(
     confirm_days: int,
     short_stop_loss_pct: float,
 ) -> dict:
-    """依現行回測參數即時計算個股波段狀態，並以 (檔案 mtime + 策略參數) 快取"""
+    """依現行回測參數以輕量模式即時計算個股波段狀態，並以 (檔案 mtime + 策略參數) 快取"""
     try:
         df_price_raw, df_chips_raw, df_aux_raw, meta_saved = _load_stock_data_cached(stock_id, cache_key)
         if df_price_raw is None or df_price_raw.empty or df_chips_raw is None or df_chips_raw.empty:
@@ -1412,6 +1405,7 @@ def _get_sidebar_swing_cached(
             confirm_days=confirm_days,
             short_trend_max=-10,
             short_stop_loss_pct=short_stop_loss_pct,
+            light_mode=True,
         )
         return extract_swing_status(sim_r)
     except Exception:
@@ -1419,15 +1413,36 @@ def _get_sidebar_swing_cached(
 
 
 def get_stock_sidebar_swing(stock_id: str) -> dict:
-    """一律依目前畫面參數即時計算波段色點（切換確認日、門檻或停損即刻同步）"""
-    cache_key = _get_stock_cache_key(stock_id)
-    l_in = int(st.session_state.get("bt_long_entry_std", STRATEGY_PARAMS.get("bull_score_min", 60)))
-    l_out = int(st.session_state.get("bt_long_exit_std", STRATEGY_PARAMS.get("long_exit_score", 40)))
-    s_in = int(st.session_state.get("bt_short_entry_std", STRATEGY_PARAMS.get("bear_score_max", 30)))
-    s_out = int(st.session_state.get("bt_short_exit_std", STRATEGY_PARAMS.get("short_exit_score", 50)))
+    """預設參數時直接讀取 _meta.json 預存波段狀態（極速冷啟動）；自訂參數時才走輕量模式即時重算"""
+    def_l_in = int(STRATEGY_PARAMS.get("bull_score_min", 60))
+    def_l_out = int(STRATEGY_PARAMS.get("long_exit_score", 40))
+    def_s_in = int(STRATEGY_PARAMS.get("bear_score_max", 30))
+    def_s_out = int(STRATEGY_PARAMS.get("short_exit_score", 50))
+
+    l_in = int(st.session_state.get("bt_long_entry_std", def_l_in))
+    l_out = int(st.session_state.get("bt_long_exit_std", def_l_out))
+    s_in = int(st.session_state.get("bt_short_entry_std", def_s_in))
+    s_out = int(st.session_state.get("bt_short_exit_std", def_s_out))
     cost_pct = float(st.session_state.get("bt_cost_pct", 0.50))
     c_days = int(st.session_state.get("bt_confirm_days", 1))
     s_sl = float(st.session_state.get("bt_short_sl_pct", 0.0))
+
+    is_default = (
+        l_in == def_l_in
+        and l_out == def_l_out
+        and s_in == def_s_in
+        and s_out == def_s_out
+        and abs(cost_pct - 0.50) < 1e-9
+        and c_days == 1
+        and abs(s_sl) < 1e-9
+    )
+    if is_default:
+        meta_data = _load_stock_meta(stock_id)
+        sw_saved = meta_data.get("swing_status") if isinstance(meta_data, dict) else None
+        if isinstance(sw_saved, dict) and "sidebar_dot" in sw_saved and "badge_label" in sw_saved:
+            return sw_saved
+
+    cache_key = _get_stock_cache_key(stock_id)
     return _get_sidebar_swing_cached(
         stock_id, cache_key, l_in, l_out, s_in, s_out, cost_pct, c_days, s_sl
     )
@@ -1898,7 +1913,7 @@ def _render_swing_summary_html(sim_res: dict) -> str:
 
     rules_note = (
         f"規則說明（100% 籌碼，不含均線）：連續 <b>{c_days}</b> 個交易日盤後達標 → <b>次日開盤價</b>執行進出，每筆來回扣除 <b>{sim_res['cost_pct']:.2f}%</b> 摩擦成本。"
-        f"目前設定：做多 ≥ {l_in} 分進場、&lt; {l_out} 分出場（或直接翻空）；放空 ≤ {s_in} 分且中線趨勢 ≤ -10 進場、&gt; {s_out} 分回補（或直接翻多）。"
+        f"目前設定：做多 ≥ {l_in} 分進場、&lt; {l_out} 分出場（或直接翻空）；放空 ≤ {s_in} 分且中線趨勢 ≤ -10 進場、&gt; {s_out} 分回補（或直接翻多；停損出場後須等分數先反彈 &gt; {s_in} 分才會解鎖重新放空）。"
         "「賺賠比」＝平均獲利交易報酬 ÷ 平均虧損交易幅度（≥ 1.5 代表大賺小賠）。"
     )
 
@@ -1992,87 +2007,27 @@ def _render_rank_table(
     )
 
 
-def _compute_health_regimes(
-    scores: pd.Series,
-    trend_scores: pd.Series | None = None,
-    long_entry: int = 60,
-    long_exit: int = 40,
-    short_entry: int = 30,
-    short_exit: int = 50,
-    confirm_days: int = 1,
-    short_trend_max: int = -10,
-    closes: pd.Series | None = None,
-    opens: pd.Series | None = None,
-    short_stop_loss_pct: float = 0.0,
-):
-    """模式 B 波段持倉區塊：同步連 N 日確認、放空趨勢濾網與放空停損，與波段模擬回測 100% 對齊"""
-    safe_l_out = min(long_exit, long_entry)
-    safe_s_out = max(short_exit, short_entry)
-    eff_confirm = max(1, int(confirm_days))
-    sl_dec = (float(short_stop_loss_pct) / 100.0) if (short_stop_loss_pct and float(short_stop_loss_pct) > 0) else 0.0
-    n = len(scores)
-    s_vals = scores.to_numpy(dtype=float) if scores is not None else [float("nan")] * n
-    t_vals = trend_scores.to_numpy(dtype=float) if trend_scores is not None else [float("nan")] * n
-    c_vals = pd.to_numeric(closes, errors="coerce").to_numpy(dtype=float) if closes is not None else [float("nan")] * n
-    o_vals = pd.to_numeric(opens, errors="coerce").to_numpy(dtype=float) if opens is not None else c_vals
+def _build_health_regime_bands(
+    dates_series: pd.Series,
+    sim_res: dict | None,
+) -> tuple[list[tuple[int, int, str]], list[str]]:
+    """直接讀取 simulate_swing_backtest 輸出的每日持倉序列，確保主圖紅綠背景與次日開盤進出點 100% 同日對齊"""
+    n = len(dates_series)
+    if n == 0:
+        return [], []
+
+    pos_by_date: dict[str, int] = {}
+    if isinstance(sim_res, dict) and sim_res.get("valid"):
+        sim_dates = sim_res.get("dates") or []
+        main_s = (sim_res.get("strategies") or {}).get("both_pure") or {}
+        pos_series = main_s.get("pos_series") or []
+        if len(sim_dates) == len(pos_series):
+            pos_by_date = {str(d): int(p) for d, p in zip(sim_dates, pos_series)}
 
     regimes = []
-    pos = 0
-    short_entry_px = 0.0
-    short_exec_idx = -1
-    c_lin = c_lout = c_sin = c_sout = 0
-
-    def _resolve_exec_px(idx: int) -> float:
-        if idx < n:
-            ov = o_vals[idx]
-            cv = c_vals[idx]
-            if pd.notna(ov) and ov > 0:
-                return float(ov)
-            if pd.notna(cv) and cv > 0:
-                return float(cv)
-        return 0.0
-
-    for i in range(n):
-        sc = s_vals[i]
-        tr = t_vals[i]
-        if pd.notna(sc):
-            trend_ok = True if pd.isna(tr) else (tr <= short_trend_max)
-            c_lin = c_lin + 1 if ((sc >= long_entry) and (long_entry > short_entry)) else 0
-            c_lout = c_lout + 1 if (sc < safe_l_out) else 0
-            c_sin = c_sin + 1 if ((sc <= short_entry) and trend_ok and (long_entry > short_entry)) else 0
-            c_sout = c_sout + 1 if (sc > safe_s_out) else 0
-
-            can_long = c_lin >= eff_confirm
-            can_short = c_sin >= eff_confirm
-            if pos == 1:
-                if can_short:
-                    pos = -1
-                    short_exec_idx = i + 1
-                    short_entry_px = _resolve_exec_px(short_exec_idx)
-                elif c_lout >= eff_confirm:
-                    pos = 0
-            elif pos == -1:
-                hit_sl = False
-                if sl_dec > 0.0 and short_entry_px > 0.0 and i >= short_exec_idx and pd.notna(c_vals[i]):
-                    short_unr = (short_entry_px - float(c_vals[i])) / short_entry_px
-                    hit_sl = short_unr <= -sl_dec
-                if can_long:
-                    pos = 1
-                    short_entry_px = 0.0
-                    short_exec_idx = -1
-                elif hit_sl or c_sout >= eff_confirm:
-                    pos = 0
-                    short_entry_px = 0.0
-                    short_exec_idx = -1
-            else:
-                if can_long:
-                    pos = 1
-                elif can_short:
-                    pos = -1
-                    short_exec_idx = i + 1
-                    short_entry_px = _resolve_exec_px(short_exec_idx)
-
-        regimes.append("bull" if pos == 1 else ("bear" if pos == -1 else "neutral"))
+    for dt_v in dates_series.astype(str).tolist():
+        p_v = pos_by_date.get(dt_v, 0)
+        regimes.append("bull" if p_v == 1 else ("bear" if p_v == -1 else "neutral"))
 
     bands = []
     cur_reg, start_i = None, 0
@@ -2096,7 +2051,7 @@ tw_today_compact = tw_now.strftime("%Y%m%d")
 
 saved_list = get_saved_stocks()
 if "active_stock" not in st.session_state:
-    st.session_state["active_stock"] = saved_list[0] if saved_list else "6488"
+    st.session_state["active_stock"] = saved_list[0] if saved_list else ""
 if "sort_mode" not in st.session_state:
     st.session_state["sort_mode"] = False
 if "subchart_mode" not in st.session_state:
@@ -2535,7 +2490,7 @@ if target_stock:
     if meta_saved.get("github_sync"):
         st.caption(f"雲端資料庫狀態：{meta_saved['github_sync']}")
 
-    # --- 基準日快速切換列（最右側放置 AI 助理按鈕） ---
+    # --- 基準日快速切換列（最右側放置市場 Top 10 與 AI 助理按鈕） ---
     spacer_w = max(0.3, 4.5 - 1.6 * len(snap_options))
     snap_cols = st.columns([1.15] + [1.6] * len(snap_options) + [spacer_w, 1.4, 1.2])
     with snap_cols[0]:
@@ -2788,7 +2743,7 @@ if target_stock:
             f"籌碼波段燈號 (多≥{active_bull_in}/<{active_bull_out} · 空≤{active_bear_in}/>{active_bear_out})",
             value=bool(has_health_series),
             disabled=not bool(has_health_series),
-            help=f"模式 B 波段持倉區塊，與回測規則 100% 同步：連 {active_confirm_days} 日達標觸發，站上 ≥{active_bull_in} 分持續亮紅底至跌破 <{active_bull_out} 分；跌破 ≤{active_bear_in} 分且中線趨勢 ≤-10 持續亮綠底至站上 >{active_bear_out} 分（並同步聯動放空停損）。",
+            help=f"模式 B 波段持倉區塊，直接讀取回測引擎每日持倉序列，與次日開盤進出點 100% 同日對齊（連 {active_confirm_days} 日確認、放空趨勢濾網與停損防重空同步聯動）。",
         )
     with c_opt3:
         show_trade_markers = st.checkbox(
@@ -2845,6 +2800,28 @@ if target_stock:
             else (pd.Series(dtype=float), 0.0, 0.0)
         )
 
+        # 方案 B：主圖保留完整走勢供復盤（搭配黃色基準線），成本橫幅則嚴格對齊所選籌碼基準日
+        if valid_anchor_date != latest_trade_date:
+            df_plot_anchor = df_plot[df_plot["date"].astype(str) <= valid_anchor_date].reset_index(drop=True)
+            daily_net_anchor = df_plot_anchor[selected_brokers].sum(axis=1)
+            _, banner_cost_60d, banner_inv_60d = (
+                calculate_main_force_cost(df_plot_anchor, daily_net_anchor, window_days=STRATEGY_PARAMS["wave_lookback_days"])
+                if show_cost_60d
+                else (pd.Series(dtype=float), 0.0, 0.0)
+            )
+            _, banner_cost_ytd, banner_inv_ytd = (
+                calculate_main_force_cost(df_plot_anchor, daily_net_anchor, window_days=None)
+                if show_cost_ytd
+                else (pd.Series(dtype=float), 0.0, 0.0)
+            )
+            banner_close = display_close
+            banner_close_lbl = f"基準日 {valid_anchor_date} 收盤價"
+        else:
+            banner_cost_60d, banner_inv_60d = latest_cost_60d, latest_inv_60d
+            banner_cost_ytd, banner_inv_ytd = latest_cost_ytd, latest_inv_ytd
+            banner_close = float(df_plot.iloc[-1]["close"])
+            banner_close_lbl = "最新有效收盤價"
+
         is_all_wave_selected = bool(wave_broker_names) and set(selected_brokers) == set(wave_broker_names)
         if len(selected_brokers) == 1:
             target_label = selected_brokers[0]
@@ -2853,22 +2830,21 @@ if target_stock:
         else:
             target_label = f"所選 {len(selected_brokers)} 個分點合力"
 
-        latest_full_close = float(df_plot.iloc[-1]["close"])
         banner_lines = []
         for is_on, mode_tag, l_cost, l_inv, accent_col in (
-            (show_cost_60d, "近 60 日 VWAP 成本", latest_cost_60d, latest_inv_60d, "#ffb74d"),
-            (show_cost_ytd, "今年累計 VWAP 成本", latest_cost_ytd, latest_inv_ytd, "#f472b6"),
+            (show_cost_60d, "近 60 日 VWAP 成本", banner_cost_60d, banner_inv_60d, "#ffb74d"),
+            (show_cost_ytd, "今年累計 VWAP 成本", banner_cost_ytd, banner_inv_ytd, "#f472b6"),
         ):
             if not is_on:
                 continue
             if l_cost > 0 and l_inv > 0:
-                sel_pnl = (latest_full_close - l_cost) / l_cost * 100.0
+                sel_pnl = (banner_close - l_cost) / l_cost * 100.0
                 pnl_color = "#ef5350" if sel_pnl > 0 else ("#26a69a" if sel_pnl < 0 else "#cbd5e1")
                 banner_lines.append(
                     f'💰 <b>{target_label}</b> {mode_tag}：'
                     f'<b style="color:{accent_col};">{l_cost:,.2f} 元</b> ｜ '
                     f'區間剩餘庫存：<b>{int(round(l_inv)):,} 張</b> ｜ '
-                    f'對照最新有效收盤價 ({latest_full_close:.2f} 元) 帳面損益：'
+                    f'對照{banner_close_lbl} ({banner_close:.2f} 元) 帳面損益：'
                     f'<b style="color:{pnl_color};">{sel_pnl:+.2f}%</b>'
                 )
             else:
@@ -2897,19 +2873,7 @@ if target_stock:
             fig.add_trace(go.Scatter(x=df_plot["date"], y=cost_ytd_series, name=f"{target_label} 今年成本", legend="legend", line=dict(color="#f472b6", width=2.2, dash="dashdot"), connectgaps=False, hovertemplate="%{y:,.2f} 元<extra>今年累計成本均價</extra>"), row=1, col=1, secondary_y=False)
 
         if show_health_regime and has_health_series:
-            regime_bands, regime_list = _compute_health_regimes(
-                df_plot["health_score"],
-                trend_scores=df_plot.get("trend_score"),
-                long_entry=active_bull_in,
-                long_exit=active_bull_out,
-                short_entry=active_bear_in,
-                short_exit=active_bear_out,
-                confirm_days=active_confirm_days,
-                short_trend_max=-10,
-                closes=df_plot["close"],
-                opens=df_plot.get("open"),
-                short_stop_loss_pct=active_short_sl,
-            )
+            regime_bands, regime_list = _build_health_regime_bands(df_plot["date"], sim_res)
             reg_label_map = {"bull": "🔴 波段偏多", "bear": "🟢 波段偏空", "neutral": "🟡 空手觀望"}
             price_hover_texts = [
                 f"{cl_v:,.2f} 元 ｜ 籌碼 {int(round(sc_v))} 分（{reg_label_map.get(reg_v, '')}）"
@@ -3579,7 +3543,7 @@ if target_stock:
             with p_col6:
                 bt_confirm_days = st.number_input("連續確認 (日)", min_value=1, max_value=5, value=1, step=1, help="連續 N 個交易日分數達標才執行進出，過濾單日鋸齒雜訊", key="bt_confirm_days")
             with p_col7:
-                bt_short_sl = st.number_input("放空停損 (%)", min_value=0.0, max_value=30.0, value=0.0, step=2.0, format="%.0f", help="放空未實現虧損達此上限時次日開盤強制回補（0=關閉）", key="bt_short_sl_pct")
+                bt_short_sl = st.number_input("放空停損 (%)", min_value=0.0, max_value=30.0, value=0.0, step=2.0, format="%.0f", help="放空未實現虧損達此上限時次日開盤強制回補（0=關閉；停損後須等分數先反彈 > 放空進場線才解鎖重空）", key="bt_short_sl_pct")
 
             if (
                 sim_res is None
@@ -3660,6 +3624,10 @@ if target_stock:
     if open_top10_modal:
         show_market_top10_dialog(saved_list)
 else:
-    if open_ai_modal:
-        st.warning("請先在左側新增至少一檔個股後，再開啟 AI 助理。")
-    st.info("👈 請在左側輸入上市或上櫃股票代號（例如 `6488`、`2330`）新增建檔。")
+    col_empty_msg, col_empty_top10 = st.columns([4.2, 1.3], vertical_alignment="center")
+    with col_empty_msg:
+        st.info("👈 請在左側輸入上市或上櫃股票代號（例如 `6488`、`2330`）新增建檔，或直接開啟右側「🏆 市場Top10」挑股加入。")
+    with col_empty_top10:
+        open_top10_modal = st.button("🏆 市場Top10", key="btn_open_top10_modal", width="stretch", type="secondary")
+    if open_top10_modal:
+        show_market_top10_dialog(saved_list)
