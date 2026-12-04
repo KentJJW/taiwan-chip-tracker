@@ -1489,7 +1489,7 @@ def run_market_top10_scan(
     )
     top_list = final_ranked[:top_n]
     _emit(0.93, "正在為 Top 10 補齊概念股標籤（MoneyDJ 底稿 ＋ Gemini 精煉）...")
-    top_list, _ = enrich_top10_concepts(top_list, upgrade_fallback=True)
+    top_list, _ = enrich_top10_concepts(top_list)
 
     day_record = {
         "scan_time": now_tw.strftime("%Y-%m-%d %H:%M"),
