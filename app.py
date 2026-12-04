@@ -75,7 +75,7 @@ st.markdown("""
 .swing-info { background-color: rgba(148, 163, 184, 0.14); border-color: rgba(148, 163, 184, 0.35); color: #cbd5e1; }
 .score-breakdown-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 7px; font-size: 0.75rem; font-variant-numeric: tabular-nums; color: #94a3b8; }
 .sb-pill { background-color: #111622; border: 1px solid #283247; border-radius: 5px; padding: 2px 7px; }
-.sb-pill-sub { color: #64748b; margin-left: 3px; font-size: 0.72rem; }
+.sb-pill-sub { color: #a8b5c8; margin-left: 3px; font-size: 0.72rem; }
 .trust-bar { background-color: #181d28; border: 1px solid #2f3b52; border-left: 4px solid #38bdf8; border-radius: 8px; padding: 10px 14px; margin-top: 10px; margin-bottom: 6px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; color: #e2e8f0; }
 .trust-title { font-weight: 700; font-size: 0.9rem; color: #f8fafc; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .trust-tag { font-size: 0.74rem; color: #cbd5e1; background-color: #232a3b; padding: 2px 8px; border-radius: 4px; font-weight: 600; }
@@ -1029,7 +1029,7 @@ def show_market_top10_dialog(saved_list: list):
             f'  <td style="text-align:left;"><b>{code} {name}</b>{saved_mark}</td>'
             f'  <td style="text-align:center;">{hit_badge}</td>'
             f'  <td style="text-align:right; color:{s_col}; font-weight:800; font-size:0.95rem;">{score}</td>'
-            f'  <td style="text-align:left; font-size:0.76rem; color:#cbd5e1;">{item.get("sub_type", "")} <span style="color:#64748b;">(趨{tr_s:+d}/動{mo_s:+d})</span></td>'
+            f'  <td style="text-align:left; font-size:0.76rem; color:#cbd5e1;">{item.get("sub_type", "")} <span style="color:#a8b5c8;">(趨{tr_s:+d}/動{mo_s:+d})</span></td>'
             f'  <td style="text-align:right;">{c5_txt} / {c20_txt}</td>'
             f'  <td style="text-align:right;">{w20_txt}</td>'
             f'  <td style="text-align:right;">{float(item.get("close", 0)):,.2f} <span style="color:{p_col}; font-weight:700;">({pct:+.1f}%)</span></td>'
@@ -2540,14 +2540,24 @@ if target_stock:
         )
     else:
         conv_score = int(scenario.get("conviction_score", 50))
+        sc_id = int(scenario.get("id", 0) or 0)
         if conv_score >= strong_bull_min:
-            score_col, score_lbl = "#ef5350", f"強力籌碼集中 (≥{strong_bull_min})"
+            score_col = "#ef5350"
         elif conv_score >= bull_min:
-            score_col, score_lbl = "#fb7185", f"偏多吸籌區 ({bull_min}~{strong_bull_min - 1})"
+            score_col = "#fb7185"
         elif conv_score <= bear_max:
-            score_col, score_lbl = "#26a69a", f"籌碼明顯發散 (≤{bear_max})"
+            score_col = "#26a69a"
         else:
-            score_col, score_lbl = "#94a3b8", "籌碼中性／分歧"
+            score_col = "#94a3b8"
+
+        score_lbl_map = {
+            1: f"波段強多共振 (≥{strong_bull_min})",
+            2: f"偏多吸籌 ({bull_min}~{strong_bull_min - 1})",
+            3: "籌碼中性／換手觀望",
+            4: "籌碼分歧／少數硬撐",
+            5: f"波段全面發散 (≤{bear_max})" if conv_score <= bear_max else "波段全面發散 (趨勢重挫)",
+        }
+        score_lbl = score_lbl_map.get(sc_id, scenario.get("sub_type") or "籌碼中性")
 
         sc_type = scenario.get("type", "neutral")
         hero_cls = "hero-bull" if sc_type == "bull" else ("hero-bear" if sc_type == "bear" else "hero-neutral")
