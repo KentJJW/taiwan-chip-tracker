@@ -153,7 +153,7 @@ SCENARIO_MATRIX = [
         "name": "⚡ 4. 籌碼分歧／少數硬撐",
         "main_cond": "中線趨勢（全體波段分點）與短線動能方向衝突，或當日隔日沖佔比過高（≥ 8%）",
         "conc_cond": "5 日集中度為正但主力廣度 ≤ 40%（少數大戶硬撐、多數大戶偷跑），或外資與本土對作",
-        "aux_cond": "常見散戶融資過熱、隔日沖拉高灌水，或僅少數分點逆勢承接",
+        "aux_cond": "常見散戶融資過熱、隔日沖拉高灌水，或僅少數分點逆勢承接；不限純籌碼分數區間，達分歧條件即優先判定",
         "action": "表面買盤與全體波段分點共識不一致，須提防單一主力撐盤失敗或隔日沖短線獲利了結。",
     },
     {
@@ -661,19 +661,30 @@ def evaluate_divergence_alert(
     # 1. 當日急拉但籌碼偏空／主力倒貨／隔日沖灌水（誘多出貨警訊）
     if price_1d_pct >= 3.0 and conviction_score is not None and conviction_score <= 40:
         trap_reasons = []
+        has_main_sell = False
+        has_dt_trap = False
         if top3_1d is not None and top3_1d < 0:
             trap_reasons.append(f"三大波段主力趁拉高倒貨 {top3_1d:+,} 張")
+            has_main_sell = True
         if agg_1d is not None and agg_1d < 0:
             trap_reasons.append(f"全體波段分點同步賣超 {agg_1d:+,} 張")
+            has_main_sell = True
         if dt_vol_pct >= p["dt_today_vol_warn_pct"]:
             dt_who = f"（{'、'.join(dt_buyers[:2])}）" if dt_buyers else ""
             trap_reasons.append(f"隔日沖買超佔量 {dt_vol_pct:.1f}%{dt_who}")
+            has_dt_trap = True
 
         if trap_reasons or conviction_score <= p["bear_score_max"]:
             reason_txt = "；".join(trap_reasons) if trap_reasons else "中線波段分點仍處發散撤離狀態"
+            if has_dt_trap and has_main_sell:
+                div_title = "⚠️ 急拉籌碼背離（主力調節／隔日沖拉抬）"
+            elif has_dt_trap:
+                div_title = "⚠️ 急拉籌碼背離（隔日沖拉抬）"
+            else:
+                div_title = "⚠️ 急拉籌碼背離（價漲主力調節）"
             return {
                 "type": "warn",
-                "title": "⚠️ 急拉籌碼背離（主力調節／隔日沖拉抬）",
+                "title": div_title,
                 "desc": (
                     f"當日股價大漲 {price_1d_pct:+.2f}%，但籌碼健康分數僅 {conviction_score} 分（{reason_txt}）。"
                     "<br>屬短線拉抬但波段大戶趁機調節結構，須嚴防隔日開高倒貨與追高套牢風險。"
