@@ -39,9 +39,6 @@ MAX_HISTORY_DAYS = 20
 
 CONCEPT_CACHE_FILE = os.path.join(DB_DIR, "concept_cache.json")
 CONCEPT_GEMINI_MODELS = [
-    "gemini-3.8-flash",
-    "gemini-3.6-flash",
-    "gemini-4-hydrogen",
     "gemini-3-flash-preview",
     "gemini-2.5-flash",
 ]
