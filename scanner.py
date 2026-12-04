@@ -41,6 +41,7 @@ CONCEPT_CACHE_FILE = os.path.join(DB_DIR, "concept_cache.json")
 CONCEPT_GEMINI_MODELS = [
     "gemini-3.8-flash",
     "gemini-3.6-flash",
+    "gemini-4-hydrogen",
     "gemini-3-flash-preview",
     "gemini-2.5-flash",
 ]
@@ -138,7 +139,7 @@ def _fetch_moneydj_company_profile(code: str, name: str = "", mirror: str = None
 
 
 def _fallback_concepts_from_profile(profile: dict) -> list[str]:
-    """無 Gemini Key 或 API 異常時的純 MoneyDJ 降級標籤解析"""
+    """無 Gemini Key 或 API 異常時的純 MoneyDJ 降級標籤解析（自動清除殘缺括號）"""
     tags: list[str] = []
     for c in (profile.get("dj_concepts") or []):
         if c not in tags:
@@ -147,7 +148,7 @@ def _fallback_concepts_from_profile(profile: dict) -> list[str]:
             return tags
 
     rev_mix = str(profile.get("rev_mix", "") or "")
-    rev_mix = re.sub(r"\(\d{4}年?\)", "", rev_mix)
+    rev_mix = re.sub(r"[\(（][^\)）]*[\)）]?", "", rev_mix)
     skip_words = ("其他", "其餘", "商品", "銷貨", "勞務", "收入", "加工", "買賣", "總計")
     for seg in re.split(r"[、，,;；/]+", rev_mix):
         clean_seg = re.sub(r"\d+(?:\.\d+)?%?", "", seg).strip(" ()（）:：-")
@@ -198,17 +199,18 @@ def _refine_concepts_with_gemini(api_key: str, profiles: list[dict]) -> dict[str
     sess = _get_thread_session()
     for model_name in CONCEPT_GEMINI_MODELS:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
-        for use_json_mime in (True, False):
-            gen_cfg = {"temperature": 0.1, "maxOutputTokens": 1024}
-            if use_json_mime:
+        for cfg_mode in ("json_no_think", "plain"):
+            gen_cfg = {"temperature": 0.1, "maxOutputTokens": 4096}
+            if cfg_mode == "json_no_think":
                 gen_cfg["responseMimeType"] = "application/json"
+                gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
             payload = {
                 "contents": [{"role": "user", "parts": [{"text": prompt}]}],
                 "generationConfig": gen_cfg,
             }
             try:
-                resp = sess.post(url, json=payload, timeout=25, verify=False)
-                if resp.status_code == 400 and use_json_mime:
+                resp = sess.post(url, json=payload, timeout=30, verify=False)
+                if resp.status_code == 400 and cfg_mode == "json_no_think":
                     continue
                 if resp.status_code != 200:
                     break
@@ -314,37 +316,6 @@ def enrich_top10_concepts(top_list: list[dict], upgrade_fallback: bool = False) 
             item.setdefault("concepts", [])
 
     return top_list, cache_changed
-
-
-def backfill_top10_concepts(view_date: str, sync_github: bool = True) -> tuple[bool, str]:
-    """針對既有已存日期的 Top 10 榜單補齊概念股標籤並寫入快取（免重跑 55 檔掃描）"""
-    store = load_market_top10()
-    history = dict(store.get("history") or {})
-    if view_date not in history:
-        return False, f"找不到 {view_date} 的榜單紀錄"
-
-    day_rec = dict(history[view_date])
-    top10 = list(day_rec.get("top10") or [])
-    if not top10:
-        return False, "該日無上榜個股"
-
-    top10, _ = enrich_top10_concepts(top10, upgrade_fallback=True)
-    day_rec["top10"] = top10
-    history[view_date] = day_rec
-    store["history"] = history
-
-    with open(TOP10_FILE, "w", encoding="utf-8") as f:
-        json.dump(store, f, ensure_ascii=False, indent=2)
-
-    is_gha = os.environ.get("GITHUB_ACTIONS", "").lower() == "true"
-    if sync_github and not is_gha:
-        files_to_sync = [(TOP10_FILE, "database/market_top10.json")]
-        if os.path.exists(CONCEPT_CACHE_FILE):
-            files_to_sync.append((CONCEPT_CACHE_FILE, "database/concept_cache.json"))
-        sync_files_to_github_batch(files_to_sync, commit_message=f"Update Top 10 concepts ({view_date})")
-
-    filled = sum(1 for x in top10 if x.get("concepts"))
-    return True, f"已完成 {view_date} 概念股補齊（{filled}/{len(top10)} 檔已標註並存入 concept_cache.json）"
 
 
 def load_market_top10() -> dict:
@@ -1521,7 +1492,7 @@ def run_market_top10_scan(
     )
     top_list = final_ranked[:top_n]
     _emit(0.93, "正在為 Top 10 補齊概念股標籤（MoneyDJ 底稿 ＋ Gemini 精煉）...")
-    top_list, _ = enrich_top10_concepts(top_list)
+    top_list, _ = enrich_top10_concepts(top_list, upgrade_fallback=True)
 
     day_record = {
         "scan_time": now_tw.strftime("%Y-%m-%d %H:%M"),
