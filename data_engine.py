@@ -44,6 +44,15 @@ os.makedirs(DB_DIR, exist_ok=True)
 
 ORDER_FILE = os.path.join(DB_DIR, "stock_order.json")
 START_DATE_FIXED = "2026-01-02"
+MAX_TRACKED_BROKERS = 45
+
+GEMINI_MODEL_OPTIONS = [
+    ("Gemini 3.8 Flash", "gemini-3.8-flash"),
+    ("Gemini 3.6 Flash", "gemini-3.6-flash"),
+    ("Gemini 4 Hydrogen", "gemini-4-hydrogen"),
+    ("Gemini 3 Flash", "gemini-3-flash-preview"),
+]
+DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 
 DJ_MIRRORS = [
     "https://fubon-ebrokerdj.fbs.com.tw",
@@ -58,8 +67,12 @@ FINMIND_API_URL = "https://api.finmindtrade.com/api/v4/data"
 
 _TDCC_CACHE: dict = {"ts": 0.0, "map": {}}
 _TDCC_CACHE_TTL = 3600
+_TDCC_LOCK = threading.Lock()
+
 _SBL_OFFICIAL_CACHE: dict[tuple[str, str], dict[str, float]] = {}
-_SBL_OFFICIAL_CACHE_MAX = 10
+_SBL_OFFICIAL_CACHE_MAX = 30
+_SBL_LOCK = threading.Lock()
+
 _THREAD_LOCAL = threading.local()
 
 
@@ -106,13 +119,14 @@ def _get_finmind_token() -> str:
 
 
 def _fetch_finmind_dataset(
-    session: requests.Session,
+    session: requests.Session | None,
     dataset: str,
     stock_id: str,
     start_date: str,
     end_date: str,
     timeout: int = 12,
 ) -> tuple[pd.DataFrame, str]:
+    sess = session or _get_thread_session()
     params = {
         "dataset": dataset,
         "data_id": stock_id,
@@ -124,7 +138,7 @@ def _fetch_finmind_dataset(
         params["token"] = token
 
     try:
-        resp = session.get(FINMIND_API_URL, params=params, timeout=timeout, verify=False)
+        resp = sess.get(FINMIND_API_URL, params=params, timeout=timeout, verify=False)
         if resp.status_code != 200:
             return pd.DataFrame(), f"FinMind {dataset}: HTTP {resp.status_code}"
         payload = resp.json()
@@ -138,13 +152,14 @@ def _fetch_finmind_dataset(
         return pd.DataFrame(), f"FinMind {dataset}: {type(e).__name__}"
 
 
-def _fetch_dj_html(session: requests.Session, path_with_query: str, preferred_mirror: str = None, timeout: int = 6):
+def _fetch_dj_html(session: requests.Session | None, path_with_query: str, preferred_mirror: str = None, timeout: int = 6):
+    sess = session or _get_thread_session()
     mirrors = [preferred_mirror] + [m for m in DJ_MIRRORS if m != preferred_mirror] if preferred_mirror else DJ_MIRRORS
     errors = []
     for base_url in mirrors:
         url = f"{base_url}{path_with_query}"
         try:
-            resp = session.get(url, headers={"Referer": f"{base_url}/"}, timeout=timeout, verify=False)
+            resp = sess.get(url, headers={"Referer": f"{base_url}/"}, timeout=timeout, verify=False)
             if resp.status_code == 200 and len(resp.content) > 500:
                 resp.encoding = "cp950"
                 return resp.text, base_url, ""
@@ -536,10 +551,11 @@ def fetch_issued_lots(stock_id: str, preferred_suffix: str = None) -> float:
 # =====================================================================
 # 投信（嚴格區分「第 1 個投信=每日買賣超」與「第 2 個投信=總持股」）
 # =====================================================================
-def fetch_investment_trust_history(session: requests.Session, stock_id: str, start_date: str, end_date: str, mirror: str = None):
+def fetch_investment_trust_history(session: requests.Session | None, stock_id: str, start_date: str, end_date: str, mirror: str = None):
+    sess = session or _get_thread_session()
     s_fmt = _format_dj_date(start_date)
     e_fmt = _format_dj_date(end_date)
-    html, ok_mirror, err = _fetch_dj_html(session, f"/z/zc/zcl/zcl.djhtm?a={stock_id}&c={s_fmt}&d={e_fmt}", mirror)
+    html, ok_mirror, err = _fetch_dj_html(sess, f"/z/zc/zcl/zcl.djhtm?a={stock_id}&c={s_fmt}&d={e_fmt}", mirror)
     if not html:
         return pd.DataFrame(columns=["date", "投信", "trust_holding", "trust_holding_pct"]), mirror, err
 
@@ -795,7 +811,8 @@ def fetch_rolling_concentrations(stock_id: str, df_price: pd.DataFrame, mirror: 
     return results
 
 
-def fetch_top_brokers(session: requests.Session, stock_id: str, start_date: str, end_date: str, mirror: str = None, limit: int = 30):
+def fetch_top_brokers(session: requests.Session | None, stock_id: str, start_date: str, end_date: str, mirror: str = None, limit: int = 30):
+    sess = session or _get_thread_session()
     s_fmt = _format_dj_date(start_date)
     e_fmt = _format_dj_date(end_date)
     candidate_paths = [
@@ -806,7 +823,7 @@ def fetch_top_brokers(session: requests.Session, stock_id: str, start_date: str,
 
     last_err = ""
     for path in candidate_paths:
-        html, ok_mirror, err = _fetch_dj_html(session, path, mirror)
+        html, ok_mirror, err = _fetch_dj_html(sess, path, mirror)
         if not html:
             last_err = err
             continue
@@ -861,17 +878,18 @@ def fetch_broker_daily_history(stock_id: str, broker_info: dict, start_date: str
 # 輔助籌碼抓取：融資融券、借券賣出(官方直抓+FinMind)、TDCC 集保大戶
 # =====================================================================
 def _fetch_margin_moneydj_fallback(
-    session: requests.Session,
+    session: requests.Session | None,
     stock_id: str,
     start_date: str,
     end_date: str,
     mirror: str = None,
 ) -> pd.DataFrame:
+    sess = session or _get_thread_session()
     s_fmt = _format_dj_date(start_date)
     e_fmt = _format_dj_date(end_date)
-    html, _, _ = _fetch_dj_html(session, f"/z/zc/zcn/zcn.djhtm?a={stock_id}&c={s_fmt}&d={e_fmt}", mirror, timeout=6)
+    html, _, _ = _fetch_dj_html(sess, f"/z/zc/zcn/zcn.djhtm?a={stock_id}&c={s_fmt}&d={e_fmt}", mirror, timeout=6)
     if not html:
-        html, _, _ = _fetch_dj_html(session, f"/z/zc/zcn/zcn.djhtm?a={stock_id}", mirror, timeout=6)
+        html, _, _ = _fetch_dj_html(sess, f"/z/zc/zcn/zcn.djhtm?a={stock_id}", mirror, timeout=6)
     if not html:
         return pd.DataFrame(columns=["date", "margin_bal", "short_bal"])
 
@@ -903,8 +921,9 @@ def _fetch_margin_moneydj_fallback(
     return pd.DataFrame(records).drop_duplicates(subset=["date"], keep="last").sort_values("date").reset_index(drop=True)
 
 
-def fetch_margin_history(session: requests.Session, stock_id: str, start_date: str, end_date: str, mirror: str = None) -> pd.DataFrame:
-    df_fm, _ = _fetch_finmind_dataset(session, "TaiwanStockMarginPurchaseShortSale", stock_id, start_date, end_date)
+def fetch_margin_history(session: requests.Session | None, stock_id: str, start_date: str, end_date: str, mirror: str = None) -> pd.DataFrame:
+    sess = session or _get_thread_session()
+    df_fm, _ = _fetch_finmind_dataset(sess, "TaiwanStockMarginPurchaseShortSale", stock_id, start_date, end_date)
     if not df_fm.empty and "date" in df_fm.columns:
         m_col = "MarginPurchaseTodayBalance" if "MarginPurchaseTodayBalance" in df_fm.columns else None
         s_col = "ShortSaleTodayBalance" if "ShortSaleTodayBalance" in df_fm.columns else None
@@ -918,7 +937,7 @@ def fetch_margin_history(session: requests.Session, stock_id: str, start_date: s
             if not out.empty:
                 return out.drop_duplicates(subset=["date"], keep="last").sort_values("date").reset_index(drop=True)
 
-    return _fetch_margin_moneydj_fallback(session, stock_id, start_date, end_date, mirror)
+    return _fetch_margin_moneydj_fallback(sess, stock_id, start_date, end_date, mirror)
 
 
 def _locate_sbl_col_index(fields: list[str], default_idx: int = 12) -> int:
@@ -932,11 +951,14 @@ def _locate_sbl_col_index(fields: list[str], default_idx: int = 12) -> int:
     return default_idx
 
 
-def _fetch_official_sbl_day_map(session: requests.Session, ad_date: str, market: str) -> dict[str, float]:
+def _fetch_official_sbl_day_map(session: requests.Session | None, ad_date: str, market: str) -> dict[str, float]:
     cache_key = (market, ad_date)
-    if cache_key in _SBL_OFFICIAL_CACHE and _SBL_OFFICIAL_CACHE[cache_key]:
-        return _SBL_OFFICIAL_CACHE[cache_key]
+    with _SBL_LOCK:
+        cached = _SBL_OFFICIAL_CACHE.get(cache_key)
+        if cached:
+            return dict(cached)
 
+    sess = session or _get_thread_session()
     day_map: dict[str, float] = {}
 
     if market == ".TW":
@@ -947,7 +969,7 @@ def _fetch_official_sbl_day_map(session: requests.Session, ad_date: str, market:
         ]
         for url in urls:
             try:
-                resp = session.get(url, timeout=10, verify=False)
+                resp = sess.get(url, timeout=10, verify=False)
                 if resp.status_code != 200:
                     continue
                 payload = resp.json()
@@ -971,7 +993,7 @@ def _fetch_official_sbl_day_map(session: requests.Session, ad_date: str, market:
         y_slash = ad_date.replace("-", "/")
         try:
             json_url = f"https://www.tpex.org.tw/www/zh-tw/margin/sbl?date={y_slash}&id=&response=json"
-            resp = session.get(json_url, timeout=10, verify=False)
+            resp = sess.get(json_url, timeout=10, verify=False)
             if resp.status_code == 200:
                 payload = resp.json()
                 tables = payload.get("tables") or []
@@ -996,7 +1018,7 @@ def _fetch_official_sbl_day_map(session: requests.Session, ad_date: str, market:
         if not day_map:
             try:
                 csv_url = f"https://www.tpex.org.tw/www/zh-tw/margin/sbl?date={y_slash}&id=&response=csv"
-                resp = session.get(csv_url, timeout=10, verify=False)
+                resp = sess.get(csv_url, timeout=10, verify=False)
                 if resp.status_code == 200 and len(resp.content) > 200:
                     try:
                         text = resp.content.decode("utf-8-sig")
@@ -1018,15 +1040,16 @@ def _fetch_official_sbl_day_map(session: requests.Session, ad_date: str, market:
                 pass
 
     if day_map:
-        _SBL_OFFICIAL_CACHE[cache_key] = day_map
-        while len(_SBL_OFFICIAL_CACHE) > _SBL_OFFICIAL_CACHE_MAX:
-            oldest_key = next(iter(_SBL_OFFICIAL_CACHE))
-            _SBL_OFFICIAL_CACHE.pop(oldest_key, None)
+        with _SBL_LOCK:
+            _SBL_OFFICIAL_CACHE[cache_key] = dict(day_map)
+            while len(_SBL_OFFICIAL_CACHE) > _SBL_OFFICIAL_CACHE_MAX:
+                oldest_key = next(iter(_SBL_OFFICIAL_CACHE))
+                _SBL_OFFICIAL_CACHE.pop(oldest_key, None)
     return day_map
 
 
 def fetch_sbl_history(
-    session: requests.Session,
+    session: requests.Session | None,
     stock_id: str,
     start_date: str,
     end_date: str,
@@ -1035,9 +1058,10 @@ def fetch_sbl_history(
     recent_trade_dates: list[str] | None = None,
 ) -> pd.DataFrame:
     _ = mirror
+    sess = session or _get_thread_session()
     df_out = pd.DataFrame(columns=["date", "sbl_bal"])
 
-    df_fm, _ = _fetch_finmind_dataset(session, "TaiwanDailyShortSaleBalances", stock_id, start_date, end_date)
+    df_fm, _ = _fetch_finmind_dataset(sess, "TaiwanDailyShortSaleBalances", stock_id, start_date, end_date)
     if not df_fm.empty and "date" in df_fm.columns and "SBLShortSalesCurrentDayBalance" in df_fm.columns:
         sbl_shares = pd.to_numeric(df_fm["SBLShortSalesCurrentDayBalance"], errors="coerce")
         tmp = pd.DataFrame({
@@ -1057,7 +1081,7 @@ def fetch_sbl_history(
         official_rows = []
         for ad_date in dates_to_fetch:
             for mkt in markets:
-                day_map = _fetch_official_sbl_day_map(session, ad_date, mkt)
+                day_map = _fetch_official_sbl_day_map(sess, ad_date, mkt)
                 if stock_id in day_map:
                     official_rows.append({"date": ad_date, "sbl_bal": day_map[stock_id]})
                     break
@@ -1076,95 +1100,98 @@ def fetch_sbl_history(
     return df_out
 
 
-def _get_tdcc_market_map(session: requests.Session) -> dict[str, dict]:
+def _get_tdcc_market_map(session: requests.Session | None = None) -> dict[str, dict]:
     """
-    下載全市場 TDCC 集保 CSV 並直接解析為 {stock_id: entry} 字典快取（TTL 1 小時）：
+    下載全市場 TDCC 集保 CSV 並直接解析為 {stock_id: entry} 字典快取（TTL 1 小時，含執行緒鎖）：
     - 雙官方網址備援（opendata / smart）＋ timeout 拉長至 25 秒
     - 使用 csv.reader + strip() 徹底解決證券代號尾端空白 (e.g. '2454  ') 造成比對失敗的 BUG
     - 嚴格驗證解析出超過 100 檔有效股票才寫入快取，防止 HTML 錯誤頁汙染快取
     """
-    now = time.time()
-    if _TDCC_CACHE.get("map") and (now - _TDCC_CACHE.get("ts", 0.0)) < _TDCC_CACHE_TTL:
-        return _TDCC_CACHE["map"]
+    with _TDCC_LOCK:
+        now = time.time()
+        if _TDCC_CACHE.get("map") and (now - _TDCC_CACHE.get("ts", 0.0)) < _TDCC_CACHE_TTL:
+            return _TDCC_CACHE["map"]
 
-    urls = [
-        "https://opendata.tdcc.com.tw/getOD.ashx?id=1-5",
-        "https://smart.tdcc.com.tw/opendata/getOD.ashx?id=1-5",
-    ]
-    for url in urls:
-        try:
-            resp = session.get(url, timeout=25, verify=False)
-            if resp.status_code != 200 or len(resp.content) < 10000:
+        sess = session or _get_thread_session()
+        urls = [
+            "https://opendata.tdcc.com.tw/getOD.ashx?id=1-5",
+            "https://smart.tdcc.com.tw/opendata/getOD.ashx?id=1-5",
+        ]
+        for url in urls:
+            try:
+                resp = sess.get(url, timeout=25, verify=False)
+                if resp.status_code != 200 or len(resp.content) < 10000:
+                    continue
+                text = resp.content.decode("utf-8-sig", errors="ignore")
+                head_lower = text[:400].lower()
+                if "<html" in head_lower or "<!doctype" in head_lower:
+                    continue
+
+                acc: dict[str, dict] = {}
+                for row in csv.reader(io.StringIO(text)):
+                    if len(row) < 6:
+                        continue
+                    raw_dt = row[0].strip().replace("-", "").replace("/", "")
+                    if len(raw_dt) != 8 or not raw_dt.isdigit():
+                        continue
+                    sid = row[1].strip()
+                    if not sid:
+                        continue
+                    try:
+                        level = int(row[2].strip())
+                        holders = int(round(float(row[3].strip().replace(",", ""))))
+                        pct = float(row[5].strip().replace(",", "").replace("%", ""))
+                    except ValueError:
+                        continue
+
+                    rec = acc.get(sid)
+                    if rec is None:
+                        rec = {
+                            "raw_dt": raw_dt,
+                            "w1000": 0.0,
+                            "w400": 0.0,
+                            "total_holders": 0,
+                            "sum_holders": 0,
+                        }
+                        acc[sid] = rec
+
+                    if level == 17:
+                        rec["total_holders"] = holders
+                    elif 1 <= level <= 15:
+                        rec["sum_holders"] += max(0, holders)
+                        if level >= 12:
+                            rec["w400"] += pct
+                        if level == 15:
+                            rec["w1000"] += pct
+
+                market_map: dict[str, dict] = {}
+                for sid, rec in acc.items():
+                    holders_final = rec["total_holders"] if rec["total_holders"] > 0 else rec["sum_holders"]
+                    if rec["w1000"] > 0 or rec["w400"] > 0 or holders_final > 0:
+                        rd = rec["raw_dt"]
+                        market_map[sid] = {
+                            "date": f"{rd[:4]}-{rd[4:6]}-{rd[6:8]}",
+                            "whale_1000_pct": round(rec["w1000"], 2),
+                            "whale_400_pct": round(rec["w400"], 2),
+                            "total_holders": int(holders_final),
+                        }
+
+                if len(market_map) >= 100:
+                    _TDCC_CACHE["ts"] = time.time()
+                    _TDCC_CACHE["map"] = market_map
+                    return market_map
+            except Exception:
                 continue
-            text = resp.content.decode("utf-8-sig", errors="ignore")
-            head_lower = text[:400].lower()
-            if "<html" in head_lower or "<!doctype" in head_lower:
-                continue
 
-            acc: dict[str, dict] = {}
-            for row in csv.reader(io.StringIO(text)):
-                if len(row) < 6:
-                    continue
-                raw_dt = row[0].strip().replace("-", "").replace("/", "")
-                if len(raw_dt) != 8 or not raw_dt.isdigit():
-                    continue
-                sid = row[1].strip()
-                if not sid:
-                    continue
-                try:
-                    level = int(row[2].strip())
-                    holders = int(round(float(row[3].strip().replace(",", ""))))
-                    pct = float(row[5].strip().replace(",", "").replace("%", ""))
-                except ValueError:
-                    continue
-
-                rec = acc.get(sid)
-                if rec is None:
-                    rec = {
-                        "raw_dt": raw_dt,
-                        "w1000": 0.0,
-                        "w400": 0.0,
-                        "total_holders": 0,
-                        "sum_holders": 0,
-                    }
-                    acc[sid] = rec
-
-                if level == 17:
-                    rec["total_holders"] = holders
-                elif 1 <= level <= 15:
-                    rec["sum_holders"] += max(0, holders)
-                    if level >= 12:
-                        rec["w400"] += pct
-                    if level == 15:
-                        rec["w1000"] += pct
-
-            market_map: dict[str, dict] = {}
-            for sid, rec in acc.items():
-                holders_final = rec["total_holders"] if rec["total_holders"] > 0 else rec["sum_holders"]
-                if rec["w1000"] > 0 or rec["w400"] > 0 or holders_final > 0:
-                    rd = rec["raw_dt"]
-                    market_map[sid] = {
-                        "date": f"{rd[:4]}-{rd[4:6]}-{rd[6:8]}",
-                        "whale_1000_pct": round(rec["w1000"], 2),
-                        "whale_400_pct": round(rec["w400"], 2),
-                        "total_holders": int(holders_final),
-                    }
-
-            if len(market_map) >= 100:
-                _TDCC_CACHE["ts"] = now
-                _TDCC_CACHE["map"] = market_map
-                return market_map
-        except Exception:
-            continue
-
-    return _TDCC_CACHE.get("map") or {}
+        return _TDCC_CACHE.get("map") or {}
 
 
-def _fetch_tdcc_from_qry_stock(session: requests.Session, stock_id: str, max_weeks: int = 2) -> list[dict]:
+def _fetch_tdcc_from_qry_stock(session: requests.Session | None, stock_id: str, max_weeks: int = 2) -> list[dict]:
     """
     備援／首週補歷史：透過集保官方單股查詢頁 (qryStock) 直接抓最新 1～2 週股權分散表，
     避免全市場大檔超時，並讓新加入的個股當下即可算出週變化。
     """
+    sess = session or _get_thread_session()
     qry_url = "https://www.tdcc.com.tw/portal/zh/smWeb/qryStock"
 
     def _parse_form(soup: BeautifulSoup):
@@ -1185,7 +1212,7 @@ def _fetch_tdcc_from_qry_stock(session: requests.Session, stock_id: str, max_wee
 
     results = []
     try:
-        resp_get = session.get(qry_url, timeout=15, verify=False)
+        resp_get = sess.get(qry_url, timeout=15, verify=False)
         if resp_get.status_code != 200:
             return []
         token, uri, fir_date, avail_dates = _parse_form(BeautifulSoup(resp_get.text, "html.parser"))
@@ -1205,7 +1232,7 @@ def _fetch_tdcc_from_qry_stock(session: requests.Session, stock_id: str, max_wee
                 "stockNo": stock_id,
                 "stockName": "",
             }
-            resp_post = session.post(qry_url, data=payload, headers={"Referer": qry_url}, timeout=15, verify=False)
+            resp_post = sess.post(qry_url, data=payload, headers={"Referer": qry_url}, timeout=15, verify=False)
             if resp_post.status_code != 200:
                 break
             post_soup = BeautifulSoup(resp_post.text, "html.parser")
@@ -1259,8 +1286,9 @@ def _fetch_tdcc_from_qry_stock(session: requests.Session, stock_id: str, max_wee
     return results
 
 
-def fetch_tdcc_snapshot(session: requests.Session, stock_id: str, existing_history: list = None) -> list:
+def fetch_tdcc_snapshot(session: requests.Session | None, stock_id: str, existing_history: list = None) -> list:
     """抓取集保大戶股權分散表並合併進歷史週序列（全市場 CSV 為主，失敗或不足 2 週自動走官方 qryStock 補齊）"""
+    sess = session or _get_thread_session()
     stock_id = str(stock_id).strip()
     by_date: dict[str, dict] = {}
     if isinstance(existing_history, list):
@@ -1268,7 +1296,7 @@ def fetch_tdcc_snapshot(session: requests.Session, stock_id: str, existing_histo
             if isinstance(h, dict) and h.get("date"):
                 by_date[str(h["date"])] = h
 
-    market_map = _get_tdcc_market_map(session)
+    market_map = _get_tdcc_market_map(sess)
     found_in_csv = False
     if stock_id in market_map:
         entry = market_map[stock_id]
@@ -1276,7 +1304,7 @@ def fetch_tdcc_snapshot(session: requests.Session, stock_id: str, existing_histo
         found_in_csv = True
 
     if (not found_in_csv) or (len(by_date) < 2):
-        for entry in _fetch_tdcc_from_qry_stock(session, stock_id, max_weeks=2):
+        for entry in _fetch_tdcc_from_qry_stock(sess, stock_id, max_weeks=2):
             by_date[entry["date"]] = entry
 
     history = sorted(by_date.values(), key=lambda x: x.get("date", ""))
@@ -1359,7 +1387,7 @@ def check_chip_completeness(
     """
     檢核指定基準日 (anchor_date) 的日頻籌碼是否齊全：
     - 必備計分項：主力分點明細、5日集中度（交易日滿 5 天時）、融資融券、借券賣出
-    - 獨立追蹤項：投信 (has_trust，用於防止盤中補 0 截斷連買賣天數，不重複計入總分)
+    - 獨立追蹤項：投信 (has_trust，優先信任 _aux.csv 的 trust_published 旗標，避免分點已出但投信缺抓時誤判為 0 張)
     """
     if df_price_full is None or df_price_full.empty:
         return {
@@ -1411,6 +1439,7 @@ def check_chip_completeness(
     has_margin = True
     has_sbl = True
     has_trust = False
+    has_trust_pub_col = False
 
     if df_aux_full is not None and not df_aux_full.empty:
         df_a_dedup = df_aux_full.drop_duplicates(subset=["date"], keep="last").copy()
@@ -1433,9 +1462,15 @@ def check_chip_completeness(
             if s_sbl_all.notna().any():
                 has_sbl = (not row_a.empty) and pd.notna(pd.to_numeric(row_a["sbl_bal"].iloc[-1], errors="coerce"))
 
+        if "trust_published" in df_a_dedup.columns:
+            s_tp_all = pd.to_numeric(df_a_dedup["trust_published"], errors="coerce")
+            if s_tp_all.notna().any():
+                has_trust_pub_col = True
+
         if not row_a.empty:
-            if "trust_published" in df_a_dedup.columns and pd.notna(pd.to_numeric(row_a["trust_published"].iloc[-1], errors="coerce")):
-                has_trust = float(pd.to_numeric(row_a["trust_published"].iloc[-1], errors="coerce")) > 0
+            if has_trust_pub_col:
+                v_tp = pd.to_numeric(row_a["trust_published"].iloc[-1], errors="coerce")
+                has_trust = pd.notna(v_tp) and float(v_tp) > 0
             elif "trust_holding" in df_a_dedup.columns and pd.notna(pd.to_numeric(row_a["trust_holding"].iloc[-1], errors="coerce")):
                 has_trust = True
             elif "trust_holding_pct" in df_a_dedup.columns and pd.notna(pd.to_numeric(row_a["trust_holding_pct"].iloc[-1], errors="coerce")):
@@ -1444,7 +1479,7 @@ def check_chip_completeness(
     if not has_trust:
         if abs(trust_net_today) > 0:
             has_trust = True
-        elif has_broker or (actual_dt != latest_all_dt):
+        elif (not has_trust_pub_col) and (has_broker or (actual_dt != latest_all_dt)):
             has_trust = True
 
     missing_items = []
@@ -1480,6 +1515,7 @@ def analyze_main_force(
     tdcc_history: list = None,
     issued_lots: float = 0.0,
     broker_diff_diag: str = "",
+    enable_zscore: bool = True,
 ) -> dict:
     """整合全體波段分點合力、波段主力、廣度、投信獨立追蹤、融資四象限、情境借券、集保大戶與籌碼健康評分"""
     _ = broker_diff_diag
@@ -1506,7 +1542,7 @@ def analyze_main_force(
     if completeness["has_broker"]:
         for k, aux_col in aux_conc_map.items():
             base_item = dict(raw_conc.get(k, {})) if isinstance(raw_conc.get(k), dict) else {}
-            z_val = base_item.get("z_score")
+            z_val = base_item.get("z_score") if enable_zscore else None
             z_samples = int(base_item.get("z_samples", 0) or 0)
             if aux_aligned is not None and aux_col in aux_aligned.columns:
                 s_raw = pd.to_numeric(aux_aligned[aux_col], errors="coerce")
@@ -1514,11 +1550,11 @@ def analyze_main_force(
                 z_samples = len(s_clean)
                 if base_item.get("pct") is None and pd.notna(s_raw.iloc[-1]):
                     base_item["pct"] = round(float(s_raw.iloc[-1]), 2)
-                if pd.notna(s_raw.iloc[-1]):
+                if enable_zscore and pd.notna(s_raw.iloc[-1]):
                     z_calc = compute_rolling_zscore(s_clean, window=STRATEGY_PARAMS["zscore_window"], min_periods=15)
                     if z_calc is not None:
                         z_val = z_calc
-            base_item["z_score"] = z_val
+            base_item["z_score"] = z_val if enable_zscore else None
             base_item["z_samples"] = z_samples
             conc_out[k] = base_item
     else:
@@ -1670,7 +1706,7 @@ def analyze_main_force(
                 base_m = float(s_m.iloc[-6]) if len(s_m) >= 6 else float(s_m.iloc[0])
                 chg_5d = int(round(latest_m - base_m))
                 chg_5d_pct = round((chg_5d / base_m * 100.0), 2) if base_m > 0 else 0.0
-                chg_5d_z = compute_rolling_zscore(s_m.diff(5), window=z_win, min_periods=15)
+                chg_5d_z = compute_rolling_zscore(s_m.diff(5), window=z_win, min_periods=15) if enable_zscore else None
                 chg_5d_vol_pct = round((abs(chg_5d) / vol_5d * 100.0), 2) if vol_5d > 0 else None
                 latest_s = int(round(float(s_s_raw.iloc[-1]))) if (len(s_s_raw) > 0 and pd.notna(s_s_raw.iloc[-1])) else 0
                 sm_ratio = round((latest_s / latest_m * 100.0), 2) if latest_m > 0 else 0.0
@@ -1696,7 +1732,7 @@ def analyze_main_force(
                 base_sbl = float(s_sbl.iloc[-6]) if len(s_sbl) >= 6 else float(s_sbl.iloc[0])
                 chg_5d = int(round(latest_sbl - base_sbl))
                 chg_5d_pct = round((chg_5d / base_sbl * 100.0), 2) if base_sbl > 0 else 0.0
-                chg_5d_z = compute_rolling_zscore(s_sbl.diff(5), window=z_win, min_periods=15)
+                chg_5d_z = compute_rolling_zscore(s_sbl.diff(5), window=z_win, min_periods=15) if enable_zscore else None
                 chg_5d_vol_pct = round((abs(chg_5d) / vol_5d * 100.0), 2) if vol_5d > 0 else None
                 chg_1d = int(round(latest_sbl - float(s_sbl.iloc[-2]))) if len(s_sbl) >= 2 else 0
                 sbl_info = {
@@ -1738,6 +1774,8 @@ def analyze_main_force(
     broker_tags = {k: v["tags"] for k, v in profiles.items() if v.get("tags")}
     top3_names, filtered_dt = select_wave_main_forces(profiles, top_n=3, exclude_day_traders=True)
     wave_agg_info = compute_wave_aggregate(full_price, full_df, profiles=profiles)
+    if isinstance(wave_agg_info, dict) and not enable_zscore:
+        wave_agg_info["ctrl_20d_z"] = None
     wave_broker_names = wave_agg_info.get("wave_broker_names", []) if isinstance(wave_agg_info, dict) else []
 
     period_threshold = 50 if len(df_price) <= 1 else 300
@@ -1931,10 +1969,13 @@ def analyze_main_force(
     vwap_col = full_price["vwap"] if "vwap" in full_price.columns else full_price["close"]
     top3_5d_amount_ntd = float((top3_daily_series.tail(5).values * vwap_col.tail(5).values * 1000.0).sum())
 
-    rolling_5d_net = top3_daily_series.rolling(5).sum()
-    rolling_5d_vol = full_price["volume"].rolling(5).sum().replace(0, np.nan)
-    rolling_5d_ctrl_series = (rolling_5d_net / rolling_5d_vol) * 100.0
-    top3_5d_ctrl_z = compute_rolling_zscore(rolling_5d_ctrl_series, window=z_win, min_periods=15)
+    if enable_zscore:
+        rolling_5d_net = top3_daily_series.rolling(5).sum()
+        rolling_5d_vol = full_price["volume"].rolling(5).sum().replace(0, np.nan)
+        rolling_5d_ctrl_series = (rolling_5d_net / rolling_5d_vol) * 100.0
+        top3_5d_ctrl_z = compute_rolling_zscore(rolling_5d_ctrl_series, window=z_win, min_periods=15)
+    else:
+        top3_5d_ctrl_z = None
 
     price_1d_pct = 0.0
     if len(full_price) >= 2:
@@ -2086,9 +2127,11 @@ def compute_daily_health_scores(
     """
     純 NumPy 向量化回算每日「籌碼健康分數 (0~100)」與對應狀態：
     - 100% 對齊看板 analyze_main_force() 口徑（動態隔日沖過濾、Z-Score dropna/min_periods=15、融資/借券 dropna 5日變動、TDCC 天數差）
+    - 已清除不參與總分計算之投信與多餘 top3 衍生指標運算以加速回算
     - 若當日分點明細、5日集中度或近 3 日融資／借券尚未齊全，該日不計分 (NaN)
     - 同步輸出 trend_score（中線趨勢面總分），供放空防軋空濾網使用
     """
+    _ = issued_lots
     if df_price_full is None or df_price_full.empty or df_chips_full is None or df_chips_full.empty:
         return pd.DataFrame(columns=["date", "health_score", "trend_score", "scenario_id", "sub_type"])
 
@@ -2128,25 +2171,6 @@ def compute_daily_health_scores(
     vol20_arr_min10 = pd.Series(vol_arr).rolling(20, min_periods=10).sum().replace(0, np.nan).to_numpy(dtype=float)
     vol20_arr_full = pd.Series(vol_arr).rolling(20, min_periods=1).sum().to_numpy(dtype=float)
     vol60_arr_full = pd.Series(vol_arr).rolling(60, min_periods=1).sum().to_numpy(dtype=float)
-    vwap_arr = (
-        pd.to_numeric(df_p["vwap"], errors="coerce").fillna(df_p["close"]).to_numpy(dtype=float)
-        if "vwap" in df_p.columns
-        else close_arr
-    )
-
-    trust_arr = pd.to_numeric(df_c["投信"], errors="coerce").fillna(0.0).to_numpy(dtype=float) if "投信" in df_c.columns else np.zeros(n)
-    trust_5d_arr = pd.Series(trust_arr).rolling(5, min_periods=1).sum().to_numpy(dtype=float)
-    trust_20d_arr = pd.Series(trust_arr).rolling(20, min_periods=1).sum().to_numpy(dtype=float)
-    trust_pct_arr = (
-        pd.to_numeric(df_a["trust_holding_pct"], errors="coerce").to_numpy(dtype=float)
-        if "trust_holding_pct" in df_a.columns
-        else np.full(n, np.nan)
-    )
-    trust_hold_arr = (
-        pd.to_numeric(df_a["trust_holding"], errors="coerce").to_numpy(dtype=float)
-        if "trust_holding" in df_a.columns
-        else np.full(n, np.nan)
-    )
 
     c5_arr = pd.to_numeric(df_a["conc_5d"], errors="coerce").to_numpy(dtype=float) if "conc_5d" in df_a.columns else np.full(n, np.nan)
     c10_arr = pd.to_numeric(df_a["conc_10d"], errors="coerce").to_numpy(dtype=float) if "conc_10d" in df_a.columns else np.full(n, np.nan)
@@ -2170,18 +2194,6 @@ def compute_daily_health_scores(
                     tdcc_list.append((t, datetime.strptime(dt_t[:10], "%Y-%m-%d").toordinal()))
                 except Exception:
                     continue
-
-    trust_streak_arr = np.zeros(n, dtype=int)
-    cur_ts = 0
-    for i in range(n):
-        v = trust_arr[i]
-        if v > 0:
-            cur_ts = cur_ts + 1 if cur_ts > 0 else 1
-        elif v < 0:
-            cur_ts = cur_ts - 1 if cur_ts < 0 else -1
-        else:
-            cur_ts = 0
-        trust_streak_arr[i] = cur_ts
 
     def _tail_zscore_dropna(arr: np.ndarray, idx: int) -> float | None:
         if idx < 0 or len(arr) == 0:
@@ -2275,31 +2287,7 @@ def compute_daily_health_scores(
             "cum_above_ma20": above_ma20_i,
         }
 
-        wave_indices = np.where(wave_mask)[0]
-        sum_60_wave = net_60_vec[wave_indices]
-        pos_rel = np.where(sum_60_wave > 0)[0]
-        if len(pos_rel) > 0:
-            top3_idx = wave_indices[pos_rel[np.argsort(sum_60_wave[pos_rel])[::-1][:3]]]
-            top3_daily = pure_mat[:L, top3_idx].sum(axis=1)
-            top3_5d_series = pure_5d_mat[:L, top3_idx].sum(axis=1)
-        else:
-            top3_daily = np.zeros(L)
-            top3_5d_series = np.zeros(L)
-
-        s5_start = max(0, i - 4)
-        top3_5d = int(round(top3_5d_series[i]))
         vol_5d = float(vol5_sum_arr[i])
-        top3_5d_ctrl_pct = round((top3_5d / vol_5d * 100.0), 1) if vol_5d > 0 else 0.0
-        top3_5d_amt = float((top3_daily[s5_start:L] * vwap_arr[s5_start:L] * 1000.0).sum())
-        top3_5d_flt = round((top3_5d / issued_lots * 100.0), 2) if issued_lots > 0 else None
-
-        top3_5d_z = None
-        if i >= 14:
-            v5_sub = vol5_sum_arr[:L]
-            ctrl_5d_arr = np.where(v5_sub > 0, (top3_5d_series / np.where(v5_sub > 0, v5_sub, 1.0)) * 100.0, np.nan)
-            ctrl_5d_arr[:4] = np.nan
-            top3_5d_z = _tail_zscore_dropna(ctrl_5d_arr, i)
-
         c5_z = _tail_zscore_dropna(c5_arr, i)
 
         row5_wave = pure_5d_mat[i, wave_mask]
@@ -2363,20 +2351,6 @@ def compute_daily_health_scores(
             if len(pos_dom) > 0:
                 dom_buy_5d = int(round(np.sort(pos_dom)[::-1][:3].sum()))
 
-        t_hold_i = None
-        if not np.isnan(trust_pct_arr[i]):
-            t_hold_i = round(float(trust_pct_arr[i]), 2)
-        elif not np.isnan(trust_hold_arr[i]) and issued_lots > 0:
-            t_hold_i = round(float(trust_hold_arr[i]) / issued_lots * 100.0, 2)
-
-        t_info_i = {
-            "streak": int(trust_streak_arr[i]),
-            "d5": int(round(trust_5d_arr[i])),
-            "d20": int(round(trust_20d_arr[i])),
-            "cost": 0.0,
-            "holding_pct": t_hold_i,
-        }
-
         mg_i = None
         if not np.isnan(m_arr[i]):
             m_valid = m_arr[:L]
@@ -2435,14 +2409,11 @@ def compute_daily_health_scores(
         }
 
         sc = evaluate_chip_scenario(
-            top3_5d=top3_5d,
-            top3_5d_ctrl_pct=top3_5d_ctrl_pct,
+            top3_5d=0,
+            top3_5d_ctrl_pct=0.0,
             latest_close=float(close_arr[i]),
             conc=conc_i,
-            top3_5d_amount_ntd=top3_5d_amt,
-            top3_5d_ctrl_z=top3_5d_z,
-            top3_5d_float_pct=top3_5d_flt,
-            trust_info=t_info_i,
+            trust_info=None,
             breadth_info=breadth_i,
             margin_info=mg_i,
             sbl_info=sbl_i,
@@ -2464,7 +2435,7 @@ def compute_daily_health_scores(
 
 
 # =====================================================================
-# GitHub 雲端同步（支援 Git Data API 單次打包 Commit）與資料庫管理
+# GitHub 雲端同步（Git Trees 內嵌純文字極速單次 Commit）與資料庫管理
 # =====================================================================
 def _get_github_config():
     token = os.environ.get("GITHUB_TOKEN", "").strip()
@@ -2510,30 +2481,57 @@ def sync_files_to_github_batch(file_pairs: list[tuple[str, str]], commit_message
             return False, f"讀取 HEAD Commit 失敗 (HTTP {commit_resp.status_code})"
         base_tree_sha = commit_resp.json()["tree"]["sha"]
 
+        # 純文字檔（CSV/JSON）直接內嵌進 Git Tree 請求，免去逐檔建立 Blob 的大量 HTTP 往返；
+        # 若為非 UTF-8 檔案或總內嵌量過大 (> 5MB) 才退回建立 Blob
         tree_items = []
+        inline_bytes = 0
+        blob_pairs: list[tuple[str, str, bytes]] = []
         for local_path, repo_path in valid_pairs:
             with open(local_path, "rb") as f:
-                content_b64 = base64.b64encode(f.read()).decode("utf-8")
-            blob_resp = requests.post(
-                f"{base_api}/git/blobs",
-                headers=headers,
-                json={"content": content_b64, "encoding": "base64"},
-                timeout=15,
-            )
-            if blob_resp.status_code != 201:
-                return False, f"建立 Blob 失敗 ({repo_path}: HTTP {blob_resp.status_code})"
-            tree_items.append({
-                "path": repo_path,
-                "mode": "100644",
-                "type": "blob",
-                "sha": blob_resp.json()["sha"],
-            })
+                raw_bytes = f.read()
+            if inline_bytes + len(raw_bytes) <= 5_000_000:
+                try:
+                    text_str = raw_bytes.decode("utf-8")
+                    tree_items.append({
+                        "path": repo_path,
+                        "mode": "100644",
+                        "type": "blob",
+                        "content": text_str,
+                    })
+                    inline_bytes += len(raw_bytes)
+                    continue
+                except UnicodeDecodeError:
+                    pass
+            blob_pairs.append((local_path, repo_path, raw_bytes))
+
+        if blob_pairs:
+            def _upload_blob(item: tuple[str, str, bytes]):
+                _, r_path, r_bytes = item
+                content_b64 = base64.b64encode(r_bytes).decode("utf-8")
+                b_resp = requests.post(
+                    f"{base_api}/git/blobs",
+                    headers=headers,
+                    json={"content": content_b64, "encoding": "base64"},
+                    timeout=15,
+                )
+                return r_path, b_resp.status_code, (b_resp.json().get("sha") if b_resp.status_code == 201 else "")
+
+            with ThreadPoolExecutor(max_workers=min(6, len(blob_pairs))) as ex:
+                for r_path, status_c, sha_v in ex.map(_upload_blob, blob_pairs):
+                    if status_c != 201 or not sha_v:
+                        return False, f"建立 Blob 失敗 ({r_path}: HTTP {status_c})"
+                    tree_items.append({
+                        "path": r_path,
+                        "mode": "100644",
+                        "type": "blob",
+                        "sha": sha_v,
+                    })
 
         tree_resp = requests.post(
             f"{base_api}/git/trees",
             headers=headers,
             json={"base_tree": base_tree_sha, "tree": tree_items},
-            timeout=15,
+            timeout=30,
         )
         if tree_resp.status_code != 201:
             return False, f"建立 Tree 失敗 (HTTP {tree_resp.status_code})"
@@ -2663,7 +2661,7 @@ def update_stock_database(stock_id: str, incremental_days: int = None, sync_gith
     更新指定個股資料並存檔至 database/：
     - incremental_days=None（新增個股）：從 2026-01-02 至今全年度建檔
     - incremental_days=22（全部更新）：近 1 個月滾動更新（既有老分點更新近 1 個月不洗洞；
-      自動掃描近 20 日前 10 大新波段主力並單獨補齊全年明細）
+      自動掃描近 20 日前 10 大新波段主力並單獨補齊全年明細；超過上限自動修剪尾部不活躍分點）
     """
     stock_id = stock_id.strip()
     now_tw = _get_tw_now()
@@ -2750,8 +2748,6 @@ def update_stock_database(stock_id: str, incremental_days: int = None, sync_gith
         issued_lots = fetch_issued_lots(stock_id, active_suffix)
 
     # 3. 取得關鍵券商分點名單
-    #    - 增量模式：保留既有追蹤池 ＋ 自動掃描近 20 日前 10 大（5買5賣）偵測新波段主力
-    #    - 全量建檔：抓取今年累計前 30 大 ＋ 近 20 日前 10 大
     merged_broker_map = {}
     new_wave_broker_names: set[str] = set()
 
@@ -2788,8 +2784,6 @@ def update_stock_database(stock_id: str, incremental_days: int = None, sync_gith
     target_brokers = list(merged_broker_map.values())
 
     # 4. 併發抓取分點每日買賣超明細
-    #    - 老分點：只抓 fetch_start (近 1 個月)
-    #    - 增量模式中新冒出的波段主力：單獨從 START_DATE_FIXED 補齊全年明細（同為 1 次請求）
     fetched_broker_cols = []
     new_full_broker_dfs: dict[str, pd.DataFrame] = {}
 
@@ -3009,7 +3003,7 @@ def update_stock_database(stock_id: str, incremental_days: int = None, sync_gith
         keep_keys = sorted(daily_market_top5.keys())[-10:]
         daily_market_top5 = {k: daily_market_top5[k] for k in keep_keys}
 
-    # 9. 抓取最新一週 TDCC 集保大戶（共用快取）
+    # 9. 抓取最新一週 TDCC 集保大戶（共用執行緒安全快取）
     tdcc_history_old = saved_meta.get("tdcc_history", []) if isinstance(saved_meta, dict) else []
     tdcc_history = fetch_tdcc_snapshot(session, stock_id, tdcc_history_old)
 
@@ -3018,7 +3012,25 @@ def update_stock_database(stock_id: str, incremental_days: int = None, sync_gith
     df_chips.to_csv(chips_path, index=False, encoding="utf-8-sig")
     df_aux.to_csv(aux_path, index=False, encoding="utf-8-sig")
 
-    # 11. 產出摘要並持久化 tracked_brokers、daily_market_top5 與波段持倉狀態
+    # 11. 產出摘要、定期修剪 tracked_brokers 上限（不刪除既有 CSV 歷史欄位）並持久化波段狀態
+    tracked_to_save = dict(merged_broker_map)
+    if len(tracked_to_save) > MAX_TRACKED_BROKERS and not df_chips.empty:
+        sub60_c = df_chips.tail(STRATEGY_PARAMS["wave_lookback_days"])
+        activity_map: dict[str, float] = {}
+        for b_name in tracked_to_save.keys():
+            if b_name in sub60_c.columns:
+                activity_map[b_name] = float(
+                    pd.to_numeric(sub60_c[b_name], errors="coerce").fillna(0.0).abs().sum()
+                )
+            else:
+                activity_map[b_name] = 0.0
+        ranked_names = sorted(
+            tracked_to_save.keys(),
+            key=lambda nm: (1 if nm in new_wave_broker_names else 0, activity_map.get(nm, 0.0)),
+            reverse=True,
+        )[:MAX_TRACKED_BROKERS]
+        tracked_to_save = {nm: tracked_to_save[nm] for nm in ranked_names}
+
     meta = analyze_main_force(
         df_price,
         df_chips,
@@ -3049,6 +3061,7 @@ def update_stock_database(stock_id: str, incremental_days: int = None, sync_gith
             confirm_days=1,
             short_trend_max=-10,
             short_stop_loss_pct=0.0,
+            light_mode=True,
         )
         meta["swing_status"] = extract_swing_status(sim_meta)
     except Exception:
@@ -3061,7 +3074,7 @@ def update_stock_database(stock_id: str, incremental_days: int = None, sync_gith
     meta["broker_count"] = total_brokers
     meta["tracked_brokers"] = {
         name: {"bhid": info["bhid"], "b": info["b"]}
-        for name, info in merged_broker_map.items()
+        for name, info in tracked_to_save.items()
     }
     meta["daily_market_top5"] = daily_market_top5
     meta["tdcc_history"] = tdcc_history
