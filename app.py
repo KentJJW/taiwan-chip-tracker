@@ -32,7 +32,12 @@ from data_engine import (
     save_stock_order,
     sync_files_to_github_batch,
 )
-from scanner import load_market_top10, run_market_top10_scan
+from scanner import (
+    load_market_top10,
+    run_market_top10_scan,
+    load_concept_cache,
+    backfill_top10_concepts,
+)
 
 TW_TZ = timezone(timedelta(hours=8))
 
@@ -989,6 +994,27 @@ def show_market_top10_dialog(saved_list: list):
             if c_h:
                 hit_dates_map.setdefault(c_h, []).append(d_k[5:].replace("-", "/"))
 
+    concept_cache = load_concept_cache()
+    missing_concept_cnt = sum(
+        1 for it in top10
+        if not ((concept_cache.get(it["code"]) or {}).get("tags") or it.get("concepts"))
+    )
+    if missing_concept_cnt > 0:
+        bf_l, bf_r = st.columns([3.2, 1.3], vertical_alignment="center")
+        with bf_l:
+            st.caption(f"💡 本日榜單尚有 **{missing_concept_cnt}** 檔未建立概念股標籤，可一鍵補齊並存入共用快取（約 2 秒）。")
+        with bf_r:
+            if st.button("🏷️ 補齊本頁概念股", key=f"btn_bf_concept_{view_date}", width="stretch"):
+                with st.spinner("正在從 MoneyDJ 取得基本面並透過 Gemini 精煉概念股標籤..."):
+                    ok_bf, bf_msg = backfill_top10_concepts(view_date, sync_github=True)
+                if ok_bf:
+                    st.success(bf_msg)
+                    store = load_market_top10()
+                    top10 = ((store.get("history") or {}).get(view_date) or {}).get("top10") or top10
+                    concept_cache = load_concept_cache()
+                else:
+                    st.warning(bf_msg)
+
     saved_set = set(saved_list or [])
     rows_html = []
     for idx, item in enumerate(top10, 1):
@@ -998,6 +1024,27 @@ def show_market_top10_dialog(saved_list: list):
         s_col = "#ef5350" if score >= 70 else ("#fb7185" if score >= 60 else ("#26a69a" if score <= 30 else "#cbd5e1"))
         tr_s = int(item.get("trend_score", 0))
         mo_s = int(item.get("momentum_score", 0))
+        dt_s = int(item.get("day_trade_score", 0) or 0)
+        score_tip = html.escape(f"{item.get('sub_type', '')}（中線趨勢 {tr_s:+d} / 短線動能 {mo_s:+d} / 隔日沖 {dt_s:+d}）")
+
+        # 優先讀共用快取（支援手動修改 concept_cache.json 即時覆寫歷史顯示），再退回當日快照
+        c_entry = concept_cache.get(code) or {}
+        c_tags = c_entry.get("tags") or item.get("concepts") or []
+        c_tip_parts = []
+        if c_entry.get("industry"):
+            c_tip_parts.append(f"產業：{c_entry['industry']}")
+        if c_entry.get("source"):
+            src_map = {"gemini": "Gemini精煉", "moneydj": "MoneyDJ", "manual": "手動自訂"}
+            c_tip_parts.append(f"來源：{src_map.get(c_entry['source'], c_entry['source'])}")
+        c_tip_attr = f' title="{html.escape("｜".join(c_tip_parts))}"' if c_tip_parts else ""
+        if c_tags:
+            concept_html = " ".join(
+                f'<span{c_tip_attr} style="cursor:help; font-size:0.72rem; padding:2px 6px; border-radius:4px; background:rgba(139,92,246,0.16); color:#ddd6fe; border:1px solid rgba(139,92,246,0.38); white-space:nowrap;">{html.escape(str(t))}</span>'
+                for t in c_tags[:2]
+            )
+        else:
+            concept_html = '<span style="color:#64748b; font-size:0.76rem;">—</span>'
+
         c5 = item.get("conc_5d")
         c20 = item.get("conc_20d")
         c5_txt = f'<span style="color:{"#ef5350" if c5 > 0 else "#26a69a"}; font-weight:700;">{c5:+.1f}%</span>' if c5 is not None else "—"
@@ -1028,8 +1075,8 @@ def show_market_top10_dialog(saved_list: list):
             f'  <td style="color:#fbbf24; font-weight:800;">#{idx}</td>'
             f'  <td style="text-align:left;"><b>{code} {name}</b>{saved_mark}</td>'
             f'  <td style="text-align:center;">{hit_badge}</td>'
-            f'  <td style="text-align:right; color:{s_col}; font-weight:800; font-size:0.95rem;">{score}</td>'
-            f'  <td style="text-align:left; font-size:0.76rem; color:#cbd5e1;">{item.get("sub_type", "")} <span style="color:#a8b5c8;">(趨{tr_s:+d}/動{mo_s:+d})</span></td>'
+            f'  <td style="text-align:right; color:{s_col}; font-weight:800; font-size:0.95rem;"><span title="{score_tip}" style="cursor:help; border-bottom:1px dotted rgba(148,163,184,0.45);">{score}</span></td>'
+            f'  <td style="text-align:left;">{concept_html}</td>'
             f'  <td style="text-align:right;">{c5_txt} / {c20_txt}</td>'
             f'  <td style="text-align:right;">{w20_txt}</td>'
             f'  <td style="text-align:right;">{float(item.get("close", 0)):,.2f} <span style="color:{p_col}; font-weight:700;">({pct:+.1f}%)</span></td>'
@@ -1040,7 +1087,7 @@ def show_market_top10_dialog(saved_list: list):
     st.markdown(
         f'<table class="bt-table">'
         f'  <thead><tr>'
-        f'    <th>名次</th><th style="text-align:left;">股票</th><th style="text-align:center;">近10日上榜</th><th>籌碼分數</th><th style="text-align:left;">結構狀態</th>'
+        f'    <th>名次</th><th style="text-align:left;">股票</th><th style="text-align:center;">近10日上榜</th><th>籌碼分數</th><th style="text-align:left;">概念股</th>'
         f'    <th>5日 / 20日集中</th><th>波段20日控盤</th><th>收盤 (漲跌)</th><th style="text-align:left;">入選通道</th>'
         f'  </tr></thead>'
         f'  <tbody>{"".join(rows_html)}</tbody>'
