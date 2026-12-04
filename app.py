@@ -995,6 +995,56 @@ def show_market_top10_dialog(saved_list: list):
 
     concept_cache = load_concept_cache()
 
+    # 統計本日 Top 10 中各概念股出現次數（忽略空白與大小寫差異）
+    def _norm_concept(tag: str) -> str:
+        return re.sub(r"\s+", "", str(tag or "")).upper()
+
+    concept_counts: dict[str, int] = {}
+    concept_display: dict[str, str] = {}
+    for it in top10:
+        c_code_i = str(it.get("code", "")).strip()
+        tags_i = ((concept_cache.get(c_code_i) or {}).get("tags") or it.get("concepts") or [])[:2]
+        seen_in_stock: set[str] = set()
+        for t_raw in tags_i:
+            t_str = str(t_raw).strip()
+            t_key = _norm_concept(t_str)
+            if t_key and t_key not in seen_in_stock:
+                seen_in_stock.add(t_key)
+                concept_counts[t_key] = concept_counts.get(t_key, 0) + 1
+                concept_display.setdefault(t_key, t_str)
+
+    # 重複出現（≥2 檔）的概念股依家數排序並分配高光色系
+    dup_concepts = sorted(
+        [(k, cnt) for k, cnt in concept_counts.items() if cnt >= 2],
+        key=lambda x: -x[1],
+    )
+    hl_palettes = [
+        ("rgba(245,158,11,0.26)", "#fef08a", "#f59e0b", "rgba(245,158,11,0.34)"),  # 琥珀金
+        ("rgba(14,165,233,0.24)", "#bae6fd", "#38bdf8", "rgba(56,189,248,0.32)"),  # 科技藍
+        ("rgba(244,63,94,0.24)",  "#fecdd3", "#fb7185", "rgba(244,63,94,0.32)"),   # 玫瑰紅
+        ("rgba(16,185,129,0.24)", "#a7f3d0", "#34d399", "rgba(16,185,129,0.30)"),  # 翡翠綠
+    ]
+    dup_style_map: dict[str, tuple[str, str, str, str]] = {
+        k: hl_palettes[i % len(hl_palettes)]
+        for i, (k, _) in enumerate(dup_concepts)
+    }
+
+    if dup_concepts:
+        cluster_pills = " ".join(
+            f'<span style="font-size:0.74rem; padding:2px 8px; border-radius:999px; '
+            f'background:{dup_style_map[k][0]}; color:{dup_style_map[k][1]}; '
+            f'border:1px solid {dup_style_map[k][2]}; font-weight:700;">'
+            f'🔥 {html.escape(concept_display[k])} ×{cnt}</span>'
+            for k, cnt in dup_concepts
+        )
+        st.markdown(
+            f'<div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:2px 0 8px 0;">'
+            f'  <span style="font-size:0.78rem; color:#cbd5e1; font-weight:600;">🎯 本日族群聚焦：</span>'
+            f'  {cluster_pills}'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
     saved_set = set(saved_list or [])
     rows_html = []
     for idx, item in enumerate(top10, 1):
@@ -1007,7 +1057,7 @@ def show_market_top10_dialog(saved_list: list):
         dt_s = int(item.get("day_trade_score", 0) or 0)
         score_tip = html.escape(f"{item.get('sub_type', '')}（中線趨勢 {tr_s:+d} / 短線動能 {mo_s:+d} / 隔日沖 {dt_s:+d}）")
 
-        # 優先讀共用快取（支援手動修改 concept_cache.json 即時覆寫歷史顯示），再退回當日快照
+        # 優先讀共用快取，再退回當日快照；重複概念套用高光樣式
         c_entry = concept_cache.get(code) or {}
         c_tags = c_entry.get("tags") or item.get("concepts") or []
         c_tip_parts = []
@@ -1018,10 +1068,26 @@ def show_market_top10_dialog(saved_list: list):
             c_tip_parts.append(f"來源：{src_map.get(c_entry['source'], c_entry['source'])}")
         c_tip_attr = f' title="{html.escape("｜".join(c_tip_parts))}"' if c_tip_parts else ""
         if c_tags:
-            concept_html = " ".join(
-                f'<span{c_tip_attr} style="cursor:help; font-size:0.72rem; padding:2px 6px; border-radius:4px; background:rgba(139,92,246,0.16); color:#ddd6fe; border:1px solid rgba(139,92,246,0.38); white-space:nowrap;">{html.escape(str(t))}</span>'
-                for t in c_tags[:2]
-            )
+            tag_pills = []
+            for t in c_tags[:2]:
+                t_str = str(t).strip()
+                t_key = _norm_concept(t_str)
+                if t_key in dup_style_map:
+                    bg_c, txt_c, bd_c, glow_c = dup_style_map[t_key]
+                    cnt_c = concept_counts[t_key]
+                    tag_pills.append(
+                        f'<span{c_tip_attr} style="cursor:help; font-size:0.73rem; padding:2px 7px; border-radius:4px; '
+                        f'background:{bg_c}; color:{txt_c}; border:1px solid {bd_c}; font-weight:700; '
+                        f'box-shadow:0 0 8px {glow_c}; white-space:nowrap;">'
+                        f'🔥 {html.escape(t_str)} ×{cnt_c}</span>'
+                    )
+                else:
+                    tag_pills.append(
+                        f'<span{c_tip_attr} style="cursor:help; font-size:0.72rem; padding:2px 6px; border-radius:4px; '
+                        f'background:rgba(139,92,246,0.12); color:#c4b5fd; border:1px solid rgba(139,92,246,0.28); '
+                        f'white-space:nowrap;">{html.escape(t_str)}</span>'
+                    )
+            concept_html = " ".join(tag_pills)
         else:
             concept_html = '<span style="color:#64748b; font-size:0.76rem;">—</span>'
 
