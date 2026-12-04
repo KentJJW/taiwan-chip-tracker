@@ -2,8 +2,8 @@ name: Daily Stock Chip Update
 
 on:
   schedule:
-    # 台灣時間每日 19:23（UTC 11:23，避開整點尖峰佇列）；週一至週五執行
-    - cron: "23 11 * * 1-5"
+    # 台灣時間每日 22:15（UTC 14:15）；週一至週五執行
+    - cron: "15 14 * * 1-5"
   workflow_dispatch:
 
 permissions:
@@ -38,6 +38,16 @@ jobs:
         run: |
           python data_engine.py
 
+      - name: Run scanner.py to scan Market Top 10
+        continue-on-error: true
+        env:
+          TZ: Asia/Taipei
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_NAME: ${{ github.repository }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python scanner.py
+
       - name: Commit and push updated database files
         run: |
           git config user.name "github-actions[bot]"
@@ -46,7 +56,7 @@ jobs:
           if git diff --staged --quiet; then
             echo "No database changes to commit."
           else
-            git commit -m "chore: daily stock chip update ($(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M'))"
+            git commit -m "chore: daily stock chip & market top10 update ($(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M'))"
             git pull --rebase origin main
             git push origin main
           fi
