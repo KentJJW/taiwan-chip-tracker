@@ -1272,7 +1272,13 @@ def evaluate_chip_scenario(
         desc = f"<b>力道溫和：</b>中線趨勢（{trend_score:+d}）與短線動能（{momentum_score:+d}）多空互抵{p_seg}。<br><b>其他因子：</b>{dt_note}。"
 
     # --- 判定 5 大籌碼結構與「籌碼格局」短條列 ---
-    if conviction_score >= strong_bull_min and trend_score > 0 and (not few_holding_up):
+    if (
+        conviction_score >= strong_bull_min
+        and trend_score > 0
+        and (not few_holding_up)
+        and (not heavy_dt_distortion)
+        and (not trend_mom_conflict)
+    ):
         sc_id = 1
         sc_type = "bull"
         sub_type = "波段強多共振"
@@ -1365,12 +1371,16 @@ def simulate_swing_backtest(
     confirm_days: int = 1,
     short_trend_max: int = -10,
     short_stop_loss_pct: float = 0.0,
+    light_mode: bool = False,
 ) -> dict:
     """
     100% 純籌碼波段進出模擬回測引擎（次日開盤進出｜不含均線）：
     - confirm_days: 連續 N 日達標才觸發進出場，過濾單日鋸齒雜訊
     - short_trend_max: 放空須同時滿足中線趨勢面 <= short_trend_max（預設 -10）
-    - short_stop_loss_pct: 放空收盤未實現虧損達此上限時，次日開盤強制回補防軋空（0=關閉）
+    - short_stop_loss_pct: 放空收盤未實現虧損達此上限時，次日開盤強制回補防軋空（0=關閉）；
+      停損出場後鎖定放空資格，須等分數先反彈 > short_entry 才解鎖允許下一波重新放空
+    - light_mode: 僅計算 both_pure 單一策略（供側邊欄色點與 meta 存檔快速更新，跳過其餘對照組）
+    - 策略輸出新增 pos_series（每日實際持倉 1/-1/0），供主圖波段底色與進出點 100% 同日對齊
     """
     param_warnings = []
     eff_long_exit = int(long_exit)
@@ -1478,21 +1488,23 @@ def simulate_swing_backtest(
         entry_date = ""
         entry_score = 0.0
         realized_eq = 100.0
-        pending_action = None
+        pending_action = None  # (act_type, act_reason, sig_sc, is_short_sl)
         trades = []
         eq_curve = []
+        pos_series = []
 
-        # 連續達標天數計數器（抗單日鋸齒）
+        # 連續達標天數計數器（抗單日鋸齒）與放空停損防原地重空鎖定旗標
         cnt_long_in = 0
         cnt_long_out = 0
         cnt_short_in = 0
         cnt_short_out = 0
+        short_sl_locked = False
 
         for i in range(n):
             exec_px = float(open_arr[i]) if (pd.notna(open_arr[i]) and open_arr[i] > 0) else float(close_arr[i])
 
             if pending_action is not None:
-                act_type, act_reason, sig_sc = pending_action
+                act_type, act_reason, sig_sc, is_short_sl = pending_action
 
                 if act_type in ("exit", "rev_to_short", "rev_to_long") and pos != 0:
                     raw_ret = ((exec_px - entry_px) / entry_px) if pos == 1 else ((entry_px - exec_px) / entry_px)
@@ -1512,6 +1524,9 @@ def simulate_swing_backtest(
                         "is_open": False,
                     })
                     pos = 0
+                    if is_short_sl:
+                        short_sl_locked = True
+                        cnt_short_in = 0
 
                 if act_type in ("enter_long", "rev_to_long"):
                     pos = 1
@@ -1519,6 +1534,7 @@ def simulate_swing_backtest(
                     entry_px = exec_px
                     entry_date = dates[i]
                     entry_score = sig_sc
+                    short_sl_locked = False
                 elif act_type in ("enter_short", "rev_to_short"):
                     pos = -1
                     entry_idx = i
@@ -1527,6 +1543,8 @@ def simulate_swing_backtest(
                     entry_score = sig_sc
 
                 pending_action = None
+
+            pos_series.append(int(pos))
 
             cl_i = float(close_arr[i])
             if pos == 0:
@@ -1543,11 +1561,21 @@ def simulate_swing_backtest(
             if pd.isna(sc_i):
                 continue
 
+            # 若先前因放空停損出場，須等分數先反彈高於放空進場線 (> s_in) 才解鎖重新放空
+            if short_sl_locked and sc_i > s_in:
+                short_sl_locked = False
+
             # 更新各條件連續達標天數
             trend_short_ok = True if pd.isna(tr_i) else (tr_i <= short_trend_max)
             cond_long_in = (mode in ("long_only", "both")) and (sc_i >= l_in) and (l_in > s_in or mode == "long_only")
             cond_long_out = sc_i < safe_l_out
-            cond_short_in = (mode in ("short_only", "both")) and (sc_i <= s_in) and trend_short_ok and (l_in > s_in or mode == "short_only")
+            cond_short_in = (
+                (not short_sl_locked)
+                and (mode in ("short_only", "both"))
+                and (sc_i <= s_in)
+                and trend_short_ok
+                and (l_in > s_in or mode == "short_only")
+            )
             cond_short_out = sc_i > safe_s_out
 
             cnt_long_in = cnt_long_in + 1 if cond_long_in else 0
@@ -1560,26 +1588,26 @@ def simulate_swing_backtest(
 
             if pos == 1:
                 if can_short:
-                    pending_action = ("rev_to_short", f"連{eff_confirm}日翻空 (≤{s_in}且趨勢≤{short_trend_max})", sc_i)
+                    pending_action = ("rev_to_short", f"連{eff_confirm}日翻空 (≤{s_in}且趨勢≤{short_trend_max})", sc_i, False)
                 elif cnt_long_out >= eff_confirm:
-                    pending_action = ("exit", f"連{eff_confirm}日轉弱 (<{safe_l_out})", sc_i)
+                    pending_action = ("exit", f"連{eff_confirm}日轉弱 (<{safe_l_out})", sc_i, False)
             elif pos == -1:
                 short_unr_raw = (entry_px - cl_i) / entry_px if entry_px > 0 else 0.0
                 hit_short_sl = (sl_dec > 0.0) and (short_unr_raw <= -sl_dec)
                 if can_long:
-                    pending_action = ("rev_to_long", f"連{eff_confirm}日翻多 (≥{l_in})", sc_i)
+                    pending_action = ("rev_to_long", f"連{eff_confirm}日翻多 (≥{l_in})", sc_i, False)
                 elif hit_short_sl:
-                    pending_action = ("exit", f"放空停損 (≤-{short_stop_loss_pct:.0f}%)", sc_i)
+                    pending_action = ("exit", f"放空停損 (≤-{short_stop_loss_pct:.0f}%)", sc_i, True)
                 elif cnt_short_out >= eff_confirm:
-                    pending_action = ("exit", f"連{eff_confirm}日轉強 (>{safe_s_out})", sc_i)
+                    pending_action = ("exit", f"連{eff_confirm}日轉強 (>{safe_s_out})", sc_i, False)
             else:
                 if can_long:
-                    pending_action = ("enter_long", f"連{eff_confirm}日 ≥{l_in} 分", sc_i)
+                    pending_action = ("enter_long", f"連{eff_confirm}日 ≥{l_in} 分", sc_i, False)
                 elif can_short:
-                    pending_action = ("enter_short", f"連{eff_confirm}日 ≤{s_in} 分且趨勢≤{short_trend_max}", sc_i)
+                    pending_action = ("enter_short", f"連{eff_confirm}日 ≤{s_in} 分且趨勢≤{short_trend_max}", sc_i, False)
 
         has_open = False
-        open_dir_txt = "空手觀望"
+        open_dir_txt = "空手觀望（停損待反彈解鎖）" if short_sl_locked else "空手觀望"
         open_ret_pct = None
         if pos != 0:
             has_open = True
@@ -1609,7 +1637,7 @@ def simulate_swing_backtest(
         if mode == "both" and l_in <= s_in:
             next_signal_txt = "⚠️ 門檻重疊（放空進場 ≥ 做多進場）"
         elif pending_action is not None:
-            pa_type, pa_reason, _ = pending_action
+            pa_type, pa_reason, _, _ = pending_action
             pending_act_type = pa_type
             pending_act_reason = pa_reason
             if pa_type == "enter_long":
@@ -1673,14 +1701,20 @@ def simulate_swing_backtest(
             "avg_hold_days": avg_hold,
             "next_signal": next_signal_txt,
             "equity_curve": eq_curve,
+            "pos_series": pos_series,
             "trades": trades,
         }
 
-    strat_defs = [
-        ("both_pure", f"⚡ 純籌碼多空雙向（多≥{long_entry} / 空≤{short_entry}）", "both"),
-        ("long_pure", f"🔴 純籌碼純做多（≥{long_entry} 進 / <{eff_long_exit} 出）", "long_only"),
-        ("short_pure", f"🟢 純籌碼純放空（≤{short_entry} 進 / >{eff_short_exit} 出）", "short_only"),
-    ]
+    if light_mode:
+        strat_defs = [
+            ("both_pure", f"⚡ 純籌碼多空雙向（多≥{long_entry} / 空≤{short_entry}）", "both"),
+        ]
+    else:
+        strat_defs = [
+            ("both_pure", f"⚡ 純籌碼多空雙向（多≥{long_entry} / 空≤{short_entry}）", "both"),
+            ("long_pure", f"🔴 純籌碼純做多（≥{long_entry} 進 / <{eff_long_exit} 出）", "long_only"),
+            ("short_pure", f"🟢 純籌碼純放空（≤{short_entry} 進 / >{eff_short_exit} 出）", "short_only"),
+        ]
 
     strategies = {}
     order = []
@@ -1690,49 +1724,51 @@ def simulate_swing_backtest(
         )
         order.append(s_key)
 
-    presets = [
-        ("嚴進寬出主案（多≥60/<40 ｜ 空≤30/>50）", 60, 40, 30, 50),
-        ("寬鬆標準（多≥55/<40 ｜ 空≤35/>50）", 55, 40, 35, 50),
-        ("中庸偏多（多≥60/<45 ｜ 空≤35/>50）", 60, 45, 35, 50),
-        ("嚴格做多（多≥65/<45 ｜ 空≤35/>50）", 65, 45, 35, 50),
-        ("極端共振（多≥70/<45 ｜ 空≤30/>50）", 70, 45, 30, 50),
-    ]
     threshold_compare = []
-    for idx_p, (p_lbl, p_li, p_lo, p_si, p_so) in enumerate(presets):
-        res_p = _run_pure_sim(f"preset_{idx_p}", p_lbl, "both", p_li, p_lo, p_si, p_so)
-        threshold_compare.append({
-            "label": p_lbl,
-            "long_entry": p_li,
-            "long_exit": p_lo,
-            "short_entry": p_si,
-            "short_exit": p_so,
-            "is_current": (
-                p_li == long_entry and p_lo == eff_long_exit and p_si == short_entry and p_so == eff_short_exit
-            ),
-            "trade_count": res_p["trade_count"],
-            "has_open": res_p["has_open"],
-            "win_rate": res_p["win_rate"],
-            "payoff_ratio": res_p["payoff_ratio"],
-            "avg_ret_pct": res_p["avg_ret_pct"],
-            "avg_hold_days": res_p["avg_hold_days"],
-            "total_ret_pct": res_p["total_ret_pct"],
-            "mdd_pct": res_p["mdd_pct"],
-        })
+    summary_text = ""
+    if not light_mode:
+        presets = [
+            ("嚴進寬出主案（多≥60/<40 ｜ 空≤30/>50）", 60, 40, 30, 50),
+            ("寬鬆標準（多≥55/<40 ｜ 空≤35/>50）", 55, 40, 35, 50),
+            ("中庸偏多（多≥60/<45 ｜ 空≤35/>50）", 60, 45, 35, 50),
+            ("嚴格做多（多≥65/<45 ｜ 空≤35/>50）", 65, 45, 35, 50),
+            ("極端共振（多≥70/<45 ｜ 空≤30/>50）", 70, 45, 30, 50),
+        ]
+        for idx_p, (p_lbl, p_li, p_lo, p_si, p_so) in enumerate(presets):
+            res_p = _run_pure_sim(f"preset_{idx_p}", p_lbl, "both", p_li, p_lo, p_si, p_so)
+            threshold_compare.append({
+                "label": p_lbl,
+                "long_entry": p_li,
+                "long_exit": p_lo,
+                "short_entry": p_si,
+                "short_exit": p_so,
+                "is_current": (
+                    p_li == long_entry and p_lo == eff_long_exit and p_si == short_entry and p_so == eff_short_exit
+                ),
+                "trade_count": res_p["trade_count"],
+                "has_open": res_p["has_open"],
+                "win_rate": res_p["win_rate"],
+                "payoff_ratio": res_p["payoff_ratio"],
+                "avg_ret_pct": res_p["avg_ret_pct"],
+                "avg_hold_days": res_p["avg_hold_days"],
+                "total_ret_pct": res_p["total_ret_pct"],
+                "mdd_pct": res_p["mdd_pct"],
+            })
 
-    main_s = strategies["both_pure"]
-    long_s = strategies["long_pure"]
-    short_s = strategies["short_pure"]
-    pr_txt = "全勝" if (main_s["payoff_ratio"] is None and main_s["trade_count"] > 0) else (
-        f"{main_s['payoff_ratio']:.2f}" if main_s["payoff_ratio"] is not None else "—"
-    )
-    sl_tag = f"｜放空停損 -{short_stop_loss_pct:.0f}%" if sl_dec > 0 else ""
-    summary_text = (
-        f"純籌碼多空雙向（連{eff_confirm}日確認｜多≥{long_entry} / 空≤{short_entry}且趨勢≤{short_trend_max}{sl_tag}）"
-        f"累積淨報酬 <b>{main_s['total_ret_pct']:+.1f}%</b>"
-        f"（交易 {main_s['trade_count']} 筆｜賺賠比 <b>{pr_txt}</b>｜MDD <b>{main_s['mdd_pct']:.1f}%</b>），"
-        f"其中純做多 <b>{long_s['total_ret_pct']:+.1f}%</b>、純放空 <b>{short_s['total_ret_pct']:+.1f}%</b>，"
-        f"對比同期買進持有 <b>{bh_total_ret:+.1f}%</b>（MDD {bh_mdd:.1f}%）。"
-    )
+        main_s = strategies["both_pure"]
+        long_s = strategies["long_pure"]
+        short_s = strategies["short_pure"]
+        pr_txt = "全勝" if (main_s["payoff_ratio"] is None and main_s["trade_count"] > 0) else (
+            f"{main_s['payoff_ratio']:.2f}" if main_s["payoff_ratio"] is not None else "—"
+        )
+        sl_tag = f"｜放空停損 -{short_stop_loss_pct:.0f}%" if sl_dec > 0 else ""
+        summary_text = (
+            f"純籌碼多空雙向（連{eff_confirm}日確認｜多≥{long_entry} / 空≤{short_entry}且趨勢≤{short_trend_max}{sl_tag}）"
+            f"累積淨報酬 <b>{main_s['total_ret_pct']:+.1f}%</b>"
+            f"（交易 {main_s['trade_count']} 筆｜賺賠比 <b>{pr_txt}</b>｜MDD <b>{main_s['mdd_pct']:.1f}%</b>），"
+            f"其中純做多 <b>{long_s['total_ret_pct']:+.1f}%</b>、純放空 <b>{short_s['total_ret_pct']:+.1f}%</b>，"
+            f"對比同期買進持有 <b>{bh_total_ret:+.1f}%</b>（MDD {bh_mdd:.1f}%）。"
+        )
 
     return {
         "valid": True,
