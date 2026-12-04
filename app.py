@@ -2918,9 +2918,15 @@ if target_stock:
                 ),
                 row=1, col=1, secondary_y=False,
             )
+            n_plot = len(df_plot)
             for b_start, b_end, b_reg in regime_bands:
                 band_color = "rgba(239, 83, 80, 0.13)" if b_reg == "bull" else "rgba(38, 166, 154, 0.13)"
-                fig.add_vrect(x0=b_start - 0.5, x1=b_end + 0.5, fillcolor=band_color, line_width=0, layer="below", row=1, col=1)
+                x0_v = b_start
+                if b_end < n_plot - 1:
+                    x1_v = b_end + 1
+                else:
+                    x1_v = (b_end + 0.35) if (b_start == b_end) else b_end
+                fig.add_vrect(x0=x0_v, x1=x1_v, fillcolor=band_color, line_width=0, layer="below", row=1, col=1)
         else:
             price_hover_texts = [
                 f"{cl_v:,.2f} 元 ｜ 籌碼 {int(round(sc_v))} 分（{st_v}）"
