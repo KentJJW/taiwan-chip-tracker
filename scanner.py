@@ -30,6 +30,7 @@ from data_engine import (
     _get_tdcc_market_map,
     _fetch_tdcc_from_qry_stock,
     analyze_main_force,
+    compute_daily_health_scores,
     load_stock_order,
     sync_files_to_github_batch,
 )
@@ -941,16 +942,17 @@ def _fetch_batch_yf_prices(
 
 def _fetch_recent_official_sbl_maps(
     market_date: str,
-    need_days: int = 7,
+    need_days: int = 16,
 ) -> tuple[dict[str, str], dict[str, dict[str, dict[str, float]]]]:
-    """上市（.TW）與上櫃（.TWO）分流抓取近 7 個交易日官方借券賣出餘額表"""
+    """上市（.TW）與上櫃（.TWO）分流抓取近 N 個交易日官方借券賣出餘額表（預設 16 日，支援 10 日轉折斜率）"""
     base_dt = datetime.strptime(market_date, "%Y-%m-%d")
     cand_dates = []
-    for d_back in range(0, 18):
+    max_cands = max(11, need_days + 5)
+    for d_back in range(0, max_cands * 2 + 6):
         dt_obj = base_dt - timedelta(days=d_back)
         if dt_obj.weekday() < 5:
             cand_dates.append(dt_obj.strftime("%Y-%m-%d"))
-        if len(cand_dates) >= 11:
+        if len(cand_dates) >= max_cands:
             break
 
     def _fetch_one(ad_date: str):
@@ -991,6 +993,216 @@ def _build_sbl_df_for_stock(code: str, mkt_sbl_maps: dict[str, dict[str, float]]
     return pd.DataFrame(rows)
 
 
+def _fill_historical_proxy_conc(
+    df_aux: pd.DataFrame,
+    df_p: pd.DataFrame,
+    df_chips: pd.DataFrame,
+) -> pd.DataFrame:
+    """
+    純市場新股僅當日有 MoneyDJ 官方集中度快照；為計算近 10 日分數／趨勢轉折斜率與連續站穩 60 分天數，
+    以追蹤分點池（24~34 家主力）回推歷史列（0..N-2）之前 15 大買賣差佔量比作為代理集中度，
+    最後一列（當日）維持官方原值不覆蓋。
+    """
+    if df_aux is None or df_aux.empty or df_p is None or df_p.empty or df_chips is None or df_chips.empty:
+        return df_aux
+
+    pure_cols = [c for c in df_chips.columns if c not in ("date", "投信")]
+    if not pure_cols:
+        return df_aux
+
+    out = df_aux.copy()
+    n_rows = len(out)
+    if n_rows < 6:
+        return out
+
+    chips_mat = df_chips[pure_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
+    vols = pd.to_numeric(df_p["volume"], errors="coerce").fillna(0.0)
+
+    for win, col_c in ((5, "conc_5d"), (10, "conc_10d"), (20, "conc_20d")):
+        if col_c not in out.columns:
+            out[col_c] = np.nan
+        if n_rows <= win:
+            continue
+        roll_c = chips_mat.rolling(win, min_periods=win).sum().to_numpy(dtype=float)
+        roll_v = vols.rolling(win, min_periods=win).sum().to_numpy(dtype=float)
+        for i in range(win - 1, n_rows - 1):
+            if pd.notna(out.loc[i, col_c]):
+                continue
+            v_sum = roll_v[i]
+            if not np.isfinite(v_sum) or v_sum <= 0:
+                continue
+            row_vals = roll_c[i]
+            pos = row_vals[row_vals > 0]
+            neg = -row_vals[row_vals < 0]
+            top_buy = float(np.sort(pos)[-15:].sum()) if pos.size else 0.0
+            top_sell = float(np.sort(neg)[-15:].sum()) if neg.size else 0.0
+            pct_v = (top_buy - top_sell) / v_sum * 100.0
+            out.loc[i, col_c] = round(float(np.clip(pct_v, -50.0, 50.0)), 2)
+
+    return out
+
+
+def _extract_turnaround_from_health(
+    df_health: pd.DataFrame | None,
+    today_score: int,
+    today_trend: int,
+) -> dict:
+    """由歷史每日籌碼評分序列萃取近 5/10 日總分變動、中線趨勢變動與連續站上 60 分天數"""
+    fallback = {
+        "score_chg_5d": None,
+        "score_chg_10d": None,
+        "trend_chg_5d": None,
+        "trend_chg_10d": None,
+        "consec_60": 1 if today_score >= 60 else 0,
+    }
+    if df_health is None or df_health.empty or "health_score" not in df_health.columns:
+        return fallback
+
+    df_v = df_health[pd.to_numeric(df_health["health_score"], errors="coerce").notna()].reset_index(drop=True)
+    if df_v.empty:
+        return fallback
+
+    scores = pd.to_numeric(df_v["health_score"], errors="coerce").to_numpy(dtype=float)
+    trends = (
+        pd.to_numeric(df_v["trend_score"], errors="coerce").fillna(0.0).to_numpy(dtype=float)
+        if "trend_score" in df_v.columns
+        else np.zeros(len(scores), dtype=float)
+    )
+    # 最後一日對齊 analyze_main_force (enable_zscore=False) 之精準分數
+    scores[-1] = float(today_score)
+    trends[-1] = float(today_trend)
+
+    n = len(scores)
+    score_chg_5d = int(round(scores[-1] - scores[-6])) if n >= 6 else None
+    score_chg_10d = int(round(scores[-1] - scores[-11])) if n >= 11 else None
+    trend_chg_5d = int(round(trends[-1] - trends[-6])) if n >= 6 else None
+    trend_chg_10d = int(round(trends[-1] - trends[-11])) if n >= 11 else None
+
+    consec_60 = 0
+    for sc_v in reversed(scores):
+        if sc_v >= 60.0:
+            consec_60 += 1
+        else:
+            break
+
+    return {
+        "score_chg_5d": score_chg_5d,
+        "score_chg_10d": score_chg_10d,
+        "trend_chg_5d": trend_chg_5d,
+        "trend_chg_10d": trend_chg_10d,
+        "consec_60": consec_60,
+    }
+
+
+def _compute_breakout_score_and_tags(
+    score: int,
+    trend_score: int,
+    wave_score: int,
+    conc_10_20_score: int,
+    mom_score: int,
+    day_trade_score: int,
+    conc_5d: float | None,
+    conc_20d: float | None,
+    turnaround: dict | None,
+) -> tuple[int, list[str]]:
+    """
+    100% 純籌碼「起漲轉折分數 (0~100)」（不設均線乖離上限，經 10 檔實證回測校正）：
+    - 入榜門檻：籌碼總分 >= 60、波段合力 >= +6、中線趨勢 >= +10（若趨勢 +8~+9 須搭配近 5/10 日趨勢大翻多 >= +8）
+    - 四大計分：籌碼黃金位階(30) ＋ 中線翻多斜率(30) ＋ 站穩起漲第 3~10 日新鮮度(20) ＋ 籌碼紮實與短線加速(20)
+    """
+    ta = turnaround or {}
+    t5 = ta.get("trend_chg_5d")
+    t10 = ta.get("trend_chg_10d")
+    s5 = ta.get("score_chg_5d")
+    s10 = ta.get("score_chg_10d")
+    consec_60 = int(ta.get("consec_60", 1 if score >= 60 else 0) or 0)
+
+    if t10 is not None and t5 is not None:
+        if t10 >= t5:
+            t_delta, t_lbl = int(t10), "10日"
+        else:
+            t_delta, t_lbl = int(t5), "5日"
+    elif t10 is not None:
+        t_delta, t_lbl = int(t10), "10日"
+    elif t5 is not None:
+        t_delta, t_lbl = int(t5), "5日"
+    else:
+        t_delta, t_lbl = 0, "近期"
+
+    s_delta10 = int(s10) if s10 is not None else (int(s5) if s5 is not None else 0)
+
+    # 入榜防呆：擋掉 58~64 靠短線動能硬拱、無波段中線支撐的假突破
+    if score < 60 or wave_score < 6 or trend_score < 8 or (trend_score < 10 and t_delta < 8):
+        return 0, []
+
+    tags: list[str] = []
+
+    # 1. 籌碼黃金位階 (30 分)：65~76 最甜，>=80 降權防老高分股霸榜
+    if 65 <= score <= 76:
+        sc = 30
+    elif 77 <= score <= 79:
+        sc = 24
+    elif 60 <= score <= 64:
+        sc = 14
+    else:  # >= 80
+        sc = 12
+
+    # 2. 中線趨勢翻多斜率 (30 分)
+    if t_delta >= 12:
+        sc += 20
+        tags.append(f"{t_lbl}趨勢{t_delta:+d}")
+    elif t_delta >= 8:
+        sc += 14
+        tags.append(f"{t_lbl}轉強{t_delta:+d}")
+    elif t_delta >= 4:
+        sc += 8
+    elif t_delta >= 0:
+        sc += 3
+
+    if s_delta10 >= 15:
+        sc += 10
+    elif s_delta10 >= 8:
+        sc += 6
+    elif s_delta10 >= 3:
+        sc += 3
+
+    # 3. 站穩起漲新鮮度 (20 分)：第 3~10 天站穩 60 分爆發力最強，超過 15 天老多頭扣分讓位
+    if 3 <= consec_60 <= 10:
+        sc += 20
+        tags.append(f"站穩第{consec_60}日")
+    elif 11 <= consec_60 <= 15:
+        sc += 10
+    elif 1 <= consec_60 <= 2:
+        sc += 6
+        tags.append("剛破60線")
+    else:  # > 15 天
+        sc -= 6
+
+    # 4. 籌碼紮實度與短線加速 (20 分)
+    if conc_10_20_score >= 6:
+        sc += 8
+    elif conc_10_20_score >= 3:
+        sc += 4
+
+    if conc_5d is not None and conc_20d is not None:
+        if conc_5d > conc_20d and conc_5d >= 2.0:
+            sc += 6
+            tags.append("5D集中加速")
+        elif conc_20d > 0 and conc_5d < 0:
+            sc -= 4
+
+    if mom_score >= 4:
+        sc += 6
+        tags.append("動能點火")
+    elif mom_score >= 0:
+        sc += 2
+
+    if day_trade_score < 0:
+        sc -= 10
+
+    return max(0, min(100, int(round(sc)))), tags[:3]
+
+
 def _pack_rank_item(
     code: str,
     name: str,
@@ -1000,6 +1212,7 @@ def _pack_rank_item(
     pct_chg: float,
     analysis: dict,
     sources: list[str],
+    turnaround: dict | None = None,
 ) -> dict | None:
     sc = analysis.get("scenario") or {}
     if sc.get("is_incomplete") or sc.get("conviction_score") is None:
@@ -1011,26 +1224,56 @@ def _pack_rank_item(
     wave = analysis.get("wave_agg_info") or {}
     top3_names = analysis.get("top3_names") or []
 
+    trend_sc = int(sb.get("trend_total", 0) or 0)
+    wave_sc = int(sb.get("trend_wave", 0) or 0)
+    conc_1020_sc = int(sb.get("trend_conc", 0) or 0)
+    mom_sc = int(sb.get("momentum_total", 0) or 0)
+    dt_sc = int(sb.get("day_trade", 0) or 0)
+    c5_pct = conc.get("d5", {}).get("pct")
+    c20_pct = conc.get("d20", {}).get("pct")
+
+    ta = turnaround or {}
+    b_score, b_tags = _compute_breakout_score_and_tags(
+        score=score,
+        trend_score=trend_sc,
+        wave_score=wave_sc,
+        conc_10_20_score=conc_1020_sc,
+        mom_score=mom_sc,
+        day_trade_score=dt_sc,
+        conc_5d=c5_pct,
+        conc_20d=c20_pct,
+        turnaround=ta,
+    )
+
     return {
         "code": code,
         "name": name,
         "market": market,
         "anchor_date": anchor_date,
         "score": score,
-        "trend_score": int(sb.get("trend_total", 0) or 0),
-        "momentum_score": int(sb.get("momentum_total", 0) or 0),
-        "day_trade_score": int(sb.get("day_trade", 0) or 0),
+        "trend_score": trend_sc,
+        "trend_wave": wave_sc,
+        "trend_conc": conc_1020_sc,
+        "momentum_score": mom_sc,
+        "day_trade_score": dt_sc,
         "scenario_id": int(sc.get("id", 0) or 0),
         "scenario_type": sc.get("type", "neutral"),
         "sub_type": sc.get("sub_type", ""),
-        "conc_5d": conc.get("d5", {}).get("pct"),
-        "conc_20d": conc.get("d20", {}).get("pct"),
+        "conc_5d": c5_pct,
+        "conc_20d": c20_pct,
         "wave_20d_ctrl": wave.get("ctrl_20d_pct"),
         "wave_20d_net": wave.get("net_20d"),
         "close": round(float(close_val), 2),
         "pct_chg": round(float(pct_chg), 2),
         "top_buyer": top3_names[0] if top3_names else "",
         "sources": list(sources),
+        "score_chg_5d": ta.get("score_chg_5d"),
+        "score_chg_10d": ta.get("score_chg_10d"),
+        "trend_chg_5d": ta.get("trend_chg_5d"),
+        "trend_chg_10d": ta.get("trend_chg_10d"),
+        "consec_60": int(ta.get("consec_60", 1 if score >= 60 else 0) or 0),
+        "breakout_score": b_score,
+        "breakout_tags": b_tags,
     }
 
 
@@ -1068,6 +1311,9 @@ def _try_evaluate_saved_exact_date(
         if df_p_s.empty or str(df_p_s["date"].iloc[-1]) != target_date:
             return None
 
+        tdcc_h = meta.get("tdcc_history", [])
+        issued_l = float(meta.get("issued_lots", 0.0) or 0.0)
+
         res = analyze_main_force(
             df_p_s.tail(1),
             df_c_s.tail(1),
@@ -1076,10 +1322,30 @@ def _try_evaluate_saved_exact_date(
             df_price_full=df_p_s,
             concentrations={},
             df_aux_full=df_a_s,
-            tdcc_history=meta.get("tdcc_history", []),
-            issued_lots=float(meta.get("issued_lots", 0.0) or 0.0),
+            tdcc_history=tdcc_h,
+            issued_lots=issued_l,
             enable_zscore=False,
         )
+
+        sc_obj = res.get("scenario") or {}
+        if sc_obj.get("is_incomplete") or sc_obj.get("conviction_score") is None:
+            return None
+        today_sc = int(round(float(sc_obj["conviction_score"])))
+        today_tr = int((sc_obj.get("score_breakdown") or {}).get("trend_total", 0) or 0)
+
+        df_h = None
+        try:
+            df_h = compute_daily_health_scores(
+                df_price_full=df_p_s.tail(75).reset_index(drop=True),
+                df_chips_full=df_c_s.tail(75).reset_index(drop=True),
+                df_aux_full=df_a_s.tail(75).reset_index(drop=True) if df_a_s is not None else None,
+                tdcc_history=tdcc_h,
+                issued_lots=issued_l,
+            )
+        except Exception:
+            df_h = None
+        turnaround = _extract_turnaround_from_health(df_h, today_sc, today_tr)
+
         close_v = float(df_p_s.iloc[-1]["close"])
         prev_v = float(df_p_s.iloc[-2]["close"]) if len(df_p_s) >= 2 else close_v
         pct_v = ((close_v - prev_v) / prev_v * 100.0) if prev_v > 0 else 0.0
@@ -1088,7 +1354,7 @@ def _try_evaluate_saved_exact_date(
         name = str(meta.get("stock_name", "")).strip() or info_m.get("name", "")
         mkt = str(meta.get("ticker_suffix", "")).strip() or info_m.get("market", ".TW")
 
-        return _pack_rank_item(stock_id, name, mkt, target_date, close_v, pct_v, res, sources)
+        return _pack_rank_item(stock_id, name, mkt, target_date, close_v, pct_v, res, sources, turnaround=turnaround)
     except Exception:
         return None
 
@@ -1102,7 +1368,7 @@ def _evaluate_candidate_strict_today(
     mirror: str,
     backup_mirror: str,
 ) -> tuple[dict | None, dict | None, str]:
-    """嚴格針對目標交易日（target_date）執行原版 100 分精算（採 enable_zscore=False 與全榜統一公平口徑），不回退昨日冒充今日"""
+    """嚴格針對目標交易日（target_date）執行原版 100 分精算＋10 日起漲轉折評估"""
     code = cand["code"]
     name = cand["name"]
     market = cand["market"]
@@ -1197,11 +1463,34 @@ def _evaluate_candidate_strict_today(
         enable_zscore=False,
     )
 
+    sc_obj = res.get("scenario") or {}
+    if sc_obj.get("is_incomplete") or sc_obj.get("conviction_score") is None:
+        missing = (res.get("completeness") or {}).get("missing_items") or ["未知"]
+        return None, None, f"incomplete:{'+'.join(missing)}"
+
+    today_sc = int(round(float(sc_obj["conviction_score"])))
+    today_tr = int((sc_obj.get("score_breakdown") or {}).get("trend_total", 0) or 0)
+
+    # 以代理歷史集中度補齊過去交易日，計算近 5/10 日總分與中線趨勢轉折斜率
+    df_aux_hist = _fill_historical_proxy_conc(df_aux, df_p, df_chips)
+    df_h = None
+    try:
+        df_h = compute_daily_health_scores(
+            df_price_full=df_p,
+            df_chips_full=df_chips,
+            df_aux_full=df_aux_hist,
+            tdcc_history=tdcc_init,
+            issued_lots=0.0,
+        )
+    except Exception:
+        df_h = None
+    turnaround = _extract_turnaround_from_health(df_h, today_sc, today_tr)
+
     close_v = float(df_p.iloc[-1]["close"])
     prev_v = float(df_p.iloc[-2]["close"]) if len(df_p) >= 2 else close_v
     pct_v = ((close_v - prev_v) / prev_v * 100.0) if prev_v > 0 else 0.0
 
-    item = _pack_rank_item(code, name, market, target_date, close_v, pct_v, res, cand["sources"])
+    item = _pack_rank_item(code, name, market, target_date, close_v, pct_v, res, cand["sources"], turnaround=turnaround)
     if item is None:
         missing = (res.get("completeness") or {}).get("missing_items") or ["未知"]
         return None, None, f"incomplete:{'+'.join(missing)}"
@@ -1219,18 +1508,22 @@ def _evaluate_candidate_strict_today(
         "df_aux": df_aux,
         "conc": conc,
         "tdcc_init": tdcc_init,
+        "base_score": today_sc,
+        "base_trend": today_tr,
+        "turnaround": turnaround,
     }
     return item, refine_payload, "ok"
 
 
 def run_market_top10_scan(
-    max_candidates: int = 55,
+    max_candidates: int = 60,
     top_n: int = 10,
     sync_github: bool = True,
     progress_cb=None,
 ) -> dict:
     """
-    純市場兩階段漏斗掃描（保留最近 20 個交易日歷史）：
+    純市場兩階段漏斗雙榜掃描（保留最近 20 個交易日歷史）：
+    - 一次掃描同時產出「🚀 起漲轉折 Top 10（breakout_top10）」與「🔥 強勢鎖碼 Top 10（top10）」
     - 自動鎖定上市與上櫃最新共同交易日 (target_date)，支援週末／隔日補掃前一交易日
     - 若上市與上櫃最新日期尚未同步，或該交易日籌碼尚未完整公布，回傳 status='no_today_data' 不覆蓋歷史
     """
@@ -1274,8 +1567,6 @@ def run_market_top10_scan(
     existing_store = load_market_top10()
     existing_hist = existing_store.get("history") or {}
 
-    # 平日 14:00 後若今日報價尚未更新且前一個交易日已留存，直接提示等待今日資料，不重複重掃舊日；
-    # 若為漏掃補掃（target_date 不在歷史中）或週末重掃，皆放行以 target_date 執行掃描
     if (
         target_date != tw_today
         and target_date in existing_hist
@@ -1285,13 +1576,13 @@ def run_market_top10_scan(
         return _no_today(f"今日（{tw_today}）盤後報價尚未公布，最新交易日 {target_date} 已留存", tw_today)
 
     # --- 2. 檢核 target_date 的上市櫃三大法人及官方借券，並同步抓 MoneyDJ 5 日主力 ---
-    _emit(0.12, f"第一關：抓取 {target_date} 法人金額、官方借券與 MoneyDJ 5 日主力排行...")
+    _emit(0.12, f"第一關：抓取 {target_date} 法人買超、近 16 日官方借券與 MoneyDJ 5 日主力排行...")
     with ThreadPoolExecutor(max_workers=5) as ex:
         f_twse_insti = ex.submit(_fetch_twse_insti_net, target_date)
         f_tpex_insti = ex.submit(_fetch_tpex_insti_net, target_date)
         f_dj_twse = ex.submit(_fetch_moneydj_5d_main_buy, "0", 25, DJ_MIRRORS[0])
         f_dj_tpex = ex.submit(_fetch_moneydj_5d_main_buy, "1", 15, DJ_MIRRORS[1])
-        f_sbl = ex.submit(_fetch_recent_official_sbl_maps, target_date, 7)
+        f_sbl = ex.submit(_fetch_recent_official_sbl_maps, target_date, 16)
 
         twse_insti_dt, twse_insti = f_twse_insti.result()
         tpex_insti_dt, tpex_insti = f_tpex_insti.result()
@@ -1311,12 +1602,41 @@ def run_market_top10_scan(
     if miss_chips:
         return _no_today(f"{target_date} 尚未公布 " + "、".join(miss_chips), target_date)
 
-    # --- 3. 組裝三路候選名單（純市場，不硬塞未入選之自選股） ---
+    # --- 3. 組裝四路市場海選池（主力5日 ＋ 法人佔量 ＋ 法人金額 ＋ 收紅量值） ---
     market_map = {}
     market_map.update(twse_map)
     market_map.update(tpex_map)
 
     ch_a_list = ch_a_twse + ch_a_tpex
+
+    # 新增通道「法人佔量」：三大法人買超張數 ÷ 成交張數（限達流動性門檻），抓中小型剛點火起漲股
+    twse_ratio_ranked = sorted(
+        [
+            (c, (twse_insti[c] / 1000.0) / twse_map[c]["volume"])
+            for c in twse_insti
+            if c in twse_map
+            and twse_insti[c] > 0
+            and twse_map[c]["volume"] >= 200
+            and (twse_map[c]["volume"] >= 500 or twse_map[c]["turnover"] >= 50_000_000)
+        ],
+        key=lambda x: x[1],
+        reverse=True,
+    )
+    tpex_ratio_ranked = sorted(
+        [
+            (c, (tpex_insti[c] / 1000.0) / tpex_map[c]["volume"])
+            for c in tpex_insti
+            if c in tpex_map
+            and tpex_insti[c] > 0
+            and tpex_map[c]["volume"] >= 200
+            and (tpex_map[c]["volume"] >= 500 or tpex_map[c]["turnover"] >= 50_000_000)
+        ],
+        key=lambda x: x[1],
+        reverse=True,
+    )
+    ch_ratio_twse = [c for c, _ in twse_ratio_ranked[:18]]
+    ch_ratio_tpex = [c for c, _ in tpex_ratio_ranked[:12]]
+    ch_ratio_list = ch_ratio_twse + ch_ratio_tpex
 
     twse_b_ranked = sorted(
         [(c, twse_insti[c] * twse_map[c]["close"]) for c in twse_insti if c in twse_map and twse_insti[c] > 0],
@@ -1328,8 +1648,8 @@ def run_market_top10_scan(
         key=lambda x: x[1],
         reverse=True,
     )
-    ch_b_twse = [c for c, _ in twse_b_ranked[:25]]
-    ch_b_tpex = [c for c, _ in tpex_b_ranked[:15]]
+    ch_b_twse = [c for c, _ in twse_b_ranked[:16]]
+    ch_b_tpex = [c for c, _ in tpex_b_ranked[:10]]
     ch_b_list = ch_b_twse + ch_b_tpex
 
     twse_c_ranked = sorted(
@@ -1342,8 +1662,8 @@ def run_market_top10_scan(
         key=lambda x: x[1],
         reverse=True,
     )
-    ch_c_twse = [c for c, _ in twse_c_ranked[:15]]
-    ch_c_tpex = [c for c, _ in tpex_c_ranked[:10]]
+    ch_c_twse = [c for c, _ in twse_c_ranked[:12]]
+    ch_c_tpex = [c for c, _ in tpex_c_ranked[:8]]
     ch_c_list = ch_c_twse + ch_c_tpex
 
     cand_sources: dict[str, list[str]] = {}
@@ -1360,6 +1680,8 @@ def run_market_top10_scan(
 
     _register(ch_a_twse, "主力5日")
     _register(ch_a_tpex, "主力5日")
+    _register(ch_ratio_twse, "法人佔量")
+    _register(ch_ratio_tpex, "法人佔量")
     _register(ch_b_twse, "法人金額")
     _register(ch_b_tpex, "法人金額")
     _register(ch_c_twse, "收紅量值")
@@ -1394,6 +1716,9 @@ def run_market_top10_scan(
         "ch_a": len(ch_a_list),
         "ch_a_twse": len(ch_a_twse),
         "ch_a_tpex": len(ch_a_tpex),
+        "ch_ratio": len(ch_ratio_list),
+        "ch_ratio_twse": len(ch_ratio_twse),
+        "ch_ratio_tpex": len(ch_ratio_tpex),
         "ch_b": len(ch_b_list),
         "ch_b_twse": len(ch_b_twse),
         "ch_b_tpex": len(ch_b_tpex),
@@ -1432,7 +1757,7 @@ def run_market_top10_scan(
 
     total_fetch = max(1, len(fetch_cands))
     done_cnt = 0
-    _emit(0.28, f"第二關：開始精算 {len(fetch_cands)} 檔候選股分點籌碼與集中度（基準日 {target_date}）...")
+    _emit(0.28, f"第二關：開始精算 {len(fetch_cands)} 檔候選股分點籌碼、集中度與 10 日轉折斜率（基準日 {target_date}）...")
 
     with ThreadPoolExecutor(max_workers=4) as ex:
         fmap = {}
@@ -1469,7 +1794,7 @@ def run_market_top10_scan(
                 k_err = f"err:{type(e).__name__}"
                 drop_counts[k_err] = drop_counts.get(k_err, 0) + 1
 
-    # 檢核該交易日上市與上櫃分點籌碼是否皆已公布（避免單邊分點尚未結算導致殘缺榜單）
+    # 檢核該交易日上市與上櫃分點籌碼是否皆已公布
     twse_cands_n = sum(1 for c in selected_cands if c["market"] == ".TW")
     tpex_cands_n = sum(1 for c in selected_cands if c["market"] == ".TWO")
     twse_ok_n = sum(1 for x in scored_items.values() if x.get("market") == ".TW")
@@ -1482,15 +1807,25 @@ def run_market_top10_scan(
             miss_b.append("上櫃分點／融資籌碼")
         return _no_today(f"{target_date} 尚未公布 " + ("、".join(miss_b) if miss_b else "完整籌碼明細"), target_date)
 
-    # --- 5. 前 18 高分候選補抓 2 週 TDCC 集保大戶週變化，精修最後 ±4 分 ---
-    prelim_sorted = sorted(
+    # --- 5. 雙榜前 15 名候選聯集補抓 2 週 TDCC 集保大戶週變化，精修最後 ±4 分 ---
+    prelim_strong = sorted(
         scored_items.values(),
         key=lambda x: (x["score"], x.get("wave_20d_ctrl") or -999, x.get("conc_5d") or -999),
         reverse=True,
     )
-    to_refine_codes = [x["code"] for x in prelim_sorted[:18] if x["code"] in refine_map]
+    prelim_breakout = sorted(
+        [x for x in scored_items.values() if int(x.get("breakout_score", 0) or 0) > 0],
+        key=lambda x: (x.get("breakout_score", 0), x["score"], x.get("trend_chg_10d") or -999),
+        reverse=True,
+    )
+    refine_code_set = list(
+        dict.fromkeys(
+            [x["code"] for x in prelim_strong[:15]] + [x["code"] for x in prelim_breakout[:15]]
+        )
+    )
+    to_refine_codes = [c for c in refine_code_set if c in refine_map]
     if to_refine_codes:
-        _emit(0.88, f"精修前 {len(to_refine_codes)} 名候選股 TDCC 集保大戶週變化...")
+        _emit(0.88, f"精修雙榜前 {len(to_refine_codes)} 名候選股 TDCC 集保大戶週變化...")
 
         def _refine_one(c_code: str):
             rp = refine_map[c_code]
@@ -1512,9 +1847,28 @@ def run_market_top10_scan(
                 issued_lots=0.0,
                 enable_zscore=False,
             )
+            sc_ref = res_ref.get("scenario") or {}
+            if sc_ref.get("is_incomplete") or sc_ref.get("conviction_score") is None:
+                return None
+            new_sc = int(round(float(sc_ref["conviction_score"])))
+            new_tr = int((sc_ref.get("score_breakdown") or {}).get("trend_total", 0) or 0)
+            d_sc = new_sc - int(rp.get("base_score", new_sc))
+            d_tr = new_tr - int(rp.get("base_trend", new_tr))
+            ta_adj = dict(rp.get("turnaround") or {})
+            for k_s in ("score_chg_5d", "score_chg_10d"):
+                if ta_adj.get(k_s) is not None:
+                    ta_adj[k_s] = int(ta_adj[k_s]) + d_sc
+            for k_t in ("trend_chg_5d", "trend_chg_10d"):
+                if ta_adj.get(k_t) is not None:
+                    ta_adj[k_t] = int(ta_adj[k_t]) + d_tr
+            if new_sc >= 60 and int(ta_adj.get("consec_60", 0) or 0) == 0:
+                ta_adj["consec_60"] = 1
+            elif new_sc < 60:
+                ta_adj["consec_60"] = 0
+
             return _pack_rank_item(
                 rp["code"], rp["name"], rp["market"], rp["anchor_dt"],
-                rp["close_v"], rp["pct_v"], res_ref, rp["sources"],
+                rp["close_v"], rp["pct_v"], res_ref, rp["sources"], turnaround=ta_adj,
             )
 
         with ThreadPoolExecutor(max_workers=4) as ex:
@@ -1526,14 +1880,36 @@ def run_market_top10_scan(
                 except Exception:
                     continue
 
-    final_ranked = sorted(
+    # --- 6. 同時產出「🔥 強勢鎖碼 Top 10」與「🚀 起漲轉折 Top 10」並合併補齊概念股 ---
+    final_strong = sorted(
         scored_items.values(),
         key=lambda x: (x["score"], x.get("trend_score", 0), x.get("wave_20d_ctrl") or -999, x.get("conc_5d") or -999),
         reverse=True,
     )
-    top_list = final_ranked[:top_n]
-    _emit(0.93, "正在為 Top 10 補齊概念股標籤（MoneyDJ 底稿 ＋ Gemini 精煉）...")
-    top_list, _ = enrich_top10_concepts(top_list, upgrade_fallback=True)
+    top_list = [dict(x) for x in final_strong[:top_n]]
+
+    final_breakout = sorted(
+        [x for x in scored_items.values() if int(x.get("breakout_score", 0) or 0) > 0],
+        key=lambda x: (
+            int(x.get("breakout_score", 0) or 0),
+            x["score"],
+            x.get("trend_chg_10d") if x.get("trend_chg_10d") is not None else -999,
+            x.get("wave_20d_ctrl") or -999,
+        ),
+        reverse=True,
+    )
+    breakout_list = [dict(x) for x in final_breakout[:top_n]]
+
+    _emit(0.93, "正在為雙榜 Top 10 補齊概念股標籤（MoneyDJ 底稿 ＋ Gemini 精煉）...")
+    union_map: dict[str, dict] = {}
+    for it in top_list + breakout_list:
+        union_map.setdefault(it["code"], dict(it))
+    union_enriched, _ = enrich_top10_concepts(list(union_map.values()), upgrade_fallback=True)
+    concept_by_code = {it["code"]: list(it.get("concepts") or []) for it in union_enriched}
+    for it in top_list:
+        it["concepts"] = concept_by_code.get(it["code"], [])
+    for it in breakout_list:
+        it["concepts"] = concept_by_code.get(it["code"], [])
 
     day_record = {
         "scan_time": now_tw.strftime("%Y-%m-%d %H:%M"),
@@ -1546,13 +1922,15 @@ def run_market_top10_scan(
             "twse_ok": twse_ok_n,
             "tpex_ok": tpex_ok_n,
             "yf_ok": len(price_dfs),
+            "breakout_qualified": len(final_breakout),
             "drops": drop_counts,
         },
         "evaluated_count": len(scored_items),
         "top10": top_list,
+        "breakout_top10": breakout_list,
     }
 
-    # --- 6. 寫入 20 日滾動歷史檔案（以交易日 target_date 為鍵，保留最新 20 個交易日） ---
+    # --- 7. 寫入 20 日滾動歷史檔案（以交易日 target_date 為鍵，保留最新 20 個交易日） ---
     store = load_market_top10()
     history = dict(store.get("history") or {})
     history[target_date] = day_record
@@ -1570,19 +1948,19 @@ def run_market_top10_scan(
 
     is_gha = os.environ.get("GITHUB_ACTIONS", "").lower() == "true"
     if sync_github and not is_gha:
-        _emit(0.96, "正在同步 Top 10 與概念股快取至 GitHub database/...")
+        _emit(0.96, "正在同步雙榜 Top 10 與概念股快取至 GitHub database/...")
         files_to_sync = [(TOP10_FILE, "database/market_top10.json")]
         if os.path.exists(CONCEPT_CACHE_FILE):
             files_to_sync.append((CONCEPT_CACHE_FILE, "database/concept_cache.json"))
         ok_sync, sync_msg = sync_files_to_github_batch(
             files_to_sync,
-            commit_message=f"Update market Top 10 & concepts ({target_date})",
+            commit_message=f"Update market Top 10 dual boards & concepts ({target_date})",
         )
         full_store["github_sync"] = f"✅ {sync_msg}" if ok_sync else f"⚠️ {sync_msg}"
         with open(TOP10_FILE, "w", encoding="utf-8") as f:
             json.dump(full_store, f, ensure_ascii=False, indent=2)
 
-    _emit(1.0, f"掃描完成（基準日 {target_date}）！耗時 {day_record['elapsed_sec']} 秒")
+    _emit(1.0, f"雙榜掃描完成（基準日 {target_date}）！耗時 {day_record['elapsed_sec']} 秒")
     return {
         "status": "ok",
         "today": target_date,
@@ -1592,9 +1970,9 @@ def run_market_top10_scan(
 
 
 if __name__ == "__main__":
-    print("[Market Top 10 Scanner] 開始掃描全市場籌碼健康分數 Top 10...", flush=True)
+    print("[Market Top 10 Scanner] 開始掃描全市場雙榜 Top 10（起漲轉折 ＋ 強勢鎖碼）...", flush=True)
     res = run_market_top10_scan(
-        max_candidates=55,
+        max_candidates=60,
         top_n=10,
         sync_github=False,
         progress_cb=lambda p, m: print(f"  [{int(p * 100):3d}%] {m}", flush=True),
@@ -1603,6 +1981,10 @@ if __name__ == "__main__":
         print(f"[Market Top 10 Scanner] 尚無今日資料（{res.get('today')}）：{res.get('reason')}", flush=True)
     else:
         rec = res["record"]
-        print(f"[Market Top 10 Scanner] 完成（基準日 {rec['anchor_date']}，共評估 {rec['evaluated_count']} 檔，診斷 {rec.get('diagnostics')}，耗時 {rec['elapsed_sec']} 秒）：", flush=True)
+        print(f"[Market Top 10 Scanner] 完成（基準日 {rec['anchor_date']}，共評估 {rec['evaluated_count']} 檔，耗時 {rec['elapsed_sec']} 秒）：", flush=True)
+        print("  --- 🚀 起漲轉折 Top 10 ---", flush=True)
+        for idx, row in enumerate(rec.get("breakout_top10") or [], 1):
+            print(f"  #{idx:2d} {row['code']} {row['name']} | 起漲{row['breakout_score']}分 / 籌碼{row['score']}分 | 標籤: {'/'.join(row.get('breakout_tags') or [])}", flush=True)
+        print("  --- 🔥 強勢鎖碼 Top 10 ---", flush=True)
         for idx, row in enumerate(rec.get("top10") or [], 1):
             print(f"  #{idx:2d} {row['code']} {row['name']} | {row['score']}分 ({row['sub_type']}) | 來源: {'/'.join(row['sources'])}", flush=True)
