@@ -1172,20 +1172,23 @@ def evaluate_chip_scenario(
     long_exit_min = int(p.get("long_exit_score", 40))
     short_exit_max = int(p.get("short_exit_score", 45))
 
+    def _fmt_sc(v: int) -> str:
+        return f"{v:+d}" if v != 0 else "0"
+
     # --- 動態拆解「籌碼分數」主因與次因 ---
     trend_parts = []
     if wave_20d_net is not None and wave_20d_ctrl is not None:
         ma_seg = "且庫存站上均線" if wave_above_ma20 is True else ("且庫存跌破均線" if wave_above_ma20 is False else "")
         if trend_wave_score >= 6:
-            trend_parts.append(f"全體波段分點 20 日買超 {wave_20d_net:+,} 張（控盤 {wave_20d_ctrl:+.1f}%）{ma_seg}")
+            trend_parts.append(f"全體波段分點 20 日買超 {abs(wave_20d_net):,} 張（控盤 {wave_20d_ctrl:+.1f}%）{ma_seg}")
         elif trend_wave_score <= -6:
-            trend_parts.append(f"全體波段分點 20 日賣超 {wave_20d_net:+,} 張（控盤 {wave_20d_ctrl:+.1f}%）{ma_seg}")
+            trend_parts.append(f"全體波段分點 20 日賣超 {abs(wave_20d_net):,} 張（控盤 {wave_20d_ctrl:+.1f}%）{ma_seg}")
         elif trend_wave_score != 0:
             dir_w = "偏多承接" if trend_wave_score > 0 else "溫和調節"
             trend_parts.append(f"全體波段分點 20 日{dir_w} {wave_20d_net:+,} 張")
     elif trend_wave_score != 0:
         dir_t3 = "買超" if top3_5d >= 0 else "賣超"
-        trend_parts.append(f"三大波段主力近 5 日{dir_t3} {top3_5d:+,} 張")
+        trend_parts.append(f"三大波段主力近 5 日{dir_t3} {abs(top3_5d):,} 張")
 
     if trend_conc_score >= 3:
         trend_parts.append("10/20 日集中度同步偏多")
@@ -1224,7 +1227,7 @@ def evaluate_chip_scenario(
         mom_parts.append("借券空單加壓")
 
     if dt_score < 0:
-        dt_note = f"當日隔日沖佔量 {dt_vol_pct:.1f}%（中線趨勢 ≤ 0，{dt_score:+d}）"
+        dt_note = f"當日隔日沖佔量 {dt_vol_pct:.1f}%（中線趨勢 ≤ 0，{_fmt_sc(dt_score)}）"
     elif has_dt_alert:
         dt_note = f"隔日沖佔量 {dt_vol_pct:.1f}%（中線偏多免扣，僅提醒）"
     else:
@@ -1232,54 +1235,54 @@ def evaluate_chip_scenario(
 
     if heavy_dt_distortion:
         pre_dt_score = int(max(0, min(100, raw_before_dt)))
-        hold_seg = f"、主力廣度僅 {b5_pct:.0f}% 少數硬撐（{breadth_score:+d}）" if (few_holding_up and b5_pct is not None) else ""
+        hold_seg = f"、主力廣度僅 {b5_pct:.0f}% 少數硬撐（{_fmt_sc(breadth_score)}）" if (few_holding_up and b5_pct is not None) else ""
         desc = (
             f"<b>主要扣分：</b>原本合計可達 {pre_dt_score} 分，但{dt_note}{hold_seg}，將總分拉低至 {conviction_score} 分。"
-            f"<br><b>其他因子：</b>中線趨勢（{trend_score:+d}）與短線動能（{momentum_score:+d}）。"
+            f"<br><b>其他因子：</b>中線趨勢（{_fmt_sc(trend_score)}）與短線動能（{_fmt_sc(momentum_score)}）。"
         )
     elif trend_score >= 4 and momentum_score >= 4:
-        t_txt = "、".join(trend_parts[:2]) or "中線波段偏多"
+        t_txt = "、".join(trend_parts[:3]) or "中線波段偏多"
         m_txt = "、".join(mom_parts[:2]) or "短線動能偏多"
         desc = (
-            f"<b>主要加分：</b>中線波段鎖碼（{trend_score:+d}）— {t_txt}；短線動能同步加分（{momentum_score:+d}）— {m_txt}。"
+            f"<b>主要加分：</b>中線波段鎖碼（{_fmt_sc(trend_score)}）— {t_txt}；短線動能同步加分（{_fmt_sc(momentum_score)}）— {m_txt}。"
             f"<br><b>其他因子：</b>{dt_note}。"
         )
     elif trend_score <= -4 and momentum_score <= -4:
-        t_txt = "、".join(trend_parts[:2]) or "中線波段偏空"
+        t_txt = "、".join(trend_parts[:3]) or "中線波段偏空"
         m_txt = "、".join(mom_parts[:2]) or "短線動能偏空"
         desc = (
-            f"<b>主要扣分：</b>中線波段撤離（{trend_score:+d}）— {t_txt}；短線動能同步偏空（{momentum_score:+d}）— {m_txt}。"
+            f"<b>主要扣分：</b>中線波段撤離（{_fmt_sc(trend_score)}）— {t_txt}；短線動能同步偏空（{_fmt_sc(momentum_score)}）— {m_txt}。"
             f"<br><b>其他因子：</b>{dt_note}。"
         )
     elif (trend_score >= 5 and momentum_score <= -4) or (trend_score <= -5 and momentum_score >= 4):
         if trend_score > 0:
-            p_main = f"中線波段偏多（{trend_score:+d}）— {'、'.join(trend_parts[:2])}" if trend_parts else f"中線波段偏多（{trend_score:+d}）"
-            p_sub = f"短線動能偏空（{momentum_score:+d}）— {'、'.join(mom_parts[:2])}" if mom_parts else f"短線動能偏空（{momentum_score:+d}）"
+            p_main = f"中線波段偏多（{_fmt_sc(trend_score)}）— {'、'.join(trend_parts[:3])}" if trend_parts else f"中線波段偏多（{_fmt_sc(trend_score)}）"
+            p_sub = f"短線動能偏空（{_fmt_sc(momentum_score)}）— {'、'.join(mom_parts[:2])}" if mom_parts else f"短線動能偏空（{_fmt_sc(momentum_score)}）"
         else:
-            p_main = f"中線波段偏空（{trend_score:+d}）— {'、'.join(trend_parts[:2])}" if trend_parts else f"中線波段偏空（{trend_score:+d}）"
-            p_sub = f"短線動能偏多（{momentum_score:+d}）— {'、'.join(mom_parts[:2])}" if mom_parts else f"短線動能偏多（{momentum_score:+d}）"
+            p_main = f"中線波段偏空（{_fmt_sc(trend_score)}）— {'、'.join(trend_parts[:3])}" if trend_parts else f"中線波段偏空（{_fmt_sc(trend_score)}）"
+            p_sub = f"短線動能偏多（{_fmt_sc(momentum_score)}）— {'、'.join(mom_parts[:2])}" if mom_parts else f"短線動能偏多（{_fmt_sc(momentum_score)}）"
         desc = f"<b>多空拉扯：</b>{p_main}，與{p_sub}互相抵銷。<br><b>其他因子：</b>{dt_note}。"
     elif abs(trend_score) >= 6:
-        t_txt = "、".join(trend_parts[:2])
-        t_seg = f"（{trend_score:+d}）— {t_txt}" if t_txt else f"（{trend_score:+d}）"
+        t_txt = "、".join(trend_parts[:3])
+        t_seg = f"（{_fmt_sc(trend_score)}）— {t_txt}" if t_txt else f"（{_fmt_sc(trend_score)}）"
         m_word = "僅微偏多" if momentum_score > 0 else ("僅微偏空" if momentum_score < 0 else "持平")
         m_extra = f"（{'、'.join(mom_parts[:1])}）" if mom_parts else ""
         if trend_score < 0:
-            desc = f"<b>主要扣分：</b>中線波段撤離{t_seg}。<br><b>其他因子：</b>短線動能{m_word}（{momentum_score:+d}）{m_extra}，{dt_note}。"
+            desc = f"<b>主要扣分：</b>中線波段撤離{t_seg}。<br><b>其他因子：</b>短線動能{m_word}（{_fmt_sc(momentum_score)}）{m_extra}，{dt_note}。"
         else:
-            desc = f"<b>主要加分：</b>中線波段吸籌{t_seg}。<br><b>其他因子：</b>短線動能{m_word}（{momentum_score:+d}）{m_extra}，{dt_note}。"
+            desc = f"<b>主要加分：</b>中線波段吸籌{t_seg}。<br><b>其他因子：</b>短線動能{m_word}（{_fmt_sc(momentum_score)}）{m_extra}，{dt_note}。"
     elif abs(momentum_score) >= 5:
         m_txt = "、".join(mom_parts[:2])
-        m_seg = f"（{momentum_score:+d}）— {m_txt}" if m_txt else f"（{momentum_score:+d}）"
+        m_seg = f"（{_fmt_sc(momentum_score)}）— {m_txt}" if m_txt else f"（{_fmt_sc(momentum_score)}）"
         t_word = "略偏多" if trend_score > 0 else ("略偏空" if trend_score < 0 else "持平")
         if momentum_score > 0:
-            desc = f"<b>主要加分：</b>短線動能轉強{m_seg}。<br><b>其他因子：</b>中線波段趨勢{t_word}（{trend_score:+d}），{dt_note}。"
+            desc = f"<b>主要加分：</b>短線動能轉強{m_seg}。<br><b>其他因子：</b>中線波段趨勢{t_word}（{_fmt_sc(trend_score)}），{dt_note}。"
         else:
-            desc = f"<b>主要扣分：</b>短線動能轉弱{m_seg}。<br><b>其他因子：</b>中線波段趨勢{t_word}（{trend_score:+d}），{dt_note}。"
+            desc = f"<b>主要扣分：</b>短線動能轉弱{m_seg}。<br><b>其他因子：</b>中線波段趨勢{t_word}（{_fmt_sc(trend_score)}），{dt_note}。"
     else:
         all_p = "、".join((trend_parts[:1] + mom_parts[:1]))
         p_seg = f"（{all_p}）" if all_p else ""
-        desc = f"<b>力道溫和：</b>中線趨勢（{trend_score:+d}）與短線動能（{momentum_score:+d}）多空互抵{p_seg}。<br><b>其他因子：</b>{dt_note}。"
+        desc = f"<b>力道溫和：</b>中線趨勢（{_fmt_sc(trend_score)}）與短線動能（{_fmt_sc(momentum_score)}）多空互抵{p_seg}。<br><b>其他因子：</b>{dt_note}。"
 
     # --- 判定 5 大籌碼結構與「籌碼格局」短條列 ---
     if (
@@ -1295,8 +1298,10 @@ def evaluate_chip_scenario(
         title = f"🔥 籌碼結構：1. 波段趨勢強多共振（≥{strong_bull_min} 分）"
         if margin_quadrant == 3 or sbl_mode == "bull_cover":
             action = f"<b>大戶齊心、散戶／空單退場</b>｜中短線資金方向高度一致、結構紮實。<br><b>轉折觀察：</b>籌碼分數未跌破波段出場線（&lt;{long_exit_min}）前皆維持偏多視角。"
-        else:
+        elif momentum_score >= 6:
             action = f"<b>趨勢與動能同步點火</b>｜全體波段分點與市場集中度高度共振。<br><b>轉折觀察：</b>籌碼分數未跌破波段出場線（&lt;{long_exit_min}）前皆維持偏多視角。"
+        else:
+            action = f"<b>中線波段強力鎖碼</b>｜全體波段分點與集中度主導多頭格局，短線動能溫和跟進。<br><b>轉折觀察：</b>籌碼分數未跌破波段出場線（&lt;{long_exit_min}）前皆維持偏多視角。"
     elif conviction_score <= bear_max or (trend_score <= -12 and conviction_score < 45):
         sc_id = 5
         sc_type = "bear"
@@ -1331,12 +1336,14 @@ def evaluate_chip_scenario(
         sc_type = "neutral"
         sub_type = "籌碼中性"
         title = f"⚪ 籌碼結構：3. 籌碼中性／換手觀望（{bear_max + 1}～{bull_min - 1} 分）"
-        if trend_score <= -4:
+        if trend_score <= -8:
+            action = "<b>中線偏空、短線觀望</b>｜波段主力持續調節，僅因短線動能持平暫未跌破發散線。<br><b>轉折觀察：</b>須留意中線賣壓是否擴大，靜待波段分點止賣轉買。"
+        elif trend_score <= -4:
             action = "<b>中性偏弱、整理觀望</b>｜多空力道大致平衡但中線波段略偏調節。<br><b>轉折觀察：</b>靜待全體波段分點重新轉買表態。"
         elif trend_score >= 4:
             action = f"<b>中性偏多、蓄勢待發</b>｜中線波段分點略占上風但短線動能尚未點火。<br><b>轉折觀察：</b>追蹤籌碼分數是否突破做多門檻（≥{bull_min}）。"
         else:
-            action = "<b>多空平衡、量縮換手</b>｜大資金尚未展現單邊波段傾向。<br><b>轉折觀察：</b>靜待全體波段分點庫存方向表態。"
+            action = "<b>多空平衡、橫向換手</b>｜大資金尚未展現單邊波段傾向。<br><b>轉折觀察：</b>靜待全體波段分點庫存方向表態。"
 
     return {
         "id": sc_id,
