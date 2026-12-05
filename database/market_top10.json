@@ -297,10 +297,10 @@
       ]
     },
     "2026-12-04": {
-      "scan_time": "2026-12-05 11:46",
+      "scan_time": "2026-12-05 22:11",
       "market_date": "2026-12-04",
       "anchor_date": "2026-12-04",
-      "elapsed_sec": 207.9,
+      "elapsed_sec": 146.7,
       "channel_stats": {
         "twse_daily": 1084,
         "tpex_daily": 865,
@@ -314,16 +314,16 @@
         "ch_c_twse": 15,
         "ch_c_tpex": 10,
         "after_filter": 56,
-        "selected": 55
+        "selected": 56
       },
       "diagnostics": {
-        "selected": 55,
-        "twse_ok": 32,
+        "selected": 56,
+        "twse_ok": 33,
         "tpex_ok": 23,
-        "yf_ok": 54,
+        "yf_ok": 55,
         "drops": {}
       },
-      "evaluated_count": 55,
+      "evaluated_count": 56,
       "top10": [
         {
           "code": "3293",
