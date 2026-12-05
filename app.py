@@ -2995,16 +2995,18 @@ if target_stock:
         "&nbsp;&nbsp;◦ 5 日集中度 (±2) ＋ 主力分點廣度比含外資共識 (±4)<br>"
         "&nbsp;&nbsp;◦ 融資四象限 (±7) ＋ 情境借券賣出 (±7；空頭背景回補不加分)<br>"
         "• <b>三、當日隔日沖灌水濾網（僅中線趨勢 ≤ 0 時扣分）：</b>0 ～ -10 分（中線偏多時僅亮黃色警示不扣分）<br>"
-        "<span style='color:#94a3b8;'>※ 投信下單已涵蓋於本土券商分點與集中度中，為免重複計分改於分頁獨立追蹤。</span>"
+        "<span style='color:#94a3b8;'>※ 投信已涵蓋於本土分點與集中度中，不重複計分，改於分頁獨立追蹤。</span>"
         '<table class="tip-mini-tbl">'
-        '  <thead><tr><th>分數區間</th><th>燈號狀態</th><th>籌碼含義</th></tr></thead>'
+        '  <thead><tr><th>籌碼結構狀態</th><th>對應分數／條件</th><th>一句話含義</th></tr></thead>'
         '  <tbody>'
-        f'    <tr><td style="white-space:nowrap;"><b>{strong_bull_min} ～ 100 分</b></td><td style="color:#ef5350; font-weight:700; white-space:nowrap;">強力共振（紅）</td><td>波段趨勢與短線動能高度共振，屬籌碼最紮實的主升鎖碼格局。</td></tr>'
-        f'    <tr><td style="white-space:nowrap;"><b>{bull_min} ～ {strong_bull_min - 1} 分</b></td><td style="color:#fb7185; font-weight:700; white-space:nowrap;">偏多吸籌（紅）</td><td>大資金已開始偏向集中且尚未過熱，持續觀察廣度與集中度變化。</td></tr>'
-        f'    <tr><td style="white-space:nowrap;"><b>{bear_max + 1} ～ {bull_min - 1} 分</b></td><td style="color:#94a3b8; font-weight:700; white-space:nowrap;">中性／分歧（灰）</td><td>多空力道抵銷，或趨勢與動能方向衝突／少數硬撐，宜觀望。</td></tr>'
-        f'    <tr><td style="white-space:nowrap;"><b>0 ～ {bear_max} 分</b></td><td style="color:#26a69a; font-weight:700; white-space:nowrap;">明顯發散（綠）</td><td>全體波段分點持續倒貨且籌碼流向散戶，整體籌碼明顯偏空。</td></tr>'
+        f'    <tr><td style="color:#ef5350; font-weight:700; white-space:nowrap;">1. 波段趨勢強多共振</td><td style="white-space:nowrap;"><b>{strong_bull_min} ～ 100 分</b></td><td>波段鎖碼且與短線動能共振（無分歧衝突）。</td></tr>'
+        f'    <tr><td style="color:#fb7185; font-weight:700; white-space:nowrap;">2. 偏多吸籌／沉澱區</td><td style="white-space:nowrap;"><b>{bull_min} ～ {strong_bull_min - 1} 分</b></td><td>大資金穩步集中且尚未過熱（做多進場區）。</td></tr>'
+        f'    <tr><td style="color:#94a3b8; font-weight:700; white-space:nowrap;">3. 籌碼中性／換手觀望</td><td style="white-space:nowrap;"><b>{bear_max + 1} ～ {bull_min - 1} 分</b></td><td>多空力道互抵，缺乏單邊波段方向。</td></tr>'
+        '    <tr><td style="color:#fcd34d; font-weight:700; white-space:nowrap;">4. 籌碼分歧／少數硬撐</td><td style="white-space:nowrap;"><b>跨分數帶優先</b></td><td>趨勢動能對沖、少數硬撐或弱勢隔日沖灌水。</td></tr>'
+        f'    <tr><td style="color:#26a69a; font-weight:700; white-space:nowrap;">5. 波段全面發散</td><td style="white-space:nowrap;"><b>0～{bear_max}</b> 或<br><b>31~44 且趨勢≤-12</b></td><td>全體波段主力撤退、籌碼流向散戶。</td></tr>'
         '  </tbody>'
         '</table>'
+        f"<div style='margin-top:6px; font-size:0.74rem; color:#fde68a;'>📌 預設波段線：做多 ≥{bull_min} 進 / &lt;{long_exit_default} 出 ｜ 放空 ≤{short_entry_default} (且趨勢≤-10) 進 / &gt;{short_exit_default} 補</div>"
     )
 
     complete_opts = [o for o in snap_options if not o[3]]
@@ -4023,19 +4025,17 @@ if target_stock:
                     score_band_html = f'<br><span style="display:inline-block; margin-top:4px; padding:1px 6px; border-radius:4px; font-size:0.73rem; font-weight:600; line-height:1.35; {sb_style}">{sb_txt}</span>'
                 else:
                     score_band_html = ""
-                aux_col_html = item.get("aux_cond", "")
-                if item.get("price_cond"):
-                    aux_col_html = f'{aux_col_html}<br><span style="color:#94a3b8;">{item["price_cond"]}</span>' if aux_col_html else item["price_cond"]
+                rule_html = item.get("rule_cond") or "；".join(
+                    x for x in (item.get("main_cond", ""), item.get("conc_cond", ""), item.get("aux_cond", "")) if x
+                )
                 m_rows.append(
                     f'<tr class="{row_cls}">'
-                    f'  <td style="width:19%; font-weight:700;">{item["name"]}{score_band_html}{badge}</td>'
-                    f'  <td style="width:19%;">{item.get("main_cond", "")}</td>'
-                    f'  <td style="width:19%;">{item.get("conc_cond", "")}</td>'
-                    f'  <td style="width:19%;">{aux_col_html}</td>'
-                    f'  <td style="width:24%;">{item.get("action", "")}</td>'
+                    f'  <td style="width:24%; font-weight:700;">{item["name"]}{score_band_html}{badge}</td>'
+                    f'  <td style="width:42%;">{rule_html}</td>'
+                    f'  <td style="width:34%;">{item.get("action", "")}</td>'
                     f'</tr>'
                 )
-            st.markdown(f'<table class="matrix-table"><thead><tr><th>籌碼結構狀態（對應分數帶）</th><th>全體波段分點合力（趨勢核心）</th><th>集中度與主力廣度</th><th>輔助籌碼與條件檢核</th><th>籌碼解讀與觀察重點</th></tr></thead><tbody>{"".join(m_rows)}</tbody></table>', unsafe_allow_html=True)
+            st.markdown(f'<table class="matrix-table"><thead><tr><th>籌碼結構狀態（對應分數帶）</th><th>系統實際判定條件（含優先順序）</th><th>籌碼解讀與觀察重點</th></tr></thead><tbody>{"".join(m_rows)}</tbody></table>', unsafe_allow_html=True)
 
     # ---------------------------------------------------------------------
     # 分頁三：100% 籌碼波段進出模擬回測與逐筆進出明細
