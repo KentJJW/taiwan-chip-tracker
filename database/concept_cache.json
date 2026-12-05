@@ -77,6 +77,26 @@
     "source": "gemini",
     "updated_at": "2026-12-05"
   },
+  "2603": {
+    "name": "長榮",
+    "tags": [
+      "貨櫃航運",
+      "遠洋航運"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
+  "2609": {
+    "name": "陽明",
+    "tags": [
+      "貨櫃航運",
+      "遠洋航運"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
   "2618": {
     "name": "長榮航",
     "tags": [
@@ -126,6 +146,16 @@
     "source": "gemini",
     "updated_at": "2026-12-05"
   },
+  "3443": {
+    "name": "創意",
+    "tags": [
+      "ASIC設計",
+      "IP服務"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
   "3491": {
     "name": "昇達科",
     "tags": [
@@ -163,6 +193,16 @@
     "source": "moneydj",
     "updated_at": "2026-12-04"
   },
+  "4174": {
+    "name": "浩鼎",
+    "tags": [
+      "生技新藥",
+      "癌症抗體"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
   "4576": {
     "name": "大銀微系統",
     "tags": [
@@ -183,6 +223,16 @@
     "source": "gemini",
     "updated_at": "2026-12-05"
   },
+  "5490": {
+    "name": "同亨",
+    "tags": [
+      "電子支付",
+      "刷機終端"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
   "5521": {
     "name": "工信",
     "tags": [
@@ -198,6 +248,16 @@
     "tags": [
       "5G檢測",
       "高頻檢測"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
+  "6148": {
+    "name": "驊宏資",
+    "tags": [
+      "資安服務",
+      "系統整合"
     ],
     "industry": "",
     "source": "gemini",
