@@ -25,10 +25,10 @@
     "type": "neutral",
     "sub_type": "籌碼中性",
     "title": "⚪ 籌碼結構：3. 籌碼中性／換手觀望（31～59 分）",
-    "desc": "<b>主要加分：</b>中線波段吸籌（+7）— 全體波段分點 20 日買超 +2,577 張（控盤 +0.6%）且庫存站上均線。<br><b>其他因子：</b>短線動能僅微偏多（+1），隔日沖無灌水。",
+    "desc": "<b>主要加分：</b>中線波段吸籌（+7）— 全體波段分點 20 日買超 +2,577 張（控盤 +0.6%）且庫存站上均線。<br><b>其他因子：</b>短線動能持平（+0），隔日沖無灌水。",
     "action": "<b>中性偏多、蓄勢待發</b>｜中線波段分點略占上風但短線動能尚未點火。<br><b>轉折觀察：</b>追蹤籌碼分數是否突破做多門檻（≥60）。",
     "badges": [],
-    "conviction_score": 58,
+    "conviction_score": 57,
     "score_breakdown": {
       "base": 50,
       "trend_total": 7,
@@ -36,12 +36,12 @@
       "trend_conc": 0,
       "trend_tdcc": 1,
       "trend_inst": 1,
-      "momentum_total": 1,
-      "mom_conc_breadth": 1,
+      "momentum_total": 0,
+      "mom_conc_breadth": 0,
       "mom_credit_sbl": 0,
       "day_trade": 0,
-      "conc_breadth": 1,
-      "conc_diff": 1,
+      "conc_breadth": 0,
+      "conc_diff": 0,
       "wave_trust": 6,
       "credit_sbl": 0,
       "tdcc": 1
@@ -579,12 +579,12 @@
     "pending_action": null,
     "has_pending": false,
     "sidebar_dot": "🔴",
-    "badge_label": "波段持多中 -2.3%",
+    "badge_label": "波段持多中 -5.4%",
     "badge_level": "bull",
-    "next_signal": "持有做多中（12-03進場｜未實現 -2.3%）",
+    "next_signal": "持有做多中（12-04進場｜未實現 -5.4%）",
     "anchor_date": "2026-12-04",
-    "entry_date": "2026-12-03",
-    "open_ret_pct": -2.3
+    "entry_date": "2026-12-04",
+    "open_ret_pct": -5.38
   },
   "stock_id": "4958",
   "stock_name": "臻鼎-KY",
@@ -921,7 +921,7 @@
       "total_holders": 220418
     }
   ],
-  "last_updated": "2026-12-05 06:02",
+  "last_updated": "2026-12-05 10:57",
   "debug_notes": [],
-  "github_sync": "✅ GitHub Actions 自動滾動同步（近 22 日）"
+  "github_sync": "✅ 已單次打包同步（全部更新 12 檔）"
 }

@@ -25,7 +25,7 @@
     "type": "bull",
     "sub_type": "偏多吸籌",
     "title": "📈 籌碼結構：2. 偏多吸籌／沉澱區（60～69 分）",
-    "desc": "<b>主要加分：</b>中線波段鎖碼（+9）— 全體波段分點 20 日買超 +275 張（控盤 +0.5%）且庫存站上均線、10/20 日集中度微偏多；短線動能同步加分（+4）— 5 日集中度 +4.3%。<br><b>其他因子：</b>隔日沖無灌水。",
+    "desc": "<b>主要加分：</b>中線波段吸籌（+9）— 全體波段分點 20 日買超 +275 張（控盤 +0.5%）且庫存站上均線、10/20 日集中度微偏多。<br><b>其他因子：</b>短線動能僅微偏多（+2）（5 日集中度 +4.3%），隔日沖無灌水。",
     "action": "<b>大資金穩步吸籌、尚未過熱</b>｜中線庫存與集中度逐步往大戶端靠攏。<br><b>轉折觀察：</b>若主力廣度與集中度續擴，有望轉強進入強多共振區（≥70）。",
     "badges": [
       {
@@ -34,7 +34,7 @@
         "detail": "全市場 5/10/20 日集中度同步為正（+4.3% / +1.1% / +0.1%）。"
       }
     ],
-    "conviction_score": 63,
+    "conviction_score": 61,
     "score_breakdown": {
       "base": 50,
       "trend_total": 9,
@@ -42,12 +42,12 @@
       "trend_conc": 2,
       "trend_tdcc": -1,
       "trend_inst": -1,
-      "momentum_total": 4,
-      "mom_conc_breadth": 4,
+      "momentum_total": 2,
+      "mom_conc_breadth": 2,
       "mom_credit_sbl": 0,
       "day_trade": 0,
-      "conc_breadth": 4,
-      "conc_diff": 4,
+      "conc_breadth": 2,
+      "conc_diff": 2,
       "wave_trust": 8,
       "credit_sbl": 0,
       "tdcc": -1
@@ -535,17 +535,17 @@
   },
   "swing_status": {
     "valid": true,
-    "state": "long",
-    "pos": 1,
-    "pending_action": null,
-    "has_pending": false,
-    "sidebar_dot": "🔴",
-    "badge_label": "波段持多中 +3.7%",
+    "state": "pending_long",
+    "pos": 0,
+    "pending_action": "enter_long",
+    "has_pending": true,
+    "sidebar_dot": "🔺",
+    "badge_label": "明日開盤進多",
     "badge_level": "bull",
-    "next_signal": "持有做多中（12-03進場｜未實現 +3.7%）",
+    "next_signal": "🔴 盤後觸發做多（連1日 ≥60 分｜次日開盤進場）",
     "anchor_date": "2026-12-04",
-    "entry_date": "2026-12-03",
-    "open_ret_pct": 3.69
+    "entry_date": "",
+    "open_ret_pct": null
   },
   "stock_id": "3443",
   "stock_name": "創意",
@@ -796,7 +796,7 @@
       "total_holders": 70226
     }
   ],
-  "last_updated": "2026-12-05 06:02",
+  "last_updated": "2026-12-05 10:57",
   "debug_notes": [],
-  "github_sync": "✅ GitHub Actions 自動滾動同步（近 22 日）"
+  "github_sync": "✅ 已單次打包同步（全部更新 12 檔）"
 }

@@ -25,7 +25,7 @@
     "type": "neutral",
     "sub_type": "籌碼中性",
     "title": "⚪ 籌碼結構：3. 籌碼中性／換手觀望（31～59 分）",
-    "desc": "<b>主要扣分：</b>中線波段撤離（-4）— 10/20 日集中度同步轉負；短線動能同步偏空（-4）— 5 日集中度 -8.0%。<br><b>其他因子：</b>隔日沖無灌水。",
+    "desc": "<b>力道溫和：</b>中線趨勢（-4）與短線動能（-2）多空互抵（10/20 日集中度同步轉負、5 日集中度 -8.0%）。<br><b>其他因子：</b>隔日沖無灌水。",
     "action": "<b>中性偏弱、整理觀望</b>｜多空力道大致平衡但中線波段略偏調節。<br><b>轉折觀察：</b>靜待全體波段分點重新轉買表態。",
     "badges": [
       {
@@ -34,7 +34,7 @@
         "detail": "全市場 5/10/20 日集中度同步為負（-8.0% / -2.4% / -0.6%）。"
       }
     ],
-    "conviction_score": 42,
+    "conviction_score": 44,
     "score_breakdown": {
       "base": 50,
       "trend_total": -4,
@@ -42,12 +42,12 @@
       "trend_conc": -3,
       "trend_tdcc": -1,
       "trend_inst": -1,
-      "momentum_total": -4,
-      "mom_conc_breadth": -4,
+      "momentum_total": -2,
+      "mom_conc_breadth": -2,
       "mom_credit_sbl": 0,
       "day_trade": 0,
-      "conc_breadth": -4,
-      "conc_diff": -4,
+      "conc_breadth": -2,
+      "conc_diff": -2,
       "wave_trust": 0,
       "credit_sbl": 0,
       "tdcc": -1
@@ -801,7 +801,7 @@
       "total_holders": 41481
     }
   ],
-  "last_updated": "2026-12-05 06:02",
+  "last_updated": "2026-12-05 10:58",
   "debug_notes": [],
-  "github_sync": "✅ GitHub Actions 自動滾動同步（近 22 日）"
+  "github_sync": "✅ 已單次打包同步（全部更新 12 檔）"
 }

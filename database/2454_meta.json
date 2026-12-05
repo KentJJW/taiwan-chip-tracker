@@ -25,10 +25,10 @@
     "type": "neutral",
     "sub_type": "籌碼中性",
     "title": "⚪ 籌碼結構：3. 籌碼中性／換手觀望（31～59 分）",
-    "desc": "<b>力道溫和：</b>中線趨勢（+0）與短線動能（+1）多空互抵（全體波段分點 20 日偏多承接 +3,877 張）。<br><b>其他因子：</b>隔日沖無灌水。",
+    "desc": "<b>力道溫和：</b>中線趨勢（+0）與短線動能（+0）多空互抵（全體波段分點 20 日偏多承接 +3,877 張）。<br><b>其他因子：</b>隔日沖無灌水。",
     "action": "<b>多空平衡、量縮換手</b>｜大資金尚未展現單邊波段傾向。<br><b>轉折觀察：</b>靜待全體波段分點庫存方向表態。",
     "badges": [],
-    "conviction_score": 51,
+    "conviction_score": 50,
     "score_breakdown": {
       "base": 50,
       "trend_total": 0,
@@ -36,12 +36,12 @@
       "trend_conc": -2,
       "trend_tdcc": 0,
       "trend_inst": 0,
-      "momentum_total": 1,
-      "mom_conc_breadth": 1,
+      "momentum_total": 0,
+      "mom_conc_breadth": 0,
       "mom_credit_sbl": 0,
       "day_trade": 0,
-      "conc_breadth": 1,
-      "conc_diff": 1,
+      "conc_breadth": 0,
+      "conc_diff": 0,
       "wave_trust": 2,
       "credit_sbl": 0,
       "tdcc": 0
@@ -831,7 +831,7 @@
       "total_holders": 817095
     }
   ],
-  "last_updated": "2026-12-05 06:01",
+  "last_updated": "2026-12-05 10:57",
   "debug_notes": [],
-  "github_sync": "✅ GitHub Actions 自動滾動同步（近 22 日）"
+  "github_sync": "✅ 已單次打包同步（全部更新 12 檔）"
 }

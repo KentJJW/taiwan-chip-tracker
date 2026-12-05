@@ -29,9 +29,9 @@
     "id": 5,
     "type": "bear",
     "sub_type": "波段全面發散",
-    "title": "🟢 籌碼結構：5. 波段全面發散（≤30 分｜大戶撤退）",
-    "desc": "<b>主要扣分：</b>中線波段撤離（-19）— 全體波段分點 20 日賣超 -6,488 張（控盤 -2.1%）且庫存跌破均線、10/20 日集中度同步轉負。<br><b>其他因子：</b>短線動能僅微偏空（-1），隔日沖無灌水。",
-    "action": "<b>中短線同步潰散</b>｜波段主力持續撤離且籌碼流向散戶，結構明顯不利多方。<br><b>轉折觀察：</b>須等籌碼分數回升突破空方出場線（&gt;50）與主力止賣。",
+    "title": "🟢 籌碼結構：5. 波段全面發散（中線趨勢重挫 -19｜大戶撤退）",
+    "desc": "<b>主要扣分：</b>中線波段撤離（-19）— 全體波段分點 20 日賣超 -6,488 張（控盤 -2.1%）且庫存跌破均線、10/20 日集中度同步轉負。<br><b>其他因子：</b>短線動能持平（+0），隔日沖無灌水。",
+    "action": "<b>中線走空、短線暫歇</b>｜總分 31 雖在中性區間，但中線趨勢已達重挫警戒（-19），大戶仍在撤退而非築底。<br><b>轉折觀察：</b>須等波段分點停止倒貨、庫存重返 20 日均線後再看止穩。",
     "badges": [
       {
         "label": "🌊 波段合力急撤 (20日 -2.1%)",
@@ -44,7 +44,7 @@
         "detail": "全市場 5/10/20 日集中度同步為負（-1.5% / -3.5% / -2.1%）。"
       }
     ],
-    "conviction_score": 30,
+    "conviction_score": 31,
     "score_breakdown": {
       "base": 50,
       "trend_total": -19,
@@ -52,12 +52,12 @@
       "trend_conc": -6,
       "trend_tdcc": -1,
       "trend_inst": -1,
-      "momentum_total": -1,
-      "mom_conc_breadth": -1,
+      "momentum_total": 0,
+      "mom_conc_breadth": 0,
       "mom_credit_sbl": 0,
       "day_trade": 0,
-      "conc_breadth": -1,
-      "conc_diff": -1,
+      "conc_breadth": 0,
+      "conc_diff": 0,
       "wave_trust": -12,
       "credit_sbl": 0,
       "tdcc": -1
@@ -576,12 +576,12 @@
     "pending_action": null,
     "has_pending": false,
     "sidebar_dot": "🟢",
-    "badge_label": "波段持空中 -6.7%",
+    "badge_label": "波段持空中 -4.6%",
     "badge_level": "bear",
-    "next_signal": "持有放空中（11-27進場｜未實現 -6.7%）",
+    "next_signal": "持有放空中（11-30進場｜未實現 -4.6%）",
     "anchor_date": "2026-12-04",
-    "entry_date": "2026-11-27",
-    "open_ret_pct": -6.72
+    "entry_date": "2026-11-30",
+    "open_ret_pct": -4.57
   },
   "stock_id": "3374",
   "stock_name": "精材",
@@ -926,7 +926,7 @@
       "total_holders": 63878
     }
   ],
-  "last_updated": "2026-12-05 06:01",
+  "last_updated": "2026-12-05 10:57",
   "debug_notes": [],
-  "github_sync": "✅ GitHub Actions 自動滾動同步（近 22 日）"
+  "github_sync": "✅ 已單次打包同步（全部更新 12 檔）"
 }

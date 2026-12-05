@@ -22,14 +22,14 @@
   "divergence_alert": {
     "type": "bull",
     "title": "🧲 急殺籌碼護盤（主力壓低吸籌）",
-    "desc": "當日股價回檔 -7.86%，但籌碼健康分數維持 82 分（5 日集中度維持 +9.29%）。<br>代表波段大資金逢低承接、並未隨殺盤撤退，可觀察洗盤後止穩力道。"
+    "desc": "當日股價回檔 -7.86%，但籌碼健康分數維持 80 分（5 日集中度維持 +9.29%）。<br>代表波段大資金逢低承接、並未隨殺盤撤退，可觀察洗盤後止穩力道。"
   },
   "scenario": {
     "id": 1,
     "type": "bull",
     "sub_type": "波段強多共振",
     "title": "🔥 籌碼結構：1. 波段趨勢強多共振（≥70 分）",
-    "desc": "<b>主要加分：</b>中線波段鎖碼（+28）— 全體波段分點 20 日買超 +41,879 張（控盤 +5.2%）且庫存站上均線、10/20 日集中度同步偏多；短線動能同步加分（+4）— 5 日集中度 +9.3%。<br><b>其他因子：</b>隔日沖無灌水。",
+    "desc": "<b>主要加分：</b>中線波段吸籌（+28）— 全體波段分點 20 日買超 +41,879 張（控盤 +5.2%）且庫存站上均線、10/20 日集中度同步偏多。<br><b>其他因子：</b>短線動能僅微偏多（+2）（5 日集中度 +9.3%），隔日沖無灌水。",
     "action": "<b>趨勢與動能同步點火</b>｜全體波段分點與市場集中度高度共振。<br><b>轉折觀察：</b>籌碼分數未跌破波段出場線（&lt;40）前皆維持偏多視角。",
     "badges": [
       {
@@ -48,7 +48,7 @@
         "detail": "千張大戶持股比率單週大增且總股東人數減少，歸戶籌碼強烈集中。"
       }
     ],
-    "conviction_score": 82,
+    "conviction_score": 80,
     "score_breakdown": {
       "base": 50,
       "trend_total": 28,
@@ -56,12 +56,12 @@
       "trend_conc": 8,
       "trend_tdcc": 4,
       "trend_inst": 4,
-      "momentum_total": 4,
-      "mom_conc_breadth": 4,
+      "momentum_total": 2,
+      "mom_conc_breadth": 2,
       "mom_credit_sbl": 0,
       "day_trade": 0,
-      "conc_breadth": 4,
-      "conc_diff": 4,
+      "conc_breadth": 2,
+      "conc_diff": 2,
       "wave_trust": 16,
       "credit_sbl": 0,
       "tdcc": 4
@@ -844,7 +844,7 @@
       "total_holders": 273754
     }
   ],
-  "last_updated": "2026-12-05 06:01",
+  "last_updated": "2026-12-05 10:58",
   "debug_notes": [],
-  "github_sync": "✅ GitHub Actions 自動滾動同步（近 22 日）"
+  "github_sync": "✅ 已單次打包同步（全部更新 12 檔）"
 }

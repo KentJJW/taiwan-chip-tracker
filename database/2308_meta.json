@@ -28,7 +28,7 @@
     "type": "neutral",
     "sub_type": "籌碼中性",
     "title": "⚪ 籌碼結構：3. 籌碼中性／換手觀望（31～59 分）",
-    "desc": "<b>主要扣分：</b>中線波段撤離（-11）— 全體波段分點 20 日賣超 -8,266 張（控盤 -2.0%）且庫存跌破均線、10/20 日集中度微偏空。<br><b>其他因子：</b>短線動能僅微偏多（+1），隔日沖無灌水。",
+    "desc": "<b>主要扣分：</b>中線波段撤離（-11）— 全體波段分點 20 日賣超 -8,266 張（控盤 -2.0%）且庫存跌破均線、10/20 日集中度微偏空。<br><b>其他因子：</b>短線動能持平（+0），隔日沖無灌水。",
     "action": "<b>中性偏弱、整理觀望</b>｜多空力道大致平衡但中線波段略偏調節。<br><b>轉折觀察：</b>靜待全體波段分點重新轉買表態。",
     "badges": [
       {
@@ -42,7 +42,7 @@
         "detail": "千張大戶比率上升且散戶總人數減少，確認籌碼往大戶集中。"
       }
     ],
-    "conviction_score": 40,
+    "conviction_score": 39,
     "score_breakdown": {
       "base": 50,
       "trend_total": -11,
@@ -50,12 +50,12 @@
       "trend_conc": -2,
       "trend_tdcc": 3,
       "trend_inst": 3,
-      "momentum_total": 1,
-      "mom_conc_breadth": 1,
+      "momentum_total": 0,
+      "mom_conc_breadth": 0,
       "mom_credit_sbl": 0,
       "day_trade": 0,
-      "conc_breadth": 1,
-      "conc_diff": 1,
+      "conc_breadth": 0,
+      "conc_diff": 0,
       "wave_trust": -12,
       "credit_sbl": 0,
       "tdcc": 3
@@ -892,7 +892,7 @@
       "total_holders": 725649
     }
   ],
-  "last_updated": "2026-12-05 06:01",
+  "last_updated": "2026-12-05 10:57",
   "debug_notes": [],
-  "github_sync": "✅ GitHub Actions 自動滾動同步（近 22 日）"
+  "github_sync": "✅ 已單次打包同步（全部更新 12 檔）"
 }
