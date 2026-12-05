@@ -954,8 +954,14 @@ def show_market_top10_dialog(saved_list: list):
             st.warning(msg)
         else:
             st.error(msg)
-    elif tw_today_str not in history:
-        st.info(f"ℹ️ 尚無今日（{tw_today_str}）掃描紀錄；待上市與上櫃盤後資料皆公布後可點擊「🔍 立即手動掃描」更新。")
+    else:
+        now_dlg = datetime.now(TW_TZ)
+        if now_dlg.weekday() >= 5:
+            last_fri_str = (now_dlg - timedelta(days=now_dlg.weekday() - 4)).strftime("%Y-%m-%d")
+            if last_fri_str not in history:
+                st.info(f"ℹ️ 尚無最近交易日（{last_fri_str}）掃描紀錄；可點擊「🔍 立即手動掃描」補掃最新交易日榜單。")
+        elif tw_today_str not in history:
+            st.info(f"ℹ️ 尚無今日（{tw_today_str}）掃描紀錄；待上市與上櫃盤後資料皆公布後可點擊「🔍 立即手動掃描」補掃或更新。")
 
     if not view_date or view_date not in history:
         return
