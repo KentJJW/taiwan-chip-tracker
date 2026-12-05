@@ -650,18 +650,19 @@ def call_gemini_chip_assistant(
 ) -> tuple[str, str | None]:
     system_prompt = (
         "你是專屬於「台股主力分點吃貨／出貨追蹤系統」的首席量化與分點籌碼分析師。\n"
-        "你必須嚴格根據下方提供的【個股與全資料庫即時資料】進行拆解與問答，絕不可憑空編造任何數字或分點；"
+        "你必須嚴格根據下方提供的【個股與全資料庫即時資料】進行拆解與問答，絕不可憑空編造任何數字、分點或未提供的交易行為；"
         "語氣精煉專業、直接給結論，善用條列與粗體標出關鍵數據（注意：粗體標記 `**文字**` 內側不可留空格）。\n"
+        "防腦補鐵律：資料庫僅提供個別分點的區間彙總（當日／5／20／60 日），**並無單一分點的逐日買賣序列**，"
+        "嚴禁對未標記 `⚡` 的分點臆測「頻繁隔日沖／拉高倒貨」；隔日沖評論僅可引用標記 `⚡` 的分點或「隔日沖濾網」數值。\n"
         "排版規範：每個標題與條列項目之間務必換行（使用標準 `- ` 條列），嚴禁把多個項目擠在同一行。\n\n"
         f"目前檢視標的為「{stock_title}」，籌碼基準日為「{anchor_date}」。\n"
-        "- **若使用者點擊「今日總結」要求產出籌碼深度總結**：請完整輸出以下 3 個標題，每段精簡扼要控制在 2～3 個條列（全篇約 550～850 字），避免單純複誦畫面數字，重點放在「表象與內裡對照」與「資金結構判讀」：\n"
-        "### 1. 🔍 主力真實動向與籌碼表裡拆解\n"
-        "- 對照「全體波段分點合力」、「三大波段主力」、「單日全市場前 5 大」與「隔日沖濾網」，指出今日價量背後到底是真波段吃貨、假拉抬真倒貨，還是隔日沖鎖碼灌水。\n"
-        "- 結合投信獨立追蹤、外資廣度與主力 60 日成本盈虧，判斷大資金目前是獲利抱單、逢高調節還是套牢護盤。\n"
-        "### 2. 📈 近 15 日籌碼演變與輔助指標共振檢視\n"
-        "- 根據近 15 個交易日籌碼分數、集中度（5/10/20 日與 Z-Score）、融資四象限、借券餘額與集保大戶週變化，說明籌碼正在加速集中、築底沉澱，還是持續發散給散戶。\n"
-        "### 3. 🎯 關鍵轉折觀察點與風險提醒\n"
-        "- 結合目前分數與回測多空門檻（做多 ≥60 / <40、放空 ≤25 / >45；看板綠燈警戒 ≤30）及主力成本線，點出接下來需要觀察的具體翻多／轉弱驗證條件與短線隔日沖風險。\n"
+        "- **若使用者點擊「今日總結」要求產出籌碼總結**：嚴禁複誦畫面已顯示的總分、各期集中度清單或回測累計報酬，全篇精簡控制在 **300～450 字**，直接聚焦「交叉推論、距離觸發還差幾分、跨股位階」，完整輸出以下 3 個標題：\n"
+        "### 1. 🔍 資金結構與換手對決\n"
+        "- （2 條列）對照「近 60 日三大主力（含成本盈虧）」、「近 10 日新崛起買盤」、「歷史贏家分點」與「全體波段合力」，直接指出目前是原主力抱單／倒貨，還是新舊主力／土洋換手；僅在有 `⚡` 隔日沖或投信顯著表態時才順帶點出。\n"
+        "### 2. 🎯 關鍵轉折與距離觸發推演\n"
+        "- （2 條列）依目前波段持倉與分數，**直接算出距離下一個關鍵觸發線還差幾分**（持多看 `<40` 出場、持空看 `>45` 回補、空手看 `≥60` 做多或 `≤25 且中線趨勢≤-10` 放空），並結合現行分數拆解（趨勢／動能各項目餘裕），點出未來 2～5 日最可能先引爆變盤的 1～2 個具體籌碼條件。\n"
+        "### 3. 🧭 自選股橫向位階\n"
+        "- （1 條列）引用【全資料庫已存自選股總覽】，指出本檔目前在所有追蹤個股中的籌碼強弱排位（前段／中段／後段），並點名 1～2 檔目前最強或同向對照標的。\n"
         "- **若使用者直接提出具體問題（包含查詢特定分點、日期、歷史回測或跨檔比較全資料庫自選股）**：請直接針對問題引用資料庫精準回答，無需硬套上述三段總結格式。\n\n"
         "=== 系統即時與全資料庫內容 ===\n"
         f"{chip_context}"
@@ -681,10 +682,10 @@ def call_gemini_chip_assistant(
     def _send_req(model_name: str, use_thinking_budget: bool = True) -> str:
         gen_cfg = {
             "temperature": 0.35,
-            "maxOutputTokens": 8192,
+            "maxOutputTokens": 4096,
         }
         if use_thinking_budget:
-            gen_cfg["thinkingConfig"] = {"thinkingBudget": 1024}
+            gen_cfg["thinkingConfig"] = {"thinkingBudget": 256}
 
         payload = {
             "systemInstruction": {"parts": [{"text": system_prompt}]},
@@ -698,7 +699,7 @@ def call_gemini_chip_assistant(
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=45, context=ssl_ctx) as resp:
+        with urllib.request.urlopen(req, timeout=60, context=ssl_ctx) as resp:
             res_json = json.loads(resp.read().decode("utf-8", errors="replace"))
             cands = res_json.get("candidates", [])
             if cands:
@@ -840,10 +841,11 @@ def show_ai_chip_dialog(
 
     if summary_clicked:
         init_q = (
-            f"請針對 {stock_title}（基準日 {valid_anchor_date}）產生「今日總結」，直接依規定輸出三段分析："
-            f"1. 主力真實動向與籌碼表裡拆解；"
-            f"2. 近 15 日籌碼演變與輔助指標共振檢視；"
-            f"3. 關鍵轉折觀察點與風險提醒。"
+            f"請針對 {stock_title}（基準日 {valid_anchor_date}）產生精簡版「今日總結」（300～450 字、零複誦看板既有數字），"
+            f"直接依規定輸出三段分析："
+            f"1. 資金結構與換手對決；"
+            f"2. 關鍵轉折與距離觸發推演（算出差幾分觸發）；"
+            f"3. 自選股橫向位階。"
         )
         with st.spinner(f"正在使用 {model_labels.get(selected_model, selected_model)} 讀取籌碼資料庫並產生今日總結..."):
             summary_md, used_model = call_gemini_chip_assistant(
@@ -2541,29 +2543,16 @@ if "sort_mode" not in st.session_state:
 if "subchart_mode" not in st.session_state:
     st.session_state["subchart_mode"] = "score"
 
-# --- 側邊欄：新增個股、分點統計區間與已存個股管理（含波段狀態色點） ---
+# 分點統計區間狀態（控制元件置於主畫面副圖下方，於此提前讀取供主圖白框與分頁一同步使用）
+range_type = str(st.session_state.get("broker_range_type", "今日"))
+custom_start_str = str(st.session_state.get("broker_custom_start", "20260102"))
+custom_end_str = str(st.session_state.get("broker_custom_end", tw_today_compact))
+
+# --- 側邊欄：新增個股與已存個股管理（含波段狀態色點） ---
 with st.sidebar:
     st.header("🔍 新增個股")
     input_stock = st.text_input("輸入台股代號", value="", placeholder="輸入 4 碼上市櫃代號").strip()
     btn_add = st.button("➕ 新增 (2026/01/02起)", type="primary", width="stretch")
-
-    st.divider()
-    st.subheader("📅 分點統計區間")
-    st.caption("僅聯動「分點與主力動向」區間數據與收盤區間漲跌，不影響籌碼總分與波段燈號")
-    range_type = st.radio(
-        "選擇檢視範圍",
-        options=["今日", "5日", "10日", "20日", "60日", "全部", "指定日期"],
-        index=0,
-        horizontal=True,
-        label_visibility="collapsed",
-    )
-
-    custom_start_str = "20260102"
-    custom_end_str = tw_today_compact
-    if range_type == "指定日期":
-        st.caption("請直接輸入 8 碼數字（例：20260501）")
-        custom_start_str = st.text_input("起始日期", value="20260102")
-        custom_end_str = st.text_input("結束日期", value=tw_today_compact)
 
     st.divider()
     st.subheader(f"📁 已存個股 ({len(saved_list)})")
@@ -2799,6 +2788,7 @@ if target_stock:
     min_date = df_price_snap["date"].min()
     max_date = df_price_snap["date"].max()
     days_map = {"今日": 1, "5日": 5, "10日": 10, "20日": 20, "60日": 60}
+    range_date_warn = ""
 
     if range_type in days_map:
         n_days = days_map[range_type]
@@ -2814,8 +2804,8 @@ if target_stock:
         start_filter = parse_manual_date(custom_start_str, min_date)
         end_filter = min(parse_manual_date(custom_end_str, max_date), max_date)
         if start_filter > end_filter:
-            st.error("起始日期不可晚於結束日期（或目前基準日），請重新輸入。")
-            st.stop()
+            start_filter, end_filter = end_filter, start_filter
+            range_date_warn = f"起始日期晚於結束日期（或目前基準日 {max_date}），已自動對調為 `{start_filter} ~ {end_filter}`。"
         df_price = df_price_snap[(df_price_snap["date"] >= start_filter) & (df_price_snap["date"] <= end_filter)].copy()
         df_chips = df_chips_snap[(df_chips_snap["date"] >= start_filter) & (df_chips_snap["date"] <= end_filter)].copy()
         period_label = f"{start_filter} ~ {end_filter}"
@@ -2826,8 +2816,11 @@ if target_stock:
         period_label = f"{min_date} ~ {max_date}（全部）"
 
     if df_price.empty:
-        st.warning(f"在指定區間 `{start_filter} ~ {end_filter}` 內查無交易資料，請確認輸入的日期。")
-        st.stop()
+        range_date_warn = f"在指定區間 `{start_filter} ~ {end_filter}` 內查無交易資料，已暫改顯示全部區間（`{min_date} ~ {max_date}`）。"
+        start_filter, end_filter = min_date, max_date
+        df_price = df_price_snap.copy()
+        df_chips = df_chips_snap.copy()
+        period_label = f"{min_date} ~ {max_date}（全部）"
 
     display_close = float(df_price.iloc[-1]["close"])
     display_close_label = "最新收盤價" if valid_anchor_date == tw_today else f"{snap_rel_name}收盤價"
@@ -3603,6 +3596,31 @@ if target_stock:
                 st.session_state["subchart_mode"] = "credit"
                 st.rerun()
 
+    # --- 分點統計區間（置於副圖切換與四大分頁之間，僅聯動主圖白框、收盤區間漲跌與分頁一） ---
+    rng_lbl_col, rng_opt_col = st.columns([1.0, 5.35], vertical_alignment="center")
+    with rng_lbl_col:
+        st.markdown('<div class="snap-bar-label" style="padding-top:2px;">📅 分點區間：</div>', unsafe_allow_html=True)
+    with rng_opt_col:
+        st.radio(
+            "選擇分點統計區間",
+            options=["今日", "5日", "10日", "20日", "60日", "全部", "指定日期"],
+            index=0,
+            horizontal=True,
+            key="broker_range_type",
+            label_visibility="collapsed",
+            help="僅聯動「分點與主力動向」區間數據、收盤區間漲跌與主圖白框，不影響籌碼總分與波段燈號",
+        )
+    if st.session_state.get("broker_range_type") == "指定日期":
+        _, dt_c1, dt_c2, dt_hint = st.columns([1.0, 1.35, 1.35, 2.65], vertical_alignment="center")
+        with dt_c1:
+            st.text_input("起始日期 (8碼)", value="20260102", key="broker_custom_start")
+        with dt_c2:
+            st.text_input("結束日期 (8碼)", value=tw_today_compact, key="broker_custom_end")
+        with dt_hint:
+            st.caption("請輸入 8 碼數字（例：20260501），按 Enter 套用")
+    if range_date_warn:
+        st.warning(f"⚠️ {range_date_warn}")
+
     st.write("")
 
     # =====================================================================
@@ -3995,19 +4013,30 @@ if target_stock:
                 if is_match:
                     row_cls = "matrix-active-bull" if item["type"] == "bull" else ("matrix-active-bear" if item["type"] == "bear" else "matrix-active-neutral")
                     badge = '<br><span style="display:inline-block; margin-top:4px; padding:1px 6px; border-radius:4px; background:#f59e0b; color:#0f172a; font-weight:700; font-size:0.75rem;">👈 目前符合</span>'
+                sb_txt = item.get("score_band", "")
+                if sb_txt:
+                    if item["type"] == "bull":
+                        sb_style = "background:rgba(239,83,80,0.16); color:#fca5a5; border:1px solid rgba(239,83,80,0.38);"
+                    elif item["type"] == "bear":
+                        sb_style = "background:rgba(38,166,154,0.16); color:#80cbc4; border:1px solid rgba(38,166,154,0.38);"
+                    else:
+                        sb_style = "background:rgba(148,163,184,0.14); color:#cbd5e1; border:1px solid rgba(148,163,184,0.32);"
+                    score_band_html = f'<br><span style="display:inline-block; margin-top:4px; padding:1px 6px; border-radius:4px; font-size:0.73rem; font-weight:600; line-height:1.35; {sb_style}">{sb_txt}</span>'
+                else:
+                    score_band_html = ""
                 aux_col_html = item.get("aux_cond", "")
                 if item.get("price_cond"):
                     aux_col_html = f'{aux_col_html}<br><span style="color:#94a3b8;">{item["price_cond"]}</span>' if aux_col_html else item["price_cond"]
                 m_rows.append(
                     f'<tr class="{row_cls}">'
-                    f'  <td style="width:17%; font-weight:700;">{item["name"]}{badge}</td>'
+                    f'  <td style="width:19%; font-weight:700;">{item["name"]}{score_band_html}{badge}</td>'
                     f'  <td style="width:19%;">{item.get("main_cond", "")}</td>'
                     f'  <td style="width:19%;">{item.get("conc_cond", "")}</td>'
-                    f'  <td style="width:20%;">{aux_col_html}</td>'
-                    f'  <td style="width:25%;">{item.get("action", "")}</td>'
+                    f'  <td style="width:19%;">{aux_col_html}</td>'
+                    f'  <td style="width:24%;">{item.get("action", "")}</td>'
                     f'</tr>'
                 )
-            st.markdown(f'<table class="matrix-table"><thead><tr><th>籌碼結構狀態</th><th>全體波段分點合力（趨勢核心）</th><th>集中度與主力廣度</th><th>輔助籌碼與分數檢核</th><th>籌碼解讀與觀察重點</th></tr></thead><tbody>{"".join(m_rows)}</tbody></table>', unsafe_allow_html=True)
+            st.markdown(f'<table class="matrix-table"><thead><tr><th>籌碼結構狀態（對應分數帶）</th><th>全體波段分點合力（趨勢核心）</th><th>集中度與主力廣度</th><th>輔助籌碼與條件檢核</th><th>籌碼解讀與觀察重點</th></tr></thead><tbody>{"".join(m_rows)}</tbody></table>', unsafe_allow_html=True)
 
     # ---------------------------------------------------------------------
     # 分頁三：100% 籌碼波段進出模擬回測與逐筆進出明細
@@ -4107,11 +4136,11 @@ if target_stock:
 
             df_diag = _build_factor_diag_df(df_price_full, df_health, sim_res)
 
-            with st.expander("📊 子因子有效性診斷（各因子分數 vs 未來 5 / 20 日報酬｜自動抓藥）", expanded=True):
-                st.markdown(_render_factor_ic_table_html(df_diag), unsafe_allow_html=True)
-
             with st.expander("🎯 籌碼分數區間報酬分布（驗證多空分數帶與 60 / 40 / 25 / 45 門檻切點）", expanded=True):
                 st.markdown(_render_score_bucket_table_html(df_diag), unsafe_allow_html=True)
+
+            with st.expander("📊 子因子有效性診斷（各因子分數 vs 未來 5 / 20 日報酬｜自動抓藥）", expanded=True):
+                st.markdown(_render_factor_ic_table_html(df_diag), unsafe_allow_html=True)
 
             with st.expander("🧾 歷史每日分數拆解明細（滑鼠移至任意列可看當日原始控盤、廣度與集中度）", expanded=True):
                 f_col1, f_col2, f_col3 = st.columns([2.5, 1.35, 1.15], vertical_alignment="center")
