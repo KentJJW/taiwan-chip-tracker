@@ -151,9 +151,9 @@ SCENARIO_MATRIX = [
         "id": 4,
         "type": "neutral",
         "name": "⚡ 4. 籌碼分歧／少數硬撐",
-        "main_cond": "中線趨勢（全體波段分點）與短線動能方向衝突，或當日隔日沖佔比過高（≥ 8%）",
+        "main_cond": "中線趨勢（全體波段分點）與短線動能方向衝突，或弱勢股當日隔日沖佔比過高（趨勢 ≤ 0 且 ≥ 8%）",
         "conc_cond": "5 日集中度為正但主力廣度 ≤ 40%（少數大戶硬撐、多數大戶偷跑），或外資與本土對作",
-        "aux_cond": "常見散戶融資過熱、隔日沖拉高灌水，或僅少數分點逆勢承接；不限純籌碼分數區間，達分歧條件即優先判定",
+        "aux_cond": "常見散戶融資過熱、弱勢股隔日沖拉高灌水，或僅少數分點逆勢承接；不限純籌碼分數區間，達分歧條件即優先判定",
         "action": "表面買盤與全體波段分點共識不一致，須提防單一主力撐盤失敗或隔日沖短線獲利了結。",
     },
     {
@@ -740,9 +740,9 @@ def evaluate_chip_scenario(
         2. 中線集中度 10/20日 (±10)：20日集中度 (±6) ＋ 10日集中度 (±4)
         3. TDCC 集保大戶週變化 (±4)：附 14 天過期保護
     二、短線動能面 (±20 分，佔 40%)：
-        4. 短線集中度與廣度 (±10)：5日集中度 (±4) ＋ 主力分點廣度比含外資共識 (±6)
-        5. 信用交易與情境借券 (±10)：融資四象限 (±5) ＋ 情境修正借券賣出 (±5)
-    三、當日隔日沖灌水濾網（偏多時單向扣分 0 ～ -10 分）
+        4. 短線集中度與廣度 (±6)：5日集中度 (±2) ＋ 主力分點廣度比含外資共識 (±4)
+        5. 信用交易與情境借券 (±14)：融資四象限 (±7) ＋ 情境修正借券賣出 (±7)
+    三、當日隔日沖灌水濾網：僅中線趨勢 ≤ 0 時扣分 0 ～ -10 分（中線偏多時僅亮黃色警示不扣分）
     """
     _ = (latest_close, trust_info, broker_diff_info, vol_5d, top3_5d_amount_ntd, top3_5d_float_pct)
     p = STRATEGY_PARAMS
@@ -922,23 +922,19 @@ def evaluate_chip_scenario(
     trend_score = max(-30, min(30, trend_wave_score + trend_conc_score + tdcc_score))
 
     # =========================================================
-    # 二、短線動能面 (±20 分，佔 40%)
+    # 二、短線動能面 (±20 分，佔 40%｜5日/廣度 ±6 ＋ 資/借 ±14)
     # =========================================================
     conc5_score = 0
     if c5 is not None:
         is_c5_strong_bull = (c5 >= p["conc_strong_pct"]) or (c5 > 0 and c5_z is not None and c5_z >= p["z_bull_min"])
         is_c5_strong_bear = (c5 <= -p["conc_strong_pct"]) or (c5 < 0 and c5_z is not None and c5_z <= p["z_bear_max"])
         if is_c5_strong_bull:
-            conc5_score = 4
-        elif c5 >= p["conc_mod_pct"]:
             conc5_score = 2
-        elif c5 > 0:
+        elif c5 >= p["conc_mod_pct"]:
             conc5_score = 1
         elif is_c5_strong_bear:
-            conc5_score = -4
-        elif c5 <= -p["conc_mod_pct"]:
             conc5_score = -2
-        elif c5 < 0:
+        elif c5 <= -p["conc_mod_pct"]:
             conc5_score = -1
 
     breadth_score = 0
@@ -964,28 +960,28 @@ def evaluate_chip_scenario(
 
             if c5 is not None and c5 > 0:
                 if b5_pct >= p["breadth_bull_pct"]:
-                    breadth_score += 4
+                    breadth_score += 3
                     badges.append({
                         "label": f"🧭 主力共識 ({b5_pct:.0f}%)",
                         "level": "bull",
                         "detail": f"近 5 日波段分點 {buy_5d} 買 / {sell_5d} 賣，多數大戶方向一致偏多。",
                     })
                     if has_foreign_bull:
-                        breadth_score += 2
+                        breadth_score += 1
                         badges.append({
                             "label": f"🌐 外資齊買 ({f5_buy}買/{f5_sell}賣)",
                             "level": "bull",
                             "detail": f"近 5 日外資分點共識度達 {f5_pct:.0f}%，屬外資集體同步買超。",
                         })
                     elif high_streak >= p["breadth_streak_days"]:
-                        breadth_score += 2
+                        breadth_score += 1
                         badges.append({
                             "label": f"🔥 廣度連強 {high_streak} 日",
                             "level": "bull",
                             "detail": f"追蹤波段分點已連續 {high_streak} 個交易日維持 60% 以上偏多共識。",
                         })
                 elif b5_pct <= p["breadth_hold_warn_pct"]:
-                    breadth_score -= 3
+                    breadth_score -= 2
                     few_holding_up = True
                     badges.append({
                         "label": f"⚠️ 少數主力硬撐 ({b5_pct:.0f}%)",
@@ -994,14 +990,14 @@ def evaluate_chip_scenario(
                     })
             elif c5 is not None and c5 < 0:
                 if b5_pct <= p["breadth_bear_pct"]:
-                    breadth_score -= 4
+                    breadth_score -= 3
                     badges.append({
                         "label": f"📉 主力集體撤退 ({b5_pct:.0f}%)",
                         "level": "bear",
                         "detail": f"近 5 日波段分點僅 {buy_5d} 買 / {sell_5d} 賣，搭配負集中度確認大戶全面撤離。",
                     })
                     if has_foreign_bear:
-                        breadth_score -= 2
+                        breadth_score -= 1
                         badges.append({
                             "label": f"🌐 外資齊賣 ({f5_buy}買/{f5_sell}賣)",
                             "level": "bear",
@@ -1009,17 +1005,17 @@ def evaluate_chip_scenario(
                         })
             else:
                 if b5_pct >= p["breadth_bull_pct"]:
-                    breadth_score += 3
+                    breadth_score += 2
                 elif b5_pct <= p["breadth_bear_pct"]:
-                    breadth_score -= 3
+                    breadth_score -= 2
 
-    breadth_score = max(-6, min(6, breadth_score))
-    mom_conc_breadth_score = max(-10, min(10, conc5_score + breadth_score))
+    breadth_score = max(-4, min(4, breadth_score))
+    mom_conc_breadth_score = max(-6, min(6, conc5_score + breadth_score))
 
-    # 2B. 融資四象限 (±5 分) ＋ 情境修正借券賣出 (±5 分)
+    # 2B. 融資四象限 (±7 分) ＋ 情境修正借券賣出 (±7 分)
     margin_score = 0
     margin_quadrant = 0
-    is_heavy_dt = bool((day_trade_info or {}).get("is_heavy_day_trade", False))
+    is_heavy_dt_weak = bool((day_trade_info or {}).get("is_heavy_day_trade", False)) and (trend_score <= 0)
 
     if isinstance(margin_info, dict):
         m_5d = int(margin_info.get("chg_5d", 0) or 0)
@@ -1035,9 +1031,9 @@ def evaluate_chip_scenario(
 
         if m_surge:
             dom_support = (dom_buy >= m_5d * p["margin_dom_buy_ratio"]) or (breadth_valid and b5_pct >= p["margin_quad_bull_breadth"])
-            if (c5 is not None and c5 > 0) and dom_support and (not is_heavy_dt):
+            if (c5 is not None and c5 > 0) and dom_support and (not is_heavy_dt_weak):
                 margin_quadrant = 1
-                margin_score = 3
+                margin_score = 4
                 badges.append({
                     "label": f"🔥 主力融資點火 (5日 {m_5d:+,}張)",
                     "level": "bull",
@@ -1045,7 +1041,7 @@ def evaluate_chip_scenario(
                 })
             else:
                 margin_quadrant = 2
-                margin_score = -5
+                margin_score = -7
                 badges.append({
                     "label": f"⚠️ 散戶融資過熱 (5日 {m_5d:+,}張)",
                     "level": "bear",
@@ -1054,7 +1050,7 @@ def evaluate_chip_scenario(
         elif m_drop:
             if (c5 is not None and c5 > 0) or (breadth_valid and b5_pct >= p["margin_quad_clean_breadth"]):
                 margin_quadrant = 3
-                margin_score = 5
+                margin_score = 7
                 badges.append({
                     "label": f"🧹 融資清洗 (5日 {m_5d:+,}張)",
                     "level": "bull",
@@ -1062,7 +1058,7 @@ def evaluate_chip_scenario(
                 })
             elif (c5 is not None and c5 < 0) and ((not breadth_valid) or b5_pct <= p["margin_quad_bear_breadth"]):
                 margin_quadrant = 4
-                margin_score = -3
+                margin_score = -4
                 badges.append({
                     "label": f"💨 融資退場發散 (5日 {m_5d:+,}張)",
                     "level": "bear",
@@ -1099,7 +1095,7 @@ def evaluate_chip_scenario(
                     "detail": "借券賣出餘額雖下降，但波段分點與集中度仍偏空，研判為空單順勢獲利回補（不予多方加分）。",
                 })
             else:
-                sbl_score = 5
+                sbl_score = 7
                 sbl_mode = "bull_cover"
                 badges.append({
                     "label": f"🚀 借券回補 (5日 {sbl_5d:+,}張/{sbl_pct:+.1f}%)",
@@ -1109,45 +1105,53 @@ def evaluate_chip_scenario(
         elif sbl_vol_ok and sbl_5d > 0 and (sbl_pct >= p["sbl_surge_5d_pct"] or (sbl_z is not None and sbl_z >= p["z_bull_min"])):
             sbl_mode = "bear_surge"
             if trend_wave_score >= 6 and c5 is not None and c5 > 0:
-                sbl_score = -2
+                sbl_score = -3
                 badges.append({
                     "label": f"⚡ 偏多對作借券增 (5日 {sbl_5d:+,}張)",
                     "level": "warn",
                     "detail": "波段籌碼偏多但借券空單增加，屬多空對作或避險鎖單（減輕扣分，留意軋空）。",
                 })
             else:
-                sbl_score = -5
+                sbl_score = -7
                 badges.append({
                     "label": f"🐻 借券空單加壓 (5日 {sbl_5d:+,}張/{sbl_pct:+.1f}%)",
                     "level": "bear",
                     "detail": "外資／法人借券賣出餘額顯著增加，空方放空壓力升溫。",
                 })
 
-    mom_credit_sbl_score = max(-10, min(10, margin_score + sbl_score))
+    mom_credit_sbl_score = max(-14, min(14, margin_score + sbl_score))
     momentum_score = max(-20, min(20, mom_conc_breadth_score + mom_credit_sbl_score))
 
     # =========================================================
-    # 三、當日隔日沖灌水濾網（偏多時單向扣分 0 ～ -10 分）
+    # 三、當日隔日沖灌水濾網（僅中線趨勢 ≤ 0 時扣分 0 ～ -10；中線偏多時僅亮警示不扣分）
     # =========================================================
     raw_before_dt = 50 + trend_score + momentum_score
     dt_score = 0
     dt_vol_pct = float((day_trade_info or {}).get("dt_vol_pct", 0.0) or 0.0)
     dt_buyers = (day_trade_info or {}).get("dt_buyers") or []
     is_bull_biased = (raw_before_dt > 50) or (c5 is not None and c5 > 0) or (trend_wave_score > 0)
+    has_dt_alert = is_bull_biased and (dt_vol_pct >= p["dt_today_vol_warn_pct"])
 
-    if is_bull_biased and dt_vol_pct >= p["dt_today_vol_warn_pct"]:
-        if dt_vol_pct >= p["dt_today_vol_high_pct"]:
-            dt_score = -10
-        elif dt_vol_pct >= p["dt_today_vol_mid_pct"]:
-            dt_score = -6
-        else:
-            dt_score = -3
+    if has_dt_alert:
         dt_names_txt = "、".join(dt_buyers[:3])
-        badges.append({
-            "label": f"⚡ 隔日沖介入 ({dt_vol_pct:.1f}%)",
-            "level": "warn",
-            "detail": f"當日隔日沖熱點（{dt_names_txt}）買超佔成交量 {dt_vol_pct:.1f}%，提防隔日開高倒貨賣壓。",
-        })
+        if trend_score <= 0:
+            if dt_vol_pct >= p["dt_today_vol_high_pct"]:
+                dt_score = -10
+            elif dt_vol_pct >= p["dt_today_vol_mid_pct"]:
+                dt_score = -6
+            else:
+                dt_score = -3
+            badges.append({
+                "label": f"⚡ 隔日沖介入 ({dt_vol_pct:.1f}%)",
+                "level": "warn",
+                "detail": f"中線趨勢偏弱 ({trend_score:+d}) 且當日隔日沖熱點（{dt_names_txt}）買超佔成交量 {dt_vol_pct:.1f}%，扣 {dt_score:+d} 分以提防隔日開高倒貨賣壓。",
+            })
+        else:
+            badges.append({
+                "label": f"⚡ 隔日沖介入 ({dt_vol_pct:.1f}%｜免扣)",
+                "level": "warn",
+                "detail": f"當日隔日沖熱點（{dt_names_txt}）買超佔成交量 {dt_vol_pct:.1f}%；因中線波段趨勢偏多 ({trend_score:+d})，僅作短線波動提醒、不扣籌碼總分。",
+            })
 
     conviction_score = int(max(0, min(100, raw_before_dt + dt_score)))
 
@@ -1197,9 +1201,9 @@ def evaluate_chip_scenario(
     mom_parts = []
     if few_holding_up and b5_pct is not None:
         mom_parts.append(f"主力廣度僅 {b5_pct:.0f}% 呈現少數硬撐")
-    elif breadth_score >= 4 and b5_pct is not None:
+    elif breadth_score >= 3 and b5_pct is not None:
         mom_parts.append(f"主力廣度達 {b5_pct:.0f}% 齊買")
-    elif breadth_score <= -4 and b5_pct is not None:
+    elif breadth_score <= -3 and b5_pct is not None:
         mom_parts.append(f"主力廣度僅 {b5_pct:.0f}% 集體撤退")
     elif abs(conc5_score) >= 2 and c5 is not None:
         mom_parts.append(f"5 日集中度 {c5:+.1f}%")
@@ -1218,7 +1222,12 @@ def evaluate_chip_scenario(
     elif sbl_mode == "bear_surge":
         mom_parts.append("借券空單加壓")
 
-    dt_note = f"當日隔日沖佔量 {dt_vol_pct:.1f}%（{dt_score:+d}）" if dt_score < 0 else "隔日沖無灌水"
+    if dt_score < 0:
+        dt_note = f"當日隔日沖佔量 {dt_vol_pct:.1f}%（中線趨勢 ≤ 0，{dt_score:+d}）"
+    elif has_dt_alert:
+        dt_note = f"隔日沖佔量 {dt_vol_pct:.1f}%（中線偏多免扣，僅提醒）"
+    else:
+        dt_note = "隔日沖無灌水"
 
     if heavy_dt_distortion:
         pre_dt_score = int(max(0, min(100, raw_before_dt)))
@@ -1303,7 +1312,7 @@ def evaluate_chip_scenario(
         sub_type = "籌碼分歧"
         title = "⚡ 籌碼結構：4. 籌碼分歧（趨勢動能衝突／少數硬撐）"
         if heavy_dt_distortion:
-            action = f"<b>隔日沖拉抬灌水</b>｜當日隔日沖佔量達 {dt_vol_pct:.1f}%，表面買盤缺乏波段大戶跟進。<br><b>轉折觀察：</b>須提防隔日開高倒貨賣壓。"
+            action = f"<b>弱勢隔日沖拉抬灌水</b>｜中線趨勢偏弱且當日隔日沖佔量達 {dt_vol_pct:.1f}%，表面買盤缺乏波段大戶跟進。<br><b>轉折觀察：</b>須提防隔日開高倒貨賣壓。"
         elif few_holding_up:
             action = "<b>表面集中、多數偷跑</b>｜僅少數分點撐住買盤，多數追蹤波段大戶實為調節。<br><b>轉折觀察：</b>須提防單一主力撐盤失敗後的回吐風險。"
         elif trend_score > 0 and momentum_score < 0:
