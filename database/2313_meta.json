@@ -565,7 +565,8 @@
     "next_signal": "持有做多中（11-30進場｜未實現 +12.2%）",
     "anchor_date": "2026-12-04",
     "entry_date": "2026-11-30",
-    "open_ret_pct": 12.19
+    "open_ret_pct": 12.19,
+    "thresholds": "60/40/25/45"
   },
   "stock_id": "2313",
   "stock_name": "華通",
@@ -844,7 +845,7 @@
       "total_holders": 273754
     }
   ],
-  "last_updated": "2026-12-05 10:58",
+  "last_updated": "2026-12-05 12:45",
   "debug_notes": [],
   "github_sync": "✅ 已單次打包同步（全部更新 12 檔）"
 }

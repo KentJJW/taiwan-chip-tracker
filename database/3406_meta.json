@@ -550,7 +550,8 @@
     "next_signal": "空手觀望",
     "anchor_date": "2026-12-04",
     "entry_date": "",
-    "open_ret_pct": null
+    "open_ret_pct": null,
+    "thresholds": "60/40/25/45"
   },
   "stock_id": "3406",
   "stock_name": "玉晶光",
@@ -899,7 +900,7 @@
       "total_holders": 36353
     }
   ],
-  "last_updated": "2026-12-05 10:57",
+  "last_updated": "2026-12-05 12:45",
   "debug_notes": [],
   "github_sync": "✅ 已單次打包同步（全部更新 12 檔）"
 }

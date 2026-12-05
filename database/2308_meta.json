@@ -566,12 +566,13 @@
     "pending_action": null,
     "has_pending": false,
     "sidebar_dot": "🟢",
-    "badge_label": "波段持空中 +27.0%",
+    "badge_label": "波段持空中 +24.8%",
     "badge_level": "bear",
-    "next_signal": "持有放空中（10-16進場｜未實現 +27.0%）",
+    "next_signal": "持有放空中（10-19進場｜未實現 +24.8%）",
     "anchor_date": "2026-12-04",
-    "entry_date": "2026-10-16",
-    "open_ret_pct": 27.02
+    "entry_date": "2026-10-19",
+    "open_ret_pct": 24.75,
+    "thresholds": "60/40/25/45"
   },
   "stock_id": "2308",
   "stock_name": "台達電",
@@ -892,7 +893,7 @@
       "total_holders": 725649
     }
   ],
-  "last_updated": "2026-12-05 10:57",
+  "last_updated": "2026-12-05 12:45",
   "debug_notes": [],
   "github_sync": "✅ 已單次打包同步（全部更新 12 檔）"
 }

@@ -568,7 +568,8 @@
     "next_signal": "持有放空中（08-06進場｜未實現 +33.8%）",
     "anchor_date": "2026-12-04",
     "entry_date": "2026-08-06",
-    "open_ret_pct": 33.84
+    "open_ret_pct": 33.84,
+    "thresholds": "60/40/25/45"
   },
   "stock_id": "6488",
   "stock_name": "環球晶",
@@ -909,7 +910,7 @@
       "total_holders": 179031
     }
   ],
-  "last_updated": "2026-12-05 10:57",
+  "last_updated": "2026-12-05 12:44",
   "debug_notes": [],
   "github_sync": "✅ 已單次打包同步（全部更新 12 檔）"
 }

@@ -571,17 +571,18 @@
   },
   "swing_status": {
     "valid": true,
-    "state": "short",
-    "pos": -1,
+    "state": "neutral",
+    "pos": 0,
     "pending_action": null,
     "has_pending": false,
-    "sidebar_dot": "🟢",
-    "badge_label": "波段持空中 -4.6%",
-    "badge_level": "bear",
-    "next_signal": "持有放空中（11-30進場｜未實現 -4.6%）",
+    "sidebar_dot": "⚪",
+    "badge_label": "波段空手觀望",
+    "badge_level": "info",
+    "next_signal": "空手觀望",
     "anchor_date": "2026-12-04",
-    "entry_date": "2026-11-30",
-    "open_ret_pct": -4.57
+    "entry_date": "",
+    "open_ret_pct": null,
+    "thresholds": "60/40/25/45"
   },
   "stock_id": "3374",
   "stock_name": "精材",
@@ -926,7 +927,7 @@
       "total_holders": 63878
     }
   ],
-  "last_updated": "2026-12-05 10:57",
+  "last_updated": "2026-12-05 12:45",
   "debug_notes": [],
   "github_sync": "✅ 已單次打包同步（全部更新 12 檔）"
 }
