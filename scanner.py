@@ -1010,23 +1010,24 @@ def _fill_historical_proxy_conc(
     if not pure_cols:
         return df_aux
 
-    out = df_aux.copy()
-    n_rows = len(out)
+    out = df_aux.reset_index(drop=True).copy()
+    n_rows = min(len(out), len(df_p), len(df_chips))
     if n_rows < 6:
         return out
 
-    chips_mat = df_chips[pure_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
-    vols = pd.to_numeric(df_p["volume"], errors="coerce").fillna(0.0)
+    chips_mat = df_chips.iloc[:n_rows][pure_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
+    vols = pd.to_numeric(df_p.iloc[:n_rows]["volume"], errors="coerce").fillna(0.0)
 
     for win, col_c in ((5, "conc_5d"), (10, "conc_10d"), (20, "conc_20d")):
         if col_c not in out.columns:
             out[col_c] = np.nan
         if n_rows <= win:
             continue
-        roll_c = chips_mat.rolling(win, min_periods=win).sum().to_numpy(dtype=float)
-        roll_v = vols.rolling(win, min_periods=win).sum().to_numpy(dtype=float)
+        vals = pd.to_numeric(out[col_c], errors="coerce").to_numpy(dtype=float, copy=True)
+        roll_c = chips_mat.rolling(win, min_periods=win).sum().to_numpy(dtype=float, copy=True)
+        roll_v = vols.rolling(win, min_periods=win).sum().to_numpy(dtype=float, copy=True)
         for i in range(win - 1, n_rows - 1):
-            if pd.notna(out.loc[i, col_c]):
+            if np.isfinite(vals[i]):
                 continue
             v_sum = roll_v[i]
             if not np.isfinite(v_sum) or v_sum <= 0:
@@ -1037,7 +1038,8 @@ def _fill_historical_proxy_conc(
             top_buy = float(np.sort(pos)[-15:].sum()) if pos.size else 0.0
             top_sell = float(np.sort(neg)[-15:].sum()) if neg.size else 0.0
             pct_v = (top_buy - top_sell) / v_sum * 100.0
-            out.loc[i, col_c] = round(float(np.clip(pct_v, -50.0, 50.0)), 2)
+            vals[i] = round(float(np.clip(pct_v, -50.0, 50.0)), 2)
+        out[col_c] = vals
 
     return out
 
@@ -1055,43 +1057,46 @@ def _extract_turnaround_from_health(
         "trend_chg_10d": None,
         "consec_60": 1 if today_score >= 60 else 0,
     }
-    if df_health is None or df_health.empty or "health_score" not in df_health.columns:
+    try:
+        if df_health is None or df_health.empty or "health_score" not in df_health.columns:
+            return fallback
+
+        df_v = df_health[pd.to_numeric(df_health["health_score"], errors="coerce").notna()].reset_index(drop=True)
+        if df_v.empty:
+            return fallback
+
+        scores = pd.to_numeric(df_v["health_score"], errors="coerce").to_numpy(dtype=float, copy=True)
+        trends = (
+            pd.to_numeric(df_v["trend_score"], errors="coerce").fillna(0.0).to_numpy(dtype=float, copy=True)
+            if "trend_score" in df_v.columns
+            else np.zeros(len(scores), dtype=float)
+        )
+        # 最後一日對齊 analyze_main_force (enable_zscore=False) 之精準分數
+        scores[-1] = float(today_score)
+        trends[-1] = float(today_trend)
+
+        n = len(scores)
+        score_chg_5d = int(round(scores[-1] - scores[-6])) if n >= 6 else None
+        score_chg_10d = int(round(scores[-1] - scores[-11])) if n >= 11 else None
+        trend_chg_5d = int(round(trends[-1] - trends[-6])) if n >= 6 else None
+        trend_chg_10d = int(round(trends[-1] - trends[-11])) if n >= 11 else None
+
+        consec_60 = 0
+        for sc_v in reversed(scores):
+            if sc_v >= 60.0:
+                consec_60 += 1
+            else:
+                break
+
+        return {
+            "score_chg_5d": score_chg_5d,
+            "score_chg_10d": score_chg_10d,
+            "trend_chg_5d": trend_chg_5d,
+            "trend_chg_10d": trend_chg_10d,
+            "consec_60": consec_60,
+        }
+    except Exception:
         return fallback
-
-    df_v = df_health[pd.to_numeric(df_health["health_score"], errors="coerce").notna()].reset_index(drop=True)
-    if df_v.empty:
-        return fallback
-
-    scores = pd.to_numeric(df_v["health_score"], errors="coerce").to_numpy(dtype=float)
-    trends = (
-        pd.to_numeric(df_v["trend_score"], errors="coerce").fillna(0.0).to_numpy(dtype=float)
-        if "trend_score" in df_v.columns
-        else np.zeros(len(scores), dtype=float)
-    )
-    # 最後一日對齊 analyze_main_force (enable_zscore=False) 之精準分數
-    scores[-1] = float(today_score)
-    trends[-1] = float(today_trend)
-
-    n = len(scores)
-    score_chg_5d = int(round(scores[-1] - scores[-6])) if n >= 6 else None
-    score_chg_10d = int(round(scores[-1] - scores[-11])) if n >= 11 else None
-    trend_chg_5d = int(round(trends[-1] - trends[-6])) if n >= 6 else None
-    trend_chg_10d = int(round(trends[-1] - trends[-11])) if n >= 11 else None
-
-    consec_60 = 0
-    for sc_v in reversed(scores):
-        if sc_v >= 60.0:
-            consec_60 += 1
-        else:
-            break
-
-    return {
-        "score_chg_5d": score_chg_5d,
-        "score_chg_10d": score_chg_10d,
-        "trend_chg_5d": trend_chg_5d,
-        "trend_chg_10d": trend_chg_10d,
-        "consec_60": consec_60,
-    }
 
 
 def _compute_breakout_score_and_tags(
@@ -1805,8 +1810,9 @@ def run_market_top10_scan(
             miss_b.append("上市分點／融資籌碼")
         if tpex_cands_n > 0 and tpex_ok_n == 0:
             miss_b.append("上櫃分點／融資籌碼")
-        return _no_today(f"{target_date} 尚未公布 " + ("、".join(miss_b) if miss_b else "完整籌碼明細"), target_date)
-
+        drop_diag = "、".join(f"{k}:{v}" for k, v in drop_counts.items())
+        diag_suffix = f"（診斷：{drop_diag}）" if drop_diag else ""
+        return _no_today(f"{target_date} 尚未公布 " + ("、".join(miss_b) if miss_b else "完整籌碼明細") + diag_suffix, target_date)
     # --- 5. 雙榜前 15 名候選聯集補抓 2 週 TDCC 集保大戶週變化，精修最後 ±4 分 ---
     prelim_strong = sorted(
         scored_items.values(),
