@@ -19,6 +19,16 @@
     "source": "gemini",
     "updated_at": "2026-12-05"
   },
+  "2312": {
+    "name": "金寶",
+    "tags": [
+      "消費性電子",
+      "低軌衛星"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
   "2313": {
     "name": "華通",
     "tags": [
@@ -57,6 +67,16 @@
     "source": "gemini",
     "updated_at": "2026-12-05"
   },
+  "2597": {
+    "name": "潤弘",
+    "tags": [
+      "預鑄工法",
+      "高科技廠房營建"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
   "2618": {
     "name": "長榮航",
     "tags": [
@@ -66,11 +86,31 @@
     "source": "moneydj",
     "updated_at": "2026-12-04"
   },
+  "2890": {
+    "name": "永豐金",
+    "tags": [
+      "金控旗艦",
+      "證券經紀"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
   "3029": {
     "name": "零壹",
     "tags": [
       "資訊安全",
       "雲端運算"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
+  "3147": {
+    "name": "大綜",
+    "tags": [
+      "AI伺服器",
+      "資訊整合"
     ],
     "industry": "",
     "source": "gemini",
@@ -133,6 +173,36 @@
     "source": "gemini",
     "updated_at": "2026-12-05"
   },
+  "5351": {
+    "name": "鈺創",
+    "tags": [
+      "利基型記憶體",
+      "AI晶片"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
+  "5521": {
+    "name": "工信",
+    "tags": [
+      "公共工程",
+      "營建工程"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
+  "6146": {
+    "name": "耕興",
+    "tags": [
+      "5G檢測",
+      "高頻檢測"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
   "6150": {
     "name": "撼訊",
     "tags": [
@@ -166,6 +236,26 @@
     "tags": [
       "網通IC",
       "藍牙晶片"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
+  "6670": {
+    "name": "復盛應用",
+    "tags": [
+      "高爾夫球具",
+      "運動休閒"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
+  "6829": {
+    "name": "千附精密",
+    "tags": [
+      "半導體設備零組件",
+      "軍工航太"
     ],
     "industry": "",
     "source": "gemini",

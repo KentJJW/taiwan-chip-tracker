@@ -297,34 +297,156 @@
       ]
     },
     "2026-12-04": {
-      "scan_time": "2026-12-05 22:11",
+      "scan_time": "2026-12-05 22:23",
       "market_date": "2026-12-04",
       "anchor_date": "2026-12-04",
-      "elapsed_sec": 146.7,
+      "elapsed_sec": 134.7,
       "channel_stats": {
         "twse_daily": 1084,
         "tpex_daily": 865,
         "ch_a": 40,
         "ch_a_twse": 25,
         "ch_a_tpex": 15,
-        "ch_b": 40,
-        "ch_b_twse": 25,
-        "ch_b_tpex": 15,
-        "ch_c": 25,
-        "ch_c_twse": 15,
-        "ch_c_tpex": 10,
-        "after_filter": 56,
-        "selected": 56
+        "ch_ratio": 30,
+        "ch_ratio_twse": 18,
+        "ch_ratio_tpex": 12,
+        "ch_b": 26,
+        "ch_b_twse": 16,
+        "ch_b_tpex": 10,
+        "ch_c": 20,
+        "ch_c_twse": 12,
+        "ch_c_tpex": 8,
+        "after_filter": 74,
+        "selected": 60
       },
       "diagnostics": {
-        "selected": 56,
-        "twse_ok": 33,
-        "tpex_ok": 23,
-        "yf_ok": 55,
+        "selected": 60,
+        "twse_ok": 31,
+        "tpex_ok": 29,
+        "yf_ok": 59,
+        "breakout_qualified": 31,
         "drops": {}
       },
-      "evaluated_count": 56,
+      "evaluated_count": 60,
       "top10": [
+        {
+          "code": "6146",
+          "name": "耕興",
+          "market": ".TWO",
+          "anchor_date": "2026-12-04",
+          "score": 93,
+          "trend_score": 27,
+          "trend_wave": 16,
+          "trend_conc": 10,
+          "momentum_score": 16,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 24.5,
+          "conc_20d": 13.24,
+          "wave_20d_ctrl": 15.39,
+          "wave_20d_net": 1239,
+          "close": 207.5,
+          "pct_chg": 0.97,
+          "top_buyer": "新加坡商瑞銀",
+          "sources": [
+            "法人佔量"
+          ],
+          "score_chg_5d": 26,
+          "score_chg_10d": 37,
+          "trend_chg_5d": 10,
+          "trend_chg_10d": 19,
+          "consec_60": 9,
+          "breakout_score": 82,
+          "breakout_tags": [
+            "10日趨勢+19",
+            "站穩第9日",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "5G檢測",
+            "高頻檢測"
+          ]
+        },
+        {
+          "code": "2597",
+          "name": "潤弘",
+          "market": ".TW",
+          "anchor_date": "2026-12-04",
+          "score": 89,
+          "trend_score": 30,
+          "trend_wave": 16,
+          "trend_conc": 10,
+          "momentum_score": 9,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 19.76,
+          "conc_20d": 25.5,
+          "wave_20d_ctrl": 25.7,
+          "wave_20d_net": 4182,
+          "close": 199.0,
+          "pct_chg": -1.24,
+          "top_buyer": "美商高盛",
+          "sources": [
+            "法人佔量"
+          ],
+          "score_chg_5d": 4,
+          "score_chg_10d": 11,
+          "trend_chg_5d": 4,
+          "trend_chg_10d": 4,
+          "consec_60": 33,
+          "breakout_score": 34,
+          "breakout_tags": [
+            "動能點火"
+          ],
+          "concepts": [
+            "預鑄工法",
+            "高科技廠房營建"
+          ]
+        },
+        {
+          "code": "6670",
+          "name": "復盛應用",
+          "market": ".TW",
+          "anchor_date": "2026-12-04",
+          "score": 88,
+          "trend_score": 29,
+          "trend_wave": 16,
+          "trend_conc": 10,
+          "momentum_score": 9,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 13.69,
+          "conc_20d": 11.66,
+          "wave_20d_ctrl": 12.71,
+          "wave_20d_net": 701,
+          "close": 279.5,
+          "pct_chg": -0.36,
+          "top_buyer": "國票-和平",
+          "sources": [
+            "法人佔量"
+          ],
+          "score_chg_5d": 5,
+          "score_chg_10d": 6,
+          "trend_chg_5d": 5,
+          "trend_chg_10d": 9,
+          "consec_60": 14,
+          "breakout_score": 59,
+          "breakout_tags": [
+            "10日轉強+9",
+            "5D集中加速",
+            "動能點火"
+          ],
+          "concepts": [
+            "高爾夫球具",
+            "運動休閒"
+          ]
+        },
         {
           "code": "3293",
           "name": "鈊象",
@@ -332,6 +454,8 @@
           "anchor_date": "2026-12-04",
           "score": 85,
           "trend_score": 30,
+          "trend_wave": 16,
+          "trend_conc": 10,
           "momentum_score": 5,
           "day_trade_score": 0,
           "scenario_id": 1,
@@ -347,9 +471,57 @@
           "sources": [
             "主力5日"
           ],
+          "score_chg_5d": 8,
+          "score_chg_10d": 7,
+          "trend_chg_5d": 4,
+          "trend_chg_10d": 4,
+          "consec_60": 47,
+          "breakout_score": 37,
+          "breakout_tags": [
+            "5D集中加速",
+            "動能點火"
+          ],
           "concepts": [
             "遊戲手遊",
             "博弈遊戲"
+          ]
+        },
+        {
+          "code": "5521",
+          "name": "工信",
+          "market": ".TW",
+          "anchor_date": "2026-12-04",
+          "score": 84,
+          "trend_score": 30,
+          "trend_wave": 16,
+          "trend_conc": 10,
+          "momentum_score": 4,
+          "day_trade_score": 0,
+          "scenario_id": 4,
+          "scenario_type": "neutral",
+          "sub_type": "籌碼分歧",
+          "conc_5d": 15.65,
+          "conc_20d": 19.04,
+          "wave_20d_ctrl": 21.68,
+          "wave_20d_net": 9635,
+          "close": 11.4,
+          "pct_chg": 0.0,
+          "top_buyer": "福邦證券",
+          "sources": [
+            "法人佔量"
+          ],
+          "score_chg_5d": 6,
+          "score_chg_10d": 2,
+          "trend_chg_5d": 4,
+          "trend_chg_10d": 4,
+          "consec_60": 59,
+          "breakout_score": 28,
+          "breakout_tags": [
+            "動能點火"
+          ],
+          "concepts": [
+            "公共工程",
+            "營建工程"
           ]
         },
         {
@@ -359,6 +531,8 @@
           "anchor_date": "2026-12-04",
           "score": 83,
           "trend_score": 27,
+          "trend_wave": 16,
+          "trend_conc": 8,
           "momentum_score": 6,
           "day_trade_score": 0,
           "scenario_id": 1,
@@ -373,8 +547,18 @@
           "top_buyer": "台灣摩根士丹利",
           "sources": [
             "主力5日",
-            "法人金額",
-            "收紅量值"
+            "法人金額"
+          ],
+          "score_chg_5d": 28,
+          "score_chg_10d": 10,
+          "trend_chg_5d": 20,
+          "trend_chg_10d": 9,
+          "consec_60": 5,
+          "breakout_score": 78,
+          "breakout_tags": [
+            "5日趨勢+20",
+            "站穩第5日",
+            "5D集中加速"
           ],
           "concepts": [
             "資訊安全",
@@ -388,6 +572,8 @@
           "anchor_date": "2026-12-04",
           "score": 82,
           "trend_score": 30,
+          "trend_wave": 16,
+          "trend_conc": 10,
           "momentum_score": 2,
           "day_trade_score": 0,
           "scenario_id": 1,
@@ -404,36 +590,19 @@
             "法人金額",
             "收紅量值"
           ],
-          "concepts": [
-            "機器人概念",
-            "自動化設備"
-          ]
-        },
-        {
-          "code": "2464",
-          "name": "盟立",
-          "market": ".TW",
-          "anchor_date": "2026-12-04",
-          "score": 81,
-          "trend_score": 22,
-          "momentum_score": 9,
-          "day_trade_score": 0,
-          "scenario_id": 1,
-          "scenario_type": "bull",
-          "sub_type": "波段強多共振",
-          "conc_5d": 8.85,
-          "conc_20d": 4.75,
-          "wave_20d_ctrl": 4.53,
-          "wave_20d_net": 7292,
-          "close": 179.0,
-          "pct_chg": -0.56,
-          "top_buyer": "摩根大通",
-          "sources": [
-            "主力5日",
-            "法人金額"
+          "score_chg_5d": 18,
+          "score_chg_10d": 32,
+          "trend_chg_5d": 24,
+          "trend_chg_10d": 30,
+          "consec_60": 6,
+          "breakout_score": 78,
+          "breakout_tags": [
+            "10日趨勢+30",
+            "站穩第6日",
+            "5D集中加速"
           ],
           "concepts": [
-            "CoWoS概念",
+            "機器人概念",
             "自動化設備"
           ]
         },
@@ -444,6 +613,8 @@
           "anchor_date": "2026-12-04",
           "score": 80,
           "trend_score": 27,
+          "trend_wave": 16,
+          "trend_conc": 10,
           "momentum_score": 3,
           "day_trade_score": 0,
           "scenario_id": 4,
@@ -459,6 +630,13 @@
           "sources": [
             "主力5日"
           ],
+          "score_chg_5d": 7,
+          "score_chg_10d": 3,
+          "trend_chg_5d": 3,
+          "trend_chg_10d": 3,
+          "consec_60": 23,
+          "breakout_score": 22,
+          "breakout_tags": [],
           "concepts": [
             "扣件螺絲",
             "美國概念股"
@@ -471,6 +649,8 @@
           "anchor_date": "2026-12-04",
           "score": 79,
           "trend_score": 28,
+          "trend_wave": 16,
+          "trend_conc": 8,
           "momentum_score": 1,
           "day_trade_score": 0,
           "scenario_id": 1,
@@ -486,37 +666,18 @@
           "sources": [
             "主力5日"
           ],
+          "score_chg_5d": 4,
+          "score_chg_10d": 1,
+          "trend_chg_5d": 2,
+          "trend_chg_10d": 2,
+          "consec_60": 44,
+          "breakout_score": 37,
+          "breakout_tags": [
+            "5D集中加速"
+          ],
           "concepts": [
             "綠能環保",
             "統包工程"
-          ]
-        },
-        {
-          "code": "6150",
-          "name": "撼訊",
-          "market": ".TWO",
-          "anchor_date": "2026-12-04",
-          "score": 79,
-          "trend_score": 28,
-          "momentum_score": 1,
-          "day_trade_score": 0,
-          "scenario_id": 1,
-          "scenario_type": "bull",
-          "sub_type": "波段強多共振",
-          "conc_5d": 8.76,
-          "conc_20d": 5.88,
-          "wave_20d_ctrl": 5.55,
-          "wave_20d_net": 3298,
-          "close": 86.1,
-          "pct_chg": 3.86,
-          "top_buyer": "美商高盛",
-          "sources": [
-            "主力5日",
-            "收紅量值"
-          ],
-          "concepts": [
-            "顯卡",
-            "板卡"
           ]
         },
         {
@@ -526,6 +687,8 @@
           "anchor_date": "2026-12-04",
           "score": 79,
           "trend_score": 25,
+          "trend_wave": 16,
+          "trend_conc": 8,
           "momentum_score": 4,
           "day_trade_score": 0,
           "scenario_id": 4,
@@ -539,14 +702,26 @@
           "pct_chg": 3.28,
           "top_buyer": "台灣摩根士丹利",
           "sources": [
-            "法人金額",
             "收紅量值"
+          ],
+          "score_chg_5d": 18,
+          "score_chg_10d": 9,
+          "trend_chg_5d": 14,
+          "trend_chg_10d": 5,
+          "consec_60": 18,
+          "breakout_score": 64,
+          "breakout_tags": [
+            "5日趨勢+14",
+            "5D集中加速",
+            "動能點火"
           ],
           "concepts": [
             "網通IC",
             "藍牙晶片"
           ]
-        },
+        }
+      ],
+      "breakout_top10": [
         {
           "code": "3661",
           "name": "世芯-KY",
@@ -554,6 +729,8 @@
           "anchor_date": "2026-12-04",
           "score": 79,
           "trend_score": 23,
+          "trend_wave": 14,
+          "trend_conc": 8,
           "momentum_score": 6,
           "day_trade_score": 0,
           "scenario_id": 1,
@@ -570,36 +747,384 @@
             "法人金額",
             "收紅量值"
           ],
+          "score_chg_5d": 20,
+          "score_chg_10d": 14,
+          "trend_chg_5d": 13,
+          "trend_chg_10d": 8,
+          "consec_60": 5,
+          "breakout_score": 90,
+          "breakout_tags": [
+            "5日趨勢+13",
+            "站穩第5日",
+            "5D集中加速"
+          ],
           "concepts": [
             "ASIC設計",
             "矽智財IP"
           ]
         },
         {
-          "code": "2353",
-          "name": "宏碁",
+          "code": "3147",
+          "name": "大綜",
+          "market": ".TWO",
+          "anchor_date": "2026-12-04",
+          "score": 73,
+          "trend_score": 19,
+          "trend_wave": 12,
+          "trend_conc": 6,
+          "momentum_score": 4,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 6.55,
+          "conc_20d": 2.04,
+          "wave_20d_ctrl": 3.3,
+          "wave_20d_net": 1028,
+          "close": 304.0,
+          "pct_chg": 1.67,
+          "top_buyer": "台灣摩根士丹利",
+          "sources": [
+            "收紅量值"
+          ],
+          "score_chg_5d": 21,
+          "score_chg_10d": 5,
+          "trend_chg_5d": 8,
+          "trend_chg_10d": 1,
+          "consec_60": 5,
+          "breakout_score": 87,
+          "breakout_tags": [
+            "5日轉強+8",
+            "站穩第5日",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "AI伺服器",
+            "資訊整合"
+          ]
+        },
+        {
+          "code": "6146",
+          "name": "耕興",
+          "market": ".TWO",
+          "anchor_date": "2026-12-04",
+          "score": 93,
+          "trend_score": 27,
+          "trend_wave": 16,
+          "trend_conc": 10,
+          "momentum_score": 16,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 24.5,
+          "conc_20d": 13.24,
+          "wave_20d_ctrl": 15.39,
+          "wave_20d_net": 1239,
+          "close": 207.5,
+          "pct_chg": 0.97,
+          "top_buyer": "新加坡商瑞銀",
+          "sources": [
+            "法人佔量"
+          ],
+          "score_chg_5d": 26,
+          "score_chg_10d": 37,
+          "trend_chg_5d": 10,
+          "trend_chg_10d": 19,
+          "consec_60": 9,
+          "breakout_score": 82,
+          "breakout_tags": [
+            "10日趨勢+19",
+            "站穩第9日",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "5G檢測",
+            "高頻檢測"
+          ]
+        },
+        {
+          "code": "2312",
+          "name": "金寶",
           "market": ".TW",
           "anchor_date": "2026-12-04",
-          "score": 78,
-          "trend_score": 28,
-          "momentum_score": 0,
+          "score": 71,
+          "trend_score": 19,
+          "trend_wave": 8,
+          "trend_conc": 8,
+          "momentum_score": 2,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 18.94,
+          "conc_20d": 4.59,
+          "wave_20d_ctrl": 3.67,
+          "wave_20d_net": 8693,
+          "close": 28.5,
+          "pct_chg": 9.83,
+          "top_buyer": "凱基-城中",
+          "sources": [
+            "主力5日"
+          ],
+          "score_chg_5d": 44,
+          "score_chg_10d": 50,
+          "trend_chg_5d": 41,
+          "trend_chg_10d": 43,
+          "consec_60": 1,
+          "breakout_score": 82,
+          "breakout_tags": [
+            "10日趨勢+43",
+            "剛破60線",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "消費性電子",
+            "低軌衛星"
+          ]
+        },
+        {
+          "code": "5351",
+          "name": "鈺創",
+          "market": ".TWO",
+          "anchor_date": "2026-12-04",
+          "score": 65,
+          "trend_score": 14,
+          "trend_wave": 8,
+          "trend_conc": 3,
+          "momentum_score": 1,
+          "day_trade_score": 0,
+          "scenario_id": 2,
+          "scenario_type": "bull",
+          "sub_type": "偏多吸籌",
+          "conc_5d": 6.9,
+          "conc_20d": 1.68,
+          "wave_20d_ctrl": 2.57,
+          "wave_20d_net": 5486,
+          "close": 97.1,
+          "pct_chg": -2.51,
+          "top_buyer": "國票-北高雄",
+          "sources": [
+            "主力5日"
+          ],
+          "score_chg_5d": 16,
+          "score_chg_10d": -7,
+          "trend_chg_5d": 15,
+          "trend_chg_10d": 5,
+          "consec_60": 3,
+          "breakout_score": 82,
+          "breakout_tags": [
+            "5日趨勢+15",
+            "站穩第3日",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "利基型記憶體",
+            "AI晶片"
+          ]
+        },
+        {
+          "code": "3029",
+          "name": "零壹",
+          "market": ".TW",
+          "anchor_date": "2026-12-04",
+          "score": 83,
+          "trend_score": 27,
+          "trend_wave": 16,
+          "trend_conc": 8,
+          "momentum_score": 6,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 15.93,
+          "conc_20d": 5.62,
+          "wave_20d_ctrl": 5.66,
+          "wave_20d_net": 6567,
+          "close": 151.5,
+          "pct_chg": 9.78,
+          "top_buyer": "台灣摩根士丹利",
+          "sources": [
+            "主力5日",
+            "法人金額"
+          ],
+          "score_chg_5d": 28,
+          "score_chg_10d": 10,
+          "trend_chg_5d": 20,
+          "trend_chg_10d": 9,
+          "consec_60": 5,
+          "breakout_score": 78,
+          "breakout_tags": [
+            "5日趨勢+20",
+            "站穩第5日",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "資訊安全",
+            "雲端運算"
+          ]
+        },
+        {
+          "code": "4576",
+          "name": "大銀微系統",
+          "market": ".TW",
+          "anchor_date": "2026-12-04",
+          "score": 82,
+          "trend_score": 30,
+          "trend_wave": 16,
+          "trend_conc": 10,
+          "momentum_score": 2,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 14.42,
+          "conc_20d": 8.25,
+          "wave_20d_ctrl": 8.16,
+          "wave_20d_net": 4427,
+          "close": 237.0,
+          "pct_chg": 3.95,
+          "top_buyer": "台灣摩根士丹利",
+          "sources": [
+            "法人金額",
+            "收紅量值"
+          ],
+          "score_chg_5d": 18,
+          "score_chg_10d": 32,
+          "trend_chg_5d": 24,
+          "trend_chg_10d": 30,
+          "consec_60": 6,
+          "breakout_score": 78,
+          "breakout_tags": [
+            "10日趨勢+30",
+            "站穩第6日",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "機器人概念",
+            "自動化設備"
+          ]
+        },
+        {
+          "code": "6526",
+          "name": "達發",
+          "market": ".TW",
+          "anchor_date": "2026-12-04",
+          "score": 79,
+          "trend_score": 25,
+          "trend_wave": 16,
+          "trend_conc": 8,
+          "momentum_score": 4,
           "day_trade_score": 0,
           "scenario_id": 4,
           "scenario_type": "neutral",
           "sub_type": "籌碼分歧",
-          "conc_5d": 12.86,
-          "conc_20d": 6.75,
-          "wave_20d_ctrl": 7.59,
-          "wave_20d_net": 24224,
-          "close": 28.3,
-          "pct_chg": -2.58,
-          "top_buyer": "美商高盛",
+          "conc_5d": 11.03,
+          "conc_20d": 5.59,
+          "wave_20d_ctrl": 6.09,
+          "wave_20d_net": 1535,
+          "close": 755.0,
+          "pct_chg": 3.28,
+          "top_buyer": "台灣摩根士丹利",
           "sources": [
-            "主力5日"
+            "收紅量值"
+          ],
+          "score_chg_5d": 18,
+          "score_chg_10d": 9,
+          "trend_chg_5d": 14,
+          "trend_chg_10d": 5,
+          "consec_60": 18,
+          "breakout_score": 64,
+          "breakout_tags": [
+            "5日趨勢+14",
+            "5D集中加速",
+            "動能點火"
           ],
           "concepts": [
-            "AI PC",
-            "品牌筆電"
+            "網通IC",
+            "藍牙晶片"
+          ]
+        },
+        {
+          "code": "6829",
+          "name": "千附精密",
+          "market": ".TWO",
+          "anchor_date": "2026-12-04",
+          "score": 63,
+          "trend_score": 14,
+          "trend_wave": 6,
+          "trend_conc": 8,
+          "momentum_score": -1,
+          "day_trade_score": 0,
+          "scenario_id": 4,
+          "scenario_type": "neutral",
+          "sub_type": "籌碼分歧",
+          "conc_5d": 7.99,
+          "conc_20d": 2.57,
+          "wave_20d_ctrl": 3.16,
+          "wave_20d_net": 209,
+          "close": 177.5,
+          "pct_chg": 9.91,
+          "top_buyer": "第一金-中壢",
+          "sources": [
+            "法人佔量"
+          ],
+          "score_chg_5d": 16,
+          "score_chg_10d": 16,
+          "trend_chg_5d": 17,
+          "trend_chg_10d": 23,
+          "consec_60": 1,
+          "breakout_score": 64,
+          "breakout_tags": [
+            "10日趨勢+23",
+            "剛破60線",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "半導體設備零組件",
+            "軍工航太"
+          ]
+        },
+        {
+          "code": "2890",
+          "name": "永豐金",
+          "market": ".TW",
+          "anchor_date": "2026-12-04",
+          "score": 66,
+          "trend_score": 17,
+          "trend_wave": 12,
+          "trend_conc": 5,
+          "momentum_score": -1,
+          "day_trade_score": 0,
+          "scenario_id": 4,
+          "scenario_type": "neutral",
+          "sub_type": "籌碼分歧",
+          "conc_5d": 6.25,
+          "conc_20d": 3.1,
+          "wave_20d_ctrl": 3.53,
+          "wave_20d_net": 50071,
+          "close": 40.0,
+          "pct_chg": 2.56,
+          "top_buyer": "元大證券",
+          "sources": [
+            "主力5日",
+            "法人佔量",
+            "法人金額",
+            "收紅量值"
+          ],
+          "score_chg_5d": 8,
+          "score_chg_10d": -10,
+          "trend_chg_5d": 3,
+          "trend_chg_10d": -7,
+          "consec_60": 3,
+          "breakout_score": 63,
+          "breakout_tags": [
+            "站穩第3日",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "金控旗艦",
+            "證券經紀"
           ]
         }
       ]
