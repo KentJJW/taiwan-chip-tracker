@@ -45,6 +45,7 @@ os.makedirs(DB_DIR, exist_ok=True)
 ORDER_FILE = os.path.join(DB_DIR, "stock_order.json")
 START_DATE_FIXED = "2026-01-02"
 MAX_TRACKED_BROKERS = 45
+SCORE_MODEL_VERSION = "v2.1_dt_trend0_mom6_14"
 
 GEMINI_MODEL_OPTIONS = [
     ("Gemini 3.8 Flash", "gemini-3.8-flash"),
@@ -1385,8 +1386,8 @@ def check_chip_completeness(
     anchor_date: str | None = None,
 ) -> dict:
     """
-    檢核指定基準日 (anchor_date) 的日頻籌碼是否齊全：
-    - 必備計分項：主力分點明細、5日集中度（交易日滿 5 天時）、融資融券、借券賣出
+    檢核指定基準日 (anchor_date) 的日頻籌碼是否齊全（與 compute_daily_health_scores 口徑一致）：
+    - 必備計分項：主力分點明細、5日集中度（交易日滿 5 天時），以及近 3 個交易日之融資融券與借券賣出
     - 獨立追蹤項：投信 (has_trust，優先信任 _aux.csv 的 trust_published 旗標，避免分點已出但投信缺抓時誤判為 0 張)
     """
     if df_price_full is None or df_price_full.empty:
@@ -1419,6 +1420,7 @@ def check_chip_completeness(
 
     actual_dt = str(df_p_sub["date"].iloc[-1])
     today_vol = float(pd.to_numeric(df_p_sub["volume"].iloc[-1], errors="coerce") or 0.0) if "volume" in df_p_sub.columns else 1.0
+    is_recent_day = (len(df_p_sub) - 1) >= (len(df_p) - 3)
 
     has_broker = False
     trust_net_today = 0.0
@@ -1452,12 +1454,12 @@ def check_chip_completeness(
             else:
                 has_conc5 = False
 
-        if "margin_bal" in df_a_dedup.columns:
+        if is_recent_day and "margin_bal" in df_a_dedup.columns:
             s_m_all = pd.to_numeric(df_a_dedup["margin_bal"], errors="coerce")
             if s_m_all.notna().any():
                 has_margin = (not row_a.empty) and pd.notna(pd.to_numeric(row_a["margin_bal"].iloc[-1], errors="coerce"))
 
-        if "sbl_bal" in df_a_dedup.columns:
+        if is_recent_day and "sbl_bal" in df_a_dedup.columns:
             s_sbl_all = pd.to_numeric(df_a_dedup["sbl_bal"], errors="coerce")
             if s_sbl_all.notna().any():
                 has_sbl = (not row_a.empty) and pd.notna(pd.to_numeric(row_a["sbl_bal"].iloc[-1], errors="coerce"))
@@ -2687,7 +2689,12 @@ def delete_stock_database(stock_id: str) -> tuple[bool, str]:
     return True, f"已刪除 {stock_id}"
 
 
-def update_stock_database(stock_id: str, incremental_days: int = None, sync_github: bool = True) -> bool:
+def update_stock_database(
+    stock_id: str,
+    incremental_days: int = None,
+    sync_github: bool = True,
+    github_sync_label: str | None = None,
+) -> bool:
     """
     更新指定個股資料並存檔至 database/：
     - incremental_days=None（新增個股）：從 2026-01-02 至今全年度建檔
@@ -3098,6 +3105,7 @@ def update_stock_database(stock_id: str, incremental_days: int = None, sync_gith
     except Exception:
         meta["swing_status"] = extract_swing_status(None)
 
+    meta["score_model_version"] = SCORE_MODEL_VERSION
     meta["stock_id"] = stock_id
     meta["stock_name"] = stock_name
     meta["ticker_suffix"] = active_suffix or ""
@@ -3140,7 +3148,7 @@ def update_stock_database(stock_id: str, incremental_days: int = None, sync_gith
             with open(meta_path, "w", encoding="utf-8") as f:
                 json.dump(meta, f, ensure_ascii=False, indent=2)
     else:
-        meta["github_sync"] = "✅ 本地已更新（等待批次打包同步）"
+        meta["github_sync"] = github_sync_label or "✅ 本地已更新（等待批次打包同步）"
         with open(meta_path, "w", encoding="utf-8") as f:
             json.dump(meta, f, ensure_ascii=False, indent=2)
 
