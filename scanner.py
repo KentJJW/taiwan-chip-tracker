@@ -1112,8 +1112,9 @@ def _compute_breakout_score_and_tags(
 ) -> tuple[int, list[str]]:
     """
     100% 純籌碼「起漲轉折分數 (0~100)」（不設均線乖離上限，經 10 檔實證回測校正）：
-    - 入榜門檻：籌碼總分 >= 60、波段合力 >= +6、中線趨勢 >= +10（若趨勢 +8~+9 須搭配近 5/10 日趨勢大翻多 >= +8）
-    - 四大計分：籌碼黃金位階(30) ＋ 中線翻多斜率(30) ＋ 站穩起漲第 3~10 日新鮮度(20) ＋ 籌碼紮實與短線加速(20)
+    - 入榜門檻：籌碼總分嚴格鎖定 60～72（>72 交由強勢鎖碼榜承接）、波段合力 >= +6、
+      中線趨勢 >= +10（若趨勢 +8~+9 須搭配近 5/10 日趨勢大翻多 >= +8）
+    - 四大計分：黃金起漲位階(30) ＋ 中線翻多斜率(30) ＋ 站穩起漲第 3~10 日新鮮度(20) ＋ 籌碼紮實與短線加速(20)
     """
     ta = turnaround or {}
     t5 = ta.get("trend_chg_5d")
@@ -1136,21 +1137,14 @@ def _compute_breakout_score_and_tags(
 
     s_delta10 = int(s10) if s10 is not None else (int(s5) if s5 is not None else 0)
 
-    # 入榜防呆：擋掉 58~64 靠短線動能硬拱、無波段中線支撐的假突破
-    if score < 60 or wave_score < 6 or trend_score < 8 or (trend_score < 10 and t_delta < 8):
+    # 入榜防呆：嚴格鎖定 60～72 分（>72 交給強勢鎖碼榜），並擋掉 60～64 靠短線動能硬拱的假突破
+    if score < 60 or score > 72 or wave_score < 6 or trend_score < 8 or (trend_score < 10 and t_delta < 8):
         return 0, []
 
     tags: list[str] = []
 
-    # 1. 籌碼黃金位階 (30 分)：65~76 最甜，>=80 降權防老高分股霸榜
-    if 65 <= score <= 76:
-        sc = 30
-    elif 77 <= score <= 79:
-        sc = 24
-    elif 60 <= score <= 64:
-        sc = 14
-    else:  # >= 80
-        sc = 12
+    # 1. 黃金起漲位階 (30 分)：65~72 為第一波起漲加速甜蜜帶，60~64 須靠下方翻多斜率補分
+    sc = 30 if 65 <= score <= 72 else 14
 
     # 2. 中線趨勢翻多斜率 (30 分)
     if t_delta >= 12:
