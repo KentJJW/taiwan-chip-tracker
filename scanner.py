@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import numpy as np
 import pandas as pd
+import requests
 import yfinance as yf
 from bs4 import BeautifulSoup
 
@@ -192,7 +193,6 @@ def _refine_concepts_with_gemini(api_key: str, profiles: list[dict]) -> dict[str
         "清單：\n" + "\n".join(lines)
     )
 
-    sess = _get_thread_session()
     for model_name in CONCEPT_GEMINI_MODELS:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
         for cfg_mode in ("json_no_think", "plain"):
@@ -205,7 +205,7 @@ def _refine_concepts_with_gemini(api_key: str, profiles: list[dict]) -> dict[str
                 "generationConfig": gen_cfg,
             }
             try:
-                resp = sess.post(url, json=payload, timeout=25, verify=False)
+                resp = requests.post(url, json=payload, timeout=25)
                 if resp.status_code == 400 and cfg_mode == "json_no_think":
                     continue
                 if resp.status_code != 200:
@@ -429,6 +429,9 @@ def _fetch_twse_daily_all(target_today: str) -> tuple[str, dict[str, dict]]:
             continue
         ymd = dt_obj.strftime("%Y%m%d")
         ad_dt = dt_obj.strftime("%Y-%m-%d")
+        # STOCK_DAY_ALL 若已取得不舊於此交易日的有效報價，直接沿用，避免週末或補掃多打 MI_INDEX 覆蓋
+        if out and market_date and ad_dt <= market_date:
+            return market_date, out
         try:
             url_mi = f"https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date={ymd}&type=ALLBUT0999&response=json"
             resp = session.get(url_mi, timeout=15, verify=False)
@@ -1099,7 +1102,7 @@ def _evaluate_candidate_strict_today(
     mirror: str,
     backup_mirror: str,
 ) -> tuple[dict | None, dict | None, str]:
-    """嚴格針對今日（target_date）執行原版 100 分精算（採 enable_zscore=False 與全榜統一公平口徑），不回退昨日冒充今日"""
+    """嚴格針對目標交易日（target_date）執行原版 100 分精算（採 enable_zscore=False 與全榜統一公平口徑），不回退昨日冒充今日"""
     code = cand["code"]
     name = cand["name"]
     market = cand["market"]
@@ -1133,7 +1136,7 @@ def _evaluate_candidate_strict_today(
         return None, None, "no_brokers"
 
     df_chips = df_p[["date"]].copy()
-    with ThreadPoolExecutor(max_workers=4) as ex:
+    with ThreadPoolExecutor(max_workers=3) as ex:
         # 子執行緒不傳入父層 session，改傳 None 讓各 worker 各自使用 Thread-Local Session
         f_margin = ex.submit(_fetch_margin_moneydj_fallback, None, code, start_dt, end_dt, active_mirror)
         fmap_b = {
@@ -1155,7 +1158,7 @@ def _evaluate_candidate_strict_today(
         return None, None, "no_brokers"
     df_chips[pure_cols] = df_chips[pure_cols].fillna(0.0)
 
-    # 嚴格檢核今日分點與融資是否已公布
+    # 嚴格檢核目標交易日分點與融資是否已公布
     today_abs = float(df_chips[pure_cols].iloc[-1].abs().sum())
     if today_abs <= 0 and float(df_p["volume"].iloc[-1]) > 0:
         return None, None, "no_today_broker"
@@ -1431,7 +1434,7 @@ def run_market_top10_scan(
     done_cnt = 0
     _emit(0.28, f"第二關：開始精算 {len(fetch_cands)} 檔候選股分點籌碼與集中度（基準日 {target_date}）...")
 
-    with ThreadPoolExecutor(max_workers=2) as ex:
+    with ThreadPoolExecutor(max_workers=4) as ex:
         fmap = {}
         for idx, cand in enumerate(fetch_cands):
             mkt = cand["market"]
