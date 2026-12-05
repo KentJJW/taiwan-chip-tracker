@@ -1210,7 +1210,8 @@ def run_market_top10_scan(
 ) -> dict:
     """
     純市場兩階段漏斗掃描（保留最近 20 個交易日歷史）：
-    - 若上市或上櫃其中任一邊尚無今日完整盤後資料，直接回傳 status='no_today_data'，不覆蓋歷史紀錄
+    - 自動鎖定上市與上櫃最新共同交易日 (target_date)，支援週末／隔日補掃前一交易日
+    - 若上市與上櫃最新日期尚未同步，或該交易日籌碼尚未完整公布，回傳 status='no_today_data' 不覆蓋歷史
     """
     t0 = time.time()
     now_tw = _get_tw_now()
@@ -1220,41 +1221,56 @@ def run_market_top10_scan(
         if callable(progress_cb):
             progress_cb(min(1.0, max(0.0, pct)), msg)
 
-    def _no_today(reason: str) -> dict:
-        _emit(1.0, f"尚無今日資料（{reason}）")
+    def _no_today(reason: str, target_dt: str = "") -> dict:
+        _emit(1.0, f"暫無法掃描（{reason}）")
         return {
             "status": "no_today_data",
-            "today": tw_today,
+            "today": target_dt or tw_today,
             "reason": reason,
             "store": load_market_top10(),
         }
 
-    # --- 1. 先檢核上市與上櫃是否皆已有今日盤後報價 ---
-    _emit(0.05, f"第一關：檢查上市／上櫃今日（{tw_today}）盤後報價...")
+    # --- 1. 取得上市與上櫃最新盤後報價，並鎖定共同最新交易日 target_date ---
+    _emit(0.05, "第一關：檢查上市／上櫃最新盤後報價日期...")
     with ThreadPoolExecutor(max_workers=2) as ex:
         f_twse = ex.submit(_fetch_twse_daily_all, tw_today)
         f_tpex = ex.submit(_fetch_tpex_daily_all, tw_today)
         twse_dt, twse_map = f_twse.result()
         tpex_dt, tpex_map = f_tpex.result()
 
-    twse_q_ok = bool(twse_map) and (twse_dt == tw_today)
-    tpex_q_ok = bool(tpex_map) and (tpex_dt == tw_today)
-    if not twse_q_ok or not tpex_q_ok:
+    if not twse_map or not tpex_map or not twse_dt or not tpex_dt:
         miss = []
-        if not twse_q_ok:
+        if not twse_map or not twse_dt:
             miss.append(f"上市盤後報價（最新：{twse_dt or '無'}）")
-        if not tpex_q_ok:
+        if not tpex_map or not tpex_dt:
             miss.append(f"上櫃盤後報價（最新：{tpex_dt or '無'}）")
         return _no_today("缺少 " + "、".join(miss))
 
-    # --- 2. 檢核上市與上櫃三大法人及官方借券是否皆已有今日資料，並同步抓 MoneyDJ 5 日主力 ---
-    _emit(0.12, f"第一關：抓取今日（{tw_today}）法人金額、官方借券與 MoneyDJ 5 日主力排行...")
+    if twse_dt != tpex_dt:
+        return _no_today(f"上市（{twse_dt}）與上櫃（{tpex_dt}）最新盤後報價日期尚未同步")
+
+    target_date = twse_dt
+    existing_store = load_market_top10()
+    existing_hist = existing_store.get("history") or {}
+
+    # 平日 14:00 後若今日報價尚未更新且前一個交易日已留存，直接提示等待今日資料，不重複重掃舊日；
+    # 若為漏掃補掃（target_date 不在歷史中）或週末重掃，皆放行以 target_date 執行掃描
+    if (
+        target_date != tw_today
+        and target_date in existing_hist
+        and now_tw.weekday() < 5
+        and now_tw.hour >= 14
+    ):
+        return _no_today(f"今日（{tw_today}）盤後報價尚未公布，最新交易日 {target_date} 已留存", tw_today)
+
+    # --- 2. 檢核 target_date 的上市櫃三大法人及官方借券，並同步抓 MoneyDJ 5 日主力 ---
+    _emit(0.12, f"第一關：抓取 {target_date} 法人金額、官方借券與 MoneyDJ 5 日主力排行...")
     with ThreadPoolExecutor(max_workers=5) as ex:
-        f_twse_insti = ex.submit(_fetch_twse_insti_net, tw_today)
-        f_tpex_insti = ex.submit(_fetch_tpex_insti_net, tw_today)
+        f_twse_insti = ex.submit(_fetch_twse_insti_net, target_date)
+        f_tpex_insti = ex.submit(_fetch_tpex_insti_net, target_date)
         f_dj_twse = ex.submit(_fetch_moneydj_5d_main_buy, "0", 25, DJ_MIRRORS[0])
         f_dj_tpex = ex.submit(_fetch_moneydj_5d_main_buy, "1", 15, DJ_MIRRORS[1])
-        f_sbl = ex.submit(_fetch_recent_official_sbl_maps, tw_today, 7)
+        f_sbl = ex.submit(_fetch_recent_official_sbl_maps, target_date, 7)
 
         twse_insti_dt, twse_insti = f_twse_insti.result()
         tpex_insti_dt, tpex_insti = f_tpex_insti.result()
@@ -1263,16 +1279,16 @@ def run_market_top10_scan(
         latest_sbl_by_mkt, sbl_by_mkt = f_sbl.result()
 
     miss_chips = []
-    if not twse_insti or twse_insti_dt != tw_today:
+    if not twse_insti or twse_insti_dt != target_date:
         miss_chips.append(f"上市三大法人（最新：{twse_insti_dt or '無'}）")
-    if not tpex_insti or tpex_insti_dt != tw_today:
+    if not tpex_insti or tpex_insti_dt != target_date:
         miss_chips.append(f"上櫃三大法人（最新：{tpex_insti_dt or '無'}）")
-    if latest_sbl_by_mkt.get(".TW") != tw_today:
+    if latest_sbl_by_mkt.get(".TW") != target_date:
         miss_chips.append(f"上市借券餘額（最新：{latest_sbl_by_mkt.get('.TW') or '無'}）")
-    if latest_sbl_by_mkt.get(".TWO") != tw_today:
+    if latest_sbl_by_mkt.get(".TWO") != target_date:
         miss_chips.append(f"上櫃借券餘額（最新：{latest_sbl_by_mkt.get('.TWO') or '無'}）")
     if miss_chips:
-        return _no_today("尚未公布 " + "、".join(miss_chips))
+        return _no_today(f"{target_date} 尚未公布 " + "、".join(miss_chips), target_date)
 
     # --- 3. 組裝三路候選名單（純市場，不硬塞未入選之自選股） ---
     market_map = {}
@@ -1367,7 +1383,7 @@ def run_market_top10_scan(
         "selected": len(selected_cands),
     }
 
-    # --- 4. 篩出的候選中，若剛好在自選且本地已更新到今日就直接讀檔加速，其餘走批次抓股價＋即時精算 ---
+    # --- 4. 篩出的候選中，若剛好在自選且本地已更新到 target_date 就直接讀檔加速 ---
     raw_saved = [f.split("_")[0] for f in os.listdir(DB_DIR) if f.endswith("_price.csv")] if os.path.exists(DB_DIR) else []
     saved_ids = set(load_stock_order(raw_saved))
 
@@ -1378,24 +1394,24 @@ def run_market_top10_scan(
 
     for cand in selected_cands:
         if cand["code"] in saved_ids:
-            reused = _try_evaluate_saved_exact_date(cand["code"], tw_today, cand["sources"], market_map)
+            reused = _try_evaluate_saved_exact_date(cand["code"], target_date, cand["sources"], market_map)
             if reused is not None:
                 scored_items[cand["code"]] = reused
                 continue
         fetch_cands.append(cand)
 
-    _emit(0.20, f"第一關篩出 {len(selected_cands)} 檔純市場候選，正在批次取得股價與集保大戶表...")
-    start_4m = (datetime.strptime(tw_today, "%Y-%m-%d") - timedelta(days=115)).strftime("%Y-%m-%d")
+    _emit(0.20, f"第一關篩出 {len(selected_cands)} 檔純市場候選，正在批次取得股價與集保大戶表（基準日 {target_date}）...")
+    start_4m = (datetime.strptime(target_date, "%Y-%m-%d") - timedelta(days=115)).strftime("%Y-%m-%d")
 
     with ThreadPoolExecutor(max_workers=2) as ex:
-        f_yf = ex.submit(_fetch_batch_yf_prices, fetch_cands, start_4m, tw_today, market_map, tw_today)
+        f_yf = ex.submit(_fetch_batch_yf_prices, fetch_cands, start_4m, target_date, market_map, target_date)
         f_tdcc = ex.submit(_get_tdcc_market_map, None)
         price_dfs = f_yf.result()
         tdcc_market_map = f_tdcc.result()
 
     total_fetch = max(1, len(fetch_cands))
     done_cnt = 0
-    _emit(0.28, f"第二關：開始精算 {len(fetch_cands)} 檔候選股分點籌碼與集中度（基準日 {tw_today}）...")
+    _emit(0.28, f"第二關：開始精算 {len(fetch_cands)} 檔候選股分點籌碼與集中度（基準日 {target_date}）...")
 
     with ThreadPoolExecutor(max_workers=2) as ex:
         fmap = {}
@@ -1409,7 +1425,7 @@ def run_market_top10_scan(
                 price_dfs.get(cand["code"]),
                 sbl_by_mkt.get(mkt, {}),
                 tdcc_market_map,
-                tw_today,
+                target_date,
                 mirror,
                 backup_mirror,
             )
@@ -1432,7 +1448,7 @@ def run_market_top10_scan(
                 k_err = f"err:{type(e).__name__}"
                 drop_counts[k_err] = drop_counts.get(k_err, 0) + 1
 
-    # 檢核今日上市與上櫃分點籌碼是否皆已公布（避免單邊分點尚未結算導致殘缺榜單）
+    # 檢核該交易日上市與上櫃分點籌碼是否皆已公布（避免單邊分點尚未結算導致殘缺榜單）
     twse_cands_n = sum(1 for c in selected_cands if c["market"] == ".TW")
     tpex_cands_n = sum(1 for c in selected_cands if c["market"] == ".TWO")
     twse_ok_n = sum(1 for x in scored_items.values() if x.get("market") == ".TW")
@@ -1443,7 +1459,7 @@ def run_market_top10_scan(
             miss_b.append("上市分點／融資籌碼")
         if tpex_cands_n > 0 and tpex_ok_n == 0:
             miss_b.append("上櫃分點／融資籌碼")
-        return _no_today("今日尚未公布 " + ("、".join(miss_b) if miss_b else "完整籌碼明細"))
+        return _no_today(f"{target_date} 尚未公布 " + ("、".join(miss_b) if miss_b else "完整籌碼明細"), target_date)
 
     # --- 5. 前 18 高分候選補抓 2 週 TDCC 集保大戶週變化，精修最後 ±4 分 ---
     prelim_sorted = sorted(
@@ -1500,8 +1516,8 @@ def run_market_top10_scan(
 
     day_record = {
         "scan_time": now_tw.strftime("%Y-%m-%d %H:%M"),
-        "market_date": tw_today,
-        "anchor_date": tw_today,
+        "market_date": target_date,
+        "anchor_date": target_date,
         "elapsed_sec": round(time.time() - t0, 1),
         "channel_stats": ch_stats,
         "diagnostics": {
@@ -1515,10 +1531,10 @@ def run_market_top10_scan(
         "top10": top_list,
     }
 
-    # --- 6. 寫入 20 日滾動歷史檔案（以交易日為鍵，當日重掃覆蓋當天、保留最新 20 個交易日） ---
+    # --- 6. 寫入 20 日滾動歷史檔案（以交易日 target_date 為鍵，保留最新 20 個交易日） ---
     store = load_market_top10()
     history = dict(store.get("history") or {})
-    history[tw_today] = day_record
+    history[target_date] = day_record
     keep_dates = sorted(history.keys())[-MAX_HISTORY_DAYS:]
     pruned_history = {d: history[d] for d in keep_dates}
 
@@ -1539,16 +1555,16 @@ def run_market_top10_scan(
             files_to_sync.append((CONCEPT_CACHE_FILE, "database/concept_cache.json"))
         ok_sync, sync_msg = sync_files_to_github_batch(
             files_to_sync,
-            commit_message=f"Update market Top 10 & concepts ({tw_today})",
+            commit_message=f"Update market Top 10 & concepts ({target_date})",
         )
         full_store["github_sync"] = f"✅ {sync_msg}" if ok_sync else f"⚠️ {sync_msg}"
         with open(TOP10_FILE, "w", encoding="utf-8") as f:
             json.dump(full_store, f, ensure_ascii=False, indent=2)
 
-    _emit(1.0, f"掃描完成！耗時 {day_record['elapsed_sec']} 秒")
+    _emit(1.0, f"掃描完成（基準日 {target_date}）！耗時 {day_record['elapsed_sec']} 秒")
     return {
         "status": "ok",
-        "today": tw_today,
+        "today": target_date,
         "record": day_record,
         "store": full_store,
     }
