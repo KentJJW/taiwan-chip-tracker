@@ -910,10 +910,10 @@ def show_market_top10_dialog(saved_list: list):
 
     scan_feedback = None
     if run_now:
-        prog_bar = st.progress(0.0, text="準備啟動全市場兩階段掃描...")
+        prog_bar = st.progress(0.0, text="準備啟動全市場兩階段雙榜掃描...")
         try:
             scan_res = run_market_top10_scan(
-                max_candidates=55,
+                max_candidates=60,
                 top_n=10,
                 sync_github=True,
                 progress_cb=lambda pct, msg: prog_bar.progress(pct, text=msg),
@@ -926,7 +926,12 @@ def show_market_top10_dialog(saved_list: list):
                 store = scan_res.get("store") or load_market_top10()
                 rec = scan_res.get("record") or {}
                 st.session_state["top10_view_date"] = rec.get("anchor_date", tw_today_str)
-                scan_feedback = ("ok", f"掃描完成！基準日 {rec.get('anchor_date')}，共評估 {rec.get('evaluated_count')} 檔純市場候選股，耗時 {rec.get('elapsed_sec')} 秒。")
+                b_cnt = len(rec.get("breakout_top10") or [])
+                scan_feedback = (
+                    "ok",
+                    f"雙榜掃描完成！基準日 {rec.get('anchor_date')}，共評估 {rec.get('evaluated_count')} 檔純市場候選股"
+                    f"（起漲轉折上榜 {b_cnt} 檔），耗時 {rec.get('elapsed_sec')} 秒。",
+                )
         except Exception as e:
             prog_bar.empty()
             scan_feedback = ("err", f"掃描過程發生異常：{e}")
@@ -986,79 +991,27 @@ def show_market_top10_dialog(saved_list: list):
     )
     drops = diag.get("drops") or {}
     drop_txt = "、".join(f"{k}:{v}" for k, v in drops.items()) if drops else "無異常剔除"
+    ratio_seg = (
+        f" ＋ 法人佔量({ch.get('ch_ratio_twse', 0)}/{ch.get('ch_ratio_tpex', 0)})"
+        if ("ch_ratio_twse" in ch or "ch_ratio_tpex" in ch)
+        else ""
+    )
     st.caption(
-        f"通道明細：主力5日({ch.get('ch_a_twse', 0)}/{ch.get('ch_a_tpex', 0)}) ＋ "
+        f"通道明細：主力5日({ch.get('ch_a_twse', 0)}/{ch.get('ch_a_tpex', 0)}){ratio_seg} ＋ "
         f"法人金額({ch.get('ch_b_twse', 0)}/{ch.get('ch_b_tpex', 0)}) ＋ "
         f"收紅量值({ch.get('ch_c_twse', 0)}/{ch.get('ch_c_tpex', 0)}) ｜ 剔除：{drop_txt}"
     )
 
-    top10 = data.get("top10") or []
-    if not top10:
-        st.warning(f"⏳ {view_date} 無有效上榜個股。")
-        return
-
-    # 計算「近 10 個已掃描交易日（含檢視當日）」各股上榜次數與具體日期
+    has_breakout_field = "breakout_top10" in data
+    breakout_top10 = data.get("breakout_top10") or []
+    strong_top10 = data.get("top10") or []
+    concept_cache = load_concept_cache()
+    saved_set = set(saved_list or [])
     dates_up_to_view = [d for d in sorted(history.keys()) if d <= view_date]
     win_10_dates = dates_up_to_view[-10:]
-    win_len = len(win_10_dates)
-    hit_dates_map: dict[str, list[str]] = {}
-    for d_k in win_10_dates:
-        for row_h in (history[d_k].get("top10") or []):
-            c_h = row_h.get("code")
-            if c_h:
-                hit_dates_map.setdefault(c_h, []).append(d_k[5:].replace("-", "/"))
 
-    concept_cache = load_concept_cache()
-
-    # 統計本日 Top 10 中各概念股出現次數（忽略空白與大小寫差異）
     def _norm_concept(tag: str) -> str:
         return re.sub(r"\s+", "", str(tag or "")).upper()
-
-    concept_counts: dict[str, int] = {}
-    concept_display: dict[str, str] = {}
-    for it in top10:
-        c_code_i = str(it.get("code", "")).strip()
-        tags_i = ((concept_cache.get(c_code_i) or {}).get("tags") or it.get("concepts") or [])[:2]
-        seen_in_stock: set[str] = set()
-        for t_raw in tags_i:
-            t_str = str(t_raw).strip()
-            t_key = _norm_concept(t_str)
-            if t_key and t_key not in seen_in_stock:
-                seen_in_stock.add(t_key)
-                concept_counts[t_key] = concept_counts.get(t_key, 0) + 1
-                concept_display.setdefault(t_key, t_str)
-
-    # 重複出現（≥2 檔）的概念股依家數排序並分配高光色系
-    dup_concepts = sorted(
-        [(k, cnt) for k, cnt in concept_counts.items() if cnt >= 2],
-        key=lambda x: -x[1],
-    )
-    hl_palettes = [
-        ("rgba(245,158,11,0.26)", "#fef08a", "#f59e0b", "rgba(245,158,11,0.34)"),  # 琥珀金
-        ("rgba(14,165,233,0.24)", "#bae6fd", "#38bdf8", "rgba(56,189,248,0.32)"),  # 科技藍
-        ("rgba(244,63,94,0.24)",  "#fecdd3", "#fb7185", "rgba(244,63,94,0.32)"),   # 玫瑰紅
-        ("rgba(16,185,129,0.24)", "#a7f3d0", "#34d399", "rgba(16,185,129,0.30)"),  # 翡翠綠
-    ]
-    dup_style_map: dict[str, tuple[str, str, str, str]] = {
-        k: hl_palettes[i % len(hl_palettes)]
-        for i, (k, _) in enumerate(dup_concepts)
-    }
-
-    if dup_concepts:
-        cluster_pills = " ".join(
-            f'<span style="font-size:0.74rem; padding:2px 8px; border-radius:999px; '
-            f'background:{dup_style_map[k][0]}; color:{dup_style_map[k][1]}; '
-            f'border:1px solid {dup_style_map[k][2]}; font-weight:700;">'
-            f'🔥 {html.escape(concept_display[k])} ×{cnt}</span>'
-            for k, cnt in dup_concepts
-        )
-        st.markdown(
-            f'<div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:2px 0 8px 0;">'
-            f'  <span style="font-size:0.78rem; color:#cbd5e1; font-weight:600;">🎯 本日族群聚焦：</span>'
-            f'  {cluster_pills}'
-            f'</div>',
-            unsafe_allow_html=True,
-        )
 
     def _top10_pct_span(val: float | None) -> str:
         if val is None:
@@ -1066,115 +1019,253 @@ def show_market_top10_dialog(saved_list: list):
         col = "#ef5350" if val > 0 else ("#26a69a" if val < 0 else "#cbd5e1")
         return f'<span style="color:{col}; font-weight:700;">{val:+.1f}%</span>'
 
-    saved_set = set(saved_list or [])
-    rows_html = []
-    for idx, item in enumerate(top10, 1):
-        code = item["code"]
-        name = item.get("name", "")
-        score = int(item.get("score", 0))
-        s_col = "#ef5350" if score >= 70 else ("#fb7185" if score >= 60 else ("#26a69a" if score <= 30 else "#cbd5e1"))
-        tr_s = int(item.get("trend_score", 0))
-        mo_s = int(item.get("momentum_score", 0))
-        dt_s = int(item.get("day_trade_score", 0) or 0)
-        score_tip = html.escape(f"{item.get('sub_type', '')}（中線趨勢 {tr_s:+d} / 短線動能 {mo_s:+d} / 隔日沖 {dt_s:+d}）")
+    def _render_top10_board(board_items: list[dict], board_mode: str):
+        is_breakout = (board_mode == "breakout")
+        hist_key = "breakout_top10" if is_breakout else "top10"
 
-        # 優先讀共用快取，再退回當日快照；重複概念套用高光樣式
-        c_entry = concept_cache.get(code) or {}
-        c_tags = c_entry.get("tags") or item.get("concepts") or []
-        c_tip_parts = []
-        if c_entry.get("industry"):
-            c_tip_parts.append(f"產業：{c_entry['industry']}")
-        if c_entry.get("source"):
-            src_map = {"gemini": "Gemini精煉", "moneydj": "MoneyDJ", "manual": "手動自訂"}
-            c_tip_parts.append(f"來源：{src_map.get(c_entry['source'], c_entry['source'])}")
-        c_tip_attr = f' title="{html.escape("｜".join(c_tip_parts))}"' if c_tip_parts else ""
-        if c_tags:
-            tag_pills = []
-            for t in c_tags[:2]:
-                t_str = str(t).strip()
+        if is_breakout:
+            st.caption(
+                "📌 **純籌碼起漲轉折規則（無均線乖離限制）**：門檻 `籌碼≥60`、`波段合力≥+6`、`中線趨勢≥+10`（趨勢 +8~+9 須搭配近 5/10 日趨勢翻多 ≥+8）；"
+                "依黃金位階 (30) ＋ 中線翻多斜率 (30) ＋ 站穩起漲第 3~10 日新鮮度 (20) ＋ 集中與動能加速 (20) 評分排序。"
+            )
+            if not has_breakout_field:
+                st.info("ℹ️ 此歷史日期為舊版單榜紀錄，尚未包含「起漲轉折 Top 10」；請切換至「🔥 強勢鎖碼 Top 10」檢視，或點擊右上方重新掃描最新交易日。")
+                return
+            if not board_items:
+                st.warning(f"⏳ {view_date} 候選池中無個股通過起漲轉折門檻（大盤偏弱或籌碼未形成波段轉折），可切換至「🔥 強勢鎖碼 Top 10」觀察。")
+                return
+        else:
+            st.caption("📌 **強勢鎖碼風向榜**：依 100% 純籌碼健康分數由高到低排序，適合觀察市場資金最擁擠的主流族群。")
+            if not board_items:
+                st.warning(f"⏳ {view_date} 無有效上榜個股。")
+                return
+
+        # 近 10 個已掃描交易日上榜次數（分榜獨立統計）
+        hit_dates_map: dict[str, list[str]] = {}
+        valid_hist_days = 0
+        for d_k in win_10_dates:
+            if hist_key in history[d_k]:
+                valid_hist_days += 1
+            for row_h in (history[d_k].get(hist_key) or []):
+                c_h = row_h.get("code")
+                if c_h:
+                    hit_dates_map.setdefault(c_h, []).append(d_k[5:].replace("-", "/"))
+        win_len = max(1, valid_hist_days)
+
+        # 本榜概念股聚焦統計（≥2 檔高亮）
+        concept_counts: dict[str, int] = {}
+        concept_display: dict[str, str] = {}
+        for it in board_items:
+            c_code_i = str(it.get("code", "")).strip()
+            tags_i = ((concept_cache.get(c_code_i) or {}).get("tags") or it.get("concepts") or [])[:2]
+            seen_in_stock: set[str] = set()
+            for t_raw in tags_i:
+                t_str = str(t_raw).strip()
                 t_key = _norm_concept(t_str)
-                if t_key in dup_style_map:
-                    bg_c, txt_c, bd_c, glow_c = dup_style_map[t_key]
-                    tag_pills.append(
-                        f'<span{c_tip_attr} style="cursor:help; font-size:0.73rem; padding:2px 7px; border-radius:4px; '
-                        f'background:{bg_c}; color:{txt_c}; border:1px solid {bd_c}; font-weight:700; '
-                        f'box-shadow:0 0 8px {glow_c}; white-space:nowrap;">'
-                        f'🔥 {html.escape(t_str)}</span>'
-                    )
-                else:
-                    tag_pills.append(
-                        f'<span{c_tip_attr} style="cursor:help; font-size:0.72rem; padding:2px 6px; border-radius:4px; '
-                        f'background:rgba(139,92,246,0.12); color:#c4b5fd; border:1px solid rgba(139,92,246,0.28); '
-                        f'white-space:nowrap;">{html.escape(t_str)}</span>'
-                    )
-            concept_html = " ".join(tag_pills)
-        else:
-            concept_html = '<span style="color:#64748b; font-size:0.76rem;">—</span>'
+                if t_key and t_key not in seen_in_stock:
+                    seen_in_stock.add(t_key)
+                    concept_counts[t_key] = concept_counts.get(t_key, 0) + 1
+                    concept_display.setdefault(t_key, t_str)
 
-        c5_txt = _top10_pct_span(item.get("conc_5d"))
-        c20_txt = _top10_pct_span(item.get("conc_20d"))
-        w20_txt = _top10_pct_span(item.get("wave_20d_ctrl"))
-        pct = float(item.get("pct_chg", 0.0) or 0.0)
-        p_col = "#ef5350" if pct > 0 else ("#26a69a" if pct < 0 else "#cbd5e1")
-
-        # 近 10 日上榜次數標籤（含上榜日期 hover 提示）
-        h_dates = hit_dates_map.get(code, [])
-        h_cnt = len(h_dates)
-        h_tip = f"近 {win_len} 個已掃描交易日上榜 {h_cnt} 次（{'、'.join(h_dates)}）"
-        if h_cnt >= 3:
-            hit_badge = f'<span title="{h_tip}" style="cursor:help; font-size:0.74rem; padding:2px 6px; border-radius:4px; background:rgba(239,83,80,0.20); color:#fca5a5; font-weight:700;">🔥 {h_cnt}次</span>'
-        elif h_cnt == 2:
-            hit_badge = f'<span title="{h_tip}" style="cursor:help; font-size:0.74rem; padding:2px 6px; border-radius:4px; background:rgba(245,158,11,0.20); color:#fcd34d; font-weight:700;">⚡ 2次</span>'
-        else:
-            hit_badge = f'<span title="{h_tip}" style="cursor:help; font-size:0.74rem; color:#94a3b8;">1次</span>'
-
-        src_pills = " ".join(
-            f'<span style="font-size:0.69rem; padding:1px 5px; border-radius:4px; background:#1e293b; color:#cbd5e1; border:1px solid #334155;">{s}</span>'
-            for s in (item.get("sources") or [])[:3]
+        dup_concepts = sorted(
+            [(k, cnt) for k, cnt in concept_counts.items() if cnt >= 2],
+            key=lambda x: -x[1],
         )
-        saved_mark = ' <span style="font-size:0.68rem; padding:1px 5px; border-radius:4px; background:rgba(56,189,248,0.18); color:#7dd3fc;">已追蹤</span>' if code in saved_set else ""
-        rows_html.append(
-            f'<tr>'
-            f'  <td style="color:#fbbf24; font-weight:800;">#{idx}</td>'
-            f'  <td style="text-align:left;"><b>{code} {name}</b>{saved_mark}</td>'
-            f'  <td style="text-align:center;">{hit_badge}</td>'
-            f'  <td style="text-align:right; color:{s_col}; font-weight:800; font-size:0.95rem;"><span title="{score_tip}" style="cursor:help; border-bottom:1px dotted rgba(148,163,184,0.45);">{score}</span></td>'
-            f'  <td style="text-align:left;">{concept_html}</td>'
-            f'  <td style="text-align:right;">{c5_txt} / {c20_txt}</td>'
-            f'  <td style="text-align:right;">{w20_txt}</td>'
-            f'  <td style="text-align:right;">{float(item.get("close", 0)):,.2f} <span style="color:{p_col}; font-weight:700;">({pct:+.1f}%)</span></td>'
-            f'  <td style="text-align:left;">{src_pills}</td>'
-            f'</tr>'
-        )
+        hl_palettes = [
+            ("rgba(245,158,11,0.26)", "#fef08a", "#f59e0b", "rgba(245,158,11,0.34)"),
+            ("rgba(14,165,233,0.24)", "#bae6fd", "#38bdf8", "rgba(56,189,248,0.32)"),
+            ("rgba(244,63,94,0.24)", "#fecdd3", "#fb7185", "rgba(244,63,94,0.32)"),
+            ("rgba(16,185,129,0.24)", "#a7f3d0", "#34d399", "rgba(16,185,129,0.30)"),
+        ]
+        dup_style_map: dict[str, tuple[str, str, str, str]] = {
+            k: hl_palettes[i % len(hl_palettes)]
+            for i, (k, _) in enumerate(dup_concepts)
+        }
 
-    st.markdown(
-        f'<table class="bt-table">'
-        f'  <thead><tr>'
-        f'    <th>名次</th><th style="text-align:left;">股票</th><th style="text-align:center;">近10日上榜</th><th>籌碼分數</th><th style="text-align:left;">概念股</th>'
-        f'    <th>5日 / 20日集中</th><th>波段20日控盤</th><th>收盤 (漲跌)</th><th style="text-align:left;">入選通道</th>'
-        f'  </tr></thead>'
-        f'  <tbody>{"".join(rows_html)}</tbody>'
-        f'</table>',
-        unsafe_allow_html=True,
-    )
+        if dup_concepts:
+            cluster_pills = " ".join(
+                f'<span style="font-size:0.74rem; padding:2px 8px; border-radius:999px; '
+                f'background:{dup_style_map[k][0]}; color:{dup_style_map[k][1]}; '
+                f'border:1px solid {dup_style_map[k][2]}; font-weight:700;">'
+                f'🔥 {html.escape(concept_display[k])} ×{cnt}</span>'
+                for k, cnt in dup_concepts
+            )
+            st.markdown(
+                f'<div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:2px 0 8px 0;">'
+                f'  <span style="font-size:0.78rem; color:#cbd5e1; font-weight:600;">🎯 本榜族群聚焦：</span>'
+                f'  {cluster_pills}'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
 
-    st.markdown('<div style="font-size:0.8rem; color:#94a3b8; margin:10px 0 6px 0;">⚡ 一鍵切換檢視（已追蹤）或加入自選股建檔（新標的）：</div>', unsafe_allow_html=True)
-    for row_start in (0, 5):
-        chunk = top10[row_start : row_start + 5]
-        if not chunk:
-            continue
-        btn_cols = st.columns(5)
-        for c_idx, item in enumerate(chunk):
+        rows_html = []
+        for idx, item in enumerate(board_items, 1):
             code = item["code"]
             name = item.get("name", "")
-            in_db = code in saved_set
-            lbl = f"👁️ {code} {name}" if in_db else f"➕ {code} {name}"
-            with btn_cols[c_idx]:
-                if st.button(lbl, key=f"btn_top10_pick_{view_date}_{code}", width="stretch"):
-                    st.session_state["active_stock"] = code
-                    if not in_db:
-                        st.session_state["pending_add_stock"] = code
-                    st.rerun()
+            score = int(item.get("score", 0))
+            s_col = "#ef5350" if score >= 70 else ("#fb7185" if score >= 60 else ("#26a69a" if score <= 30 else "#cbd5e1"))
+            tr_s = int(item.get("trend_score", 0))
+            mo_s = int(item.get("momentum_score", 0))
+            dt_s = int(item.get("day_trade_score", 0) or 0)
+            score_tip = html.escape(f"{item.get('sub_type', '')}（中線趨勢 {tr_s:+d} / 短線動能 {mo_s:+d} / 隔日沖 {dt_s:+d}）")
+
+            c_entry = concept_cache.get(code) or {}
+            c_tags = c_entry.get("tags") or item.get("concepts") or []
+            c_tip_parts = []
+            if c_entry.get("industry"):
+                c_tip_parts.append(f"產業：{c_entry['industry']}")
+            if c_entry.get("source"):
+                src_map = {"gemini": "Gemini精煉", "moneydj": "MoneyDJ", "manual": "手動自訂"}
+                c_tip_parts.append(f"來源：{src_map.get(c_entry['source'], c_entry['source'])}")
+            c_tip_attr = f' title="{html.escape("｜".join(c_tip_parts))}"' if c_tip_parts else ""
+            if c_tags:
+                tag_pills = []
+                for t in c_tags[:2]:
+                    t_str = str(t).strip()
+                    t_key = _norm_concept(t_str)
+                    if t_key in dup_style_map:
+                        bg_c, txt_c, bd_c, glow_c = dup_style_map[t_key]
+                        tag_pills.append(
+                            f'<span{c_tip_attr} style="cursor:help; font-size:0.73rem; padding:2px 7px; border-radius:4px; '
+                            f'background:{bg_c}; color:{txt_c}; border:1px solid {bd_c}; font-weight:700; '
+                            f'box-shadow:0 0 8px {glow_c}; white-space:nowrap;">'
+                            f'🔥 {html.escape(t_str)}</span>'
+                        )
+                    else:
+                        tag_pills.append(
+                            f'<span{c_tip_attr} style="cursor:help; font-size:0.72rem; padding:2px 6px; border-radius:4px; '
+                            f'background:rgba(139,92,246,0.12); color:#c4b5fd; border:1px solid rgba(139,92,246,0.28); '
+                            f'white-space:nowrap;">{html.escape(t_str)}</span>'
+                        )
+                concept_html = " ".join(tag_pills)
+            else:
+                concept_html = '<span style="color:#64748b; font-size:0.76rem;">—</span>'
+
+            c5_txt = _top10_pct_span(item.get("conc_5d"))
+            c20_txt = _top10_pct_span(item.get("conc_20d"))
+            w20_txt = _top10_pct_span(item.get("wave_20d_ctrl"))
+            pct = float(item.get("pct_chg", 0.0) or 0.0)
+            p_col = "#ef5350" if pct > 0 else ("#26a69a" if pct < 0 else "#cbd5e1")
+
+            src_pills = " ".join(
+                f'<span style="font-size:0.69rem; padding:1px 5px; border-radius:4px; background:#1e293b; color:#cbd5e1; border:1px solid #334155;">{s}</span>'
+                for s in (item.get("sources") or [])[:3]
+            )
+            saved_mark = ' <span style="font-size:0.68rem; padding:1px 5px; border-radius:4px; background:rgba(56,189,248,0.18); color:#7dd3fc;">已追蹤</span>' if code in saved_set else ""
+
+            if is_breakout:
+                b_sc = int(item.get("breakout_score", 0) or 0)
+                b_col = "#f59e0b" if b_sc >= 75 else ("#fbbf24" if b_sc >= 65 else "#fde68a")
+                c10_v = item.get("score_chg_10d")
+                c5_v = item.get("score_chg_5d")
+                t10_v = item.get("trend_chg_10d")
+                t5_v = item.get("trend_chg_5d")
+                c60_v = int(item.get("consec_60", 0) or 0)
+                b_tip = html.escape(
+                    f"10日總分 {c10_v:+d} / 5日總分 {c5_v:+d} ｜ 10日趨勢 {t10_v:+d} / 5日趨勢 {t5_v:+d} ｜ 連站60分 {c60_v}日"
+                    if (c10_v is not None and c5_v is not None and t10_v is not None and t5_v is not None)
+                    else f"連站 60 分第 {c60_v} 日（中線趨勢 {tr_s:+d} / 短線動能 {mo_s:+d}）"
+                )
+                delta_v = c10_v if c10_v is not None else c5_v
+                delta_lbl = "10日" if c10_v is not None else "5日"
+                if delta_v is not None:
+                    d_col = "#fca5a5" if delta_v > 0 else ("#80cbc4" if delta_v < 0 else "#94a3b8")
+                    delta_seg = f' <span title="{delta_lbl}總分變動" style="color:{d_col}; font-size:0.74rem; font-weight:700;">({delta_v:+d})</span>'
+                else:
+                    delta_seg = ""
+
+                b_tags = item.get("breakout_tags") or []
+                b_tag_html = " ".join(
+                    f'<span style="font-size:0.70rem; padding:1px 6px; border-radius:4px; background:rgba(245,158,11,0.16); color:#fde68a; border:1px solid rgba(245,158,11,0.38); white-space:nowrap;">{html.escape(str(tg))}</span>'
+                    for tg in b_tags[:2]
+                ) or '<span style="color:#64748b; font-size:0.74rem;">趨勢轉強</span>'
+
+                rows_html.append(
+                    f'<tr>'
+                    f'  <td style="color:#fbbf24; font-weight:800;">#{idx}</td>'
+                    f'  <td style="text-align:left;"><b>{code} {name}</b>{saved_mark}</td>'
+                    f'  <td style="text-align:right; color:{b_col}; font-weight:800; font-size:0.96rem;"><span title="{b_tip}" style="cursor:help; border-bottom:1px dotted rgba(251,191,36,0.5);">{b_sc}</span></td>'
+                    f'  <td style="text-align:right; color:{s_col}; font-weight:800;"><span title="{score_tip}" style="cursor:help;">{score}</span>{delta_seg}</td>'
+                    f'  <td style="text-align:left;">{b_tag_html}</td>'
+                    f'  <td style="text-align:left;">{concept_html}</td>'
+                    f'  <td style="text-align:right;">{c5_txt} / {c20_txt}</td>'
+                    f'  <td style="text-align:right;">{float(item.get("close", 0)):,.2f} <span style="color:{p_col}; font-weight:700;">({pct:+.1f}%)</span></td>'
+                    f'  <td style="text-align:left;">{src_pills}</td>'
+                    f'</tr>'
+                )
+            else:
+                h_dates = hit_dates_map.get(code, [])
+                h_cnt = len(h_dates)
+                h_tip = f"近 {win_len} 個已掃描交易日上榜 {h_cnt} 次（{'、'.join(h_dates)}）"
+                if h_cnt >= 3:
+                    hit_badge = f'<span title="{h_tip}" style="cursor:help; font-size:0.74rem; padding:2px 6px; border-radius:4px; background:rgba(239,83,80,0.20); color:#fca5a5; font-weight:700;">🔥 {h_cnt}次</span>'
+                elif h_cnt == 2:
+                    hit_badge = f'<span title="{h_tip}" style="cursor:help; font-size:0.74rem; padding:2px 6px; border-radius:4px; background:rgba(245,158,11,0.20); color:#fcd34d; font-weight:700;">⚡ 2次</span>'
+                else:
+                    hit_badge = f'<span title="{h_tip}" style="cursor:help; font-size:0.74rem; color:#94a3b8;">1次</span>'
+
+                rows_html.append(
+                    f'<tr>'
+                    f'  <td style="color:#fbbf24; font-weight:800;">#{idx}</td>'
+                    f'  <td style="text-align:left;"><b>{code} {name}</b>{saved_mark}</td>'
+                    f'  <td style="text-align:center;">{hit_badge}</td>'
+                    f'  <td style="text-align:right; color:{s_col}; font-weight:800; font-size:0.95rem;"><span title="{score_tip}" style="cursor:help; border-bottom:1px dotted rgba(148,163,184,0.45);">{score}</span></td>'
+                    f'  <td style="text-align:left;">{concept_html}</td>'
+                    f'  <td style="text-align:right;">{c5_txt} / {c20_txt}</td>'
+                    f'  <td style="text-align:right;">{w20_txt}</td>'
+                    f'  <td style="text-align:right;">{float(item.get("close", 0)):,.2f} <span style="color:{p_col}; font-weight:700;">({pct:+.1f}%)</span></td>'
+                    f'  <td style="text-align:left;">{src_pills}</td>'
+                    f'</tr>'
+                )
+
+        if is_breakout:
+            thead_html = (
+                '<tr>'
+                '  <th>名次</th><th style="text-align:left;">股票</th><th>起漲分</th><th>籌碼 (10日)</th>'
+                '  <th style="text-align:left;">起漲亮點</th><th style="text-align:left;">概念股</th>'
+                '  <th>5日 / 20日集中</th><th>收盤 (漲跌)</th><th style="text-align:left;">入選通道</th>'
+                '</tr>'
+            )
+        else:
+            thead_html = (
+                '<tr>'
+                '  <th>名次</th><th style="text-align:left;">股票</th><th style="text-align:center;">近10日上榜</th><th>籌碼分數</th>'
+                '  <th style="text-align:left;">概念股</th><th>5日 / 20日集中</th><th>波段20日控盤</th>'
+                '  <th>收盤 (漲跌)</th><th style="text-align:left;">入選通道</th>'
+                '</tr>'
+            )
+
+        st.markdown(
+            f'<table class="bt-table"><thead>{thead_html}</thead><tbody>{"".join(rows_html)}</tbody></table>',
+            unsafe_allow_html=True,
+        )
+
+        st.markdown('<div style="font-size:0.8rem; color:#94a3b8; margin:10px 0 6px 0;">⚡ 一鍵切換檢視（已追蹤）或加入自選股建檔（新標的）：</div>', unsafe_allow_html=True)
+        for row_start in (0, 5):
+            chunk = board_items[row_start : row_start + 5]
+            if not chunk:
+                continue
+            btn_cols = st.columns(5)
+            for c_idx, item in enumerate(chunk):
+                code = item["code"]
+                name = item.get("name", "")
+                in_db = code in saved_set
+                lbl = f"👁️ {code} {name}" if in_db else f"➕ {code} {name}"
+                with btn_cols[c_idx]:
+                    if st.button(lbl, key=f"btn_top10_pick_{board_mode}_{view_date}_{code}", width="stretch"):
+                        st.session_state["active_stock"] = code
+                        if not in_db:
+                            st.session_state["pending_add_stock"] = code
+                        st.rerun()
+
+    tab_brk, tab_str = st.tabs([
+        f"🚀 起漲轉折 Top 10（{len(breakout_top10)} 檔）" if has_breakout_field else "🚀 起漲轉折 Top 10",
+        f"🔥 強勢鎖碼 Top 10（{len(strong_top10)} 檔）",
+    ])
+    with tab_brk:
+        _render_top10_board(breakout_top10, "breakout")
+    with tab_str:
+        _render_top10_board(strong_top10, "strong")
 
 
 def get_saved_stocks() -> list:
