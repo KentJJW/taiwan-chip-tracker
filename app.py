@@ -21,6 +21,7 @@ from data_engine import (
     DB_DIR,
     SCENARIO_MATRIX,
     STRATEGY_PARAMS,
+    SCORE_MODEL_VERSION,
     GEMINI_MODEL_OPTIONS,
     DEFAULT_GEMINI_MODEL,
     check_chip_completeness,
@@ -616,15 +617,9 @@ def build_chip_ai_context(
             try:
                 s_name = str(mo.get("stock_name", "")).strip()
                 s_lbl = f"{sid} {s_name}".strip()
-                sc_o = mo.get("scenario") or {}
                 comp_o = mo.get("completeness") or {}
                 s_dt = comp_o.get("anchor_date") or str(mo.get("last_updated", ""))[:10]
-                if sc_o.get("is_incomplete") or sc_o.get("conviction_score") is None:
-                    s_sc = get_stock_sidebar_score(sid)
-                    s_sub = "結算中"
-                else:
-                    s_sc = str(int(round(float(sc_o["conviction_score"]))))
-                    s_sub = sc_o.get("sub_type", "")
+                s_sc, s_sub = get_stock_sidebar_score_info(sid)
                 sw_o = get_stock_sidebar_swing(sid)
                 sw_lbl = sw_o.get("badge_label", "-")
                 c_o = mo.get("concentrations") or {}
@@ -678,8 +673,6 @@ def call_gemini_chip_assistant(
         contents.append({"role": role, "parts": [{"text": msg["content"]}]})
 
     ssl_ctx = ssl.create_default_context()
-    ssl_ctx.check_hostname = False
-    ssl_ctx.verify_mode = ssl.CERT_NONE
 
     base_ids = [m_id for _, m_id in GEMINI_MODEL_OPTIONS]
     primary_model = selected_model if (selected_model and selected_model in base_ids) else DEFAULT_GEMINI_MODEL
@@ -789,22 +782,37 @@ def show_ai_chip_dialog(
         else:
             return
 
-    chip_ctx = build_chip_ai_context(
-        target_stock=target_stock,
-        stock_title=stock_title,
-        valid_anchor_date=valid_anchor_date,
-        period_label=period_label,
-        display_close=display_close,
-        pct_change=pct_change,
-        analysis=analysis,
-        meta_saved=meta_saved,
-        df_price_snap=df_price_snap,
-        df_chips_snap=df_chips_snap,
-        df_aux_snap=df_aux_snap,
-        df_health=df_health,
-        sim_res=sim_res,
-        saved_list=saved_list,
+    saved_sig = tuple((sid, _get_stock_cache_key(sid)) for sid in (saved_list or []))
+    sim_p = (sim_res.get("params") or {}) if isinstance(sim_res, dict) else {}
+    ctx_cache_key = (
+        target_stock,
+        valid_anchor_date,
+        period_label,
+        SCORE_MODEL_VERSION,
+        saved_sig,
+        tuple(sorted(sim_p.items())),
     )
+    if st.session_state.get("_ai_ctx_cache_key") == ctx_cache_key and st.session_state.get("_ai_ctx_cache_val"):
+        chip_ctx = st.session_state["_ai_ctx_cache_val"]
+    else:
+        chip_ctx = build_chip_ai_context(
+            target_stock=target_stock,
+            stock_title=stock_title,
+            valid_anchor_date=valid_anchor_date,
+            period_label=period_label,
+            display_close=display_close,
+            pct_change=pct_change,
+            analysis=analysis,
+            meta_saved=meta_saved,
+            df_price_snap=df_price_snap,
+            df_chips_snap=df_chips_snap,
+            df_aux_snap=df_aux_snap,
+            df_health=df_health,
+            sim_res=sim_res,
+            saved_list=saved_list,
+        )
+        st.session_state["_ai_ctx_cache_key"] = ctx_cache_key
+        st.session_state["_ai_ctx_cache_val"] = chip_ctx
 
     model_ids = [m_id for _, m_id in GEMINI_MODEL_OPTIONS]
     model_labels = {m_id: f"{title} ({m_id})" for title, m_id in GEMINI_MODEL_OPTIONS}
@@ -1235,7 +1243,9 @@ def _compute_daily_health_cached(
     _df_aux_full: pd.DataFrame | None,
     _tdcc_history: list,
     issued_lots: float,
+    model_ver: str = SCORE_MODEL_VERSION,
 ) -> pd.DataFrame:
+    _ = model_ver
     return compute_daily_health_scores(
         df_price_full=_df_price_full,
         df_chips_full=_df_chips_full,
@@ -1273,8 +1283,14 @@ def get_stock_display_label(stock_id: str) -> str:
 
 
 @st.cache_data(show_spinner=False)
-def _get_snap_date_score_cached(stock_id: str, cache_key: str, anchor_date: str) -> int | None:
-    """計算指定基準日的籌碼健康分數（依檔案 mtime 快取，與看板 100% 同口徑）"""
+def _get_snap_date_score_cached(
+    stock_id: str,
+    cache_key: str,
+    anchor_date: str,
+    model_ver: str = SCORE_MODEL_VERSION,
+) -> int | None:
+    """計算指定基準日的籌碼健康分數（依檔案 mtime 與評分版本快取，與看板 100% 同口徑）"""
+    _ = model_ver
     try:
         df_price_raw, df_chips_raw, df_aux_raw, meta_saved = _load_stock_data_cached(stock_id, cache_key)
         if df_price_raw is None or df_price_raw.empty or df_chips_raw is None or df_chips_raw.empty:
@@ -1321,8 +1337,57 @@ def _get_snap_date_score_cached(stock_id: str, cache_key: str, anchor_date: str)
 
 
 @st.cache_data(show_spinner=False)
-def _get_prev_complete_score_cached(stock_id: str, cache_key: str) -> int | None:
-    """最新日尚在結算中時，往前回溯最近一個完整結算日並計算健康分數（依檔案 mtime 快取）"""
+def _get_latest_score_and_sub_cached(
+    stock_id: str,
+    cache_key: str,
+    model_ver: str = SCORE_MODEL_VERSION,
+) -> tuple[int | None, str, bool]:
+    """當 _meta.json 屬於舊評分版本時，以現行模型即時重算最新日分數與狀態（依 mtime 與版本快取）"""
+    _ = model_ver
+    try:
+        df_price_raw, df_chips_raw, df_aux_raw, meta_saved = _load_stock_data_cached(stock_id, cache_key)
+        if df_price_raw is None or df_price_raw.empty or df_chips_raw is None or df_chips_raw.empty:
+            return None, "", True
+        df_p_full = df_price_raw.sort_values("date").reset_index(drop=True)
+        df_c_full = df_chips_raw.sort_values("date").reset_index(drop=True)
+        df_a_full = (
+            df_aux_raw.sort_values("date").reset_index(drop=True)
+            if (df_aux_raw is not None and not df_aux_raw.empty)
+            else None
+        )
+        latest_dt = str(df_p_full["date"].iloc[-1])
+        tdcc_hist = meta_saved.get("tdcc_history", []) if isinstance(meta_saved, dict) else []
+        issued_lots = float(meta_saved.get("issued_lots", 0.0) or 0.0) if isinstance(meta_saved, dict) else 0.0
+
+        res = analyze_main_force(
+            df_p_full.tail(1),
+            df_c_full.tail(1),
+            latest_dt,
+            df_chips_full=df_c_full,
+            df_price_full=df_p_full,
+            concentrations={},
+            df_aux_full=df_a_full,
+            tdcc_history=tdcc_hist,
+            issued_lots=issued_lots,
+        )
+        sc = res.get("scenario") if isinstance(res, dict) else None
+        if isinstance(sc, dict) and (not sc.get("is_incomplete")):
+            score = sc.get("conviction_score")
+            if score is not None and not pd.isna(score):
+                return int(round(float(score))), str(sc.get("sub_type", "") or ""), False
+    except Exception:
+        pass
+    return None, "結算中", True
+
+
+@st.cache_data(show_spinner=False)
+def _get_prev_complete_score_cached(
+    stock_id: str,
+    cache_key: str,
+    model_ver: str = SCORE_MODEL_VERSION,
+) -> int | None:
+    """最新日尚在結算中時，往前回溯最近一個完整結算日並計算健康分數（依檔案 mtime 與版本快取）"""
+    _ = model_ver
     try:
         df_price_raw, df_chips_raw, df_aux_raw, meta_saved = _load_stock_data_cached(stock_id, cache_key)
         if df_price_raw is None or df_price_raw.empty or df_chips_raw is None or df_chips_raw.empty:
@@ -1385,8 +1450,9 @@ def _get_sidebar_swing_cached(
     round_trip_cost_pct: float,
     confirm_days: int,
     short_stop_loss_pct: float,
+    model_ver: str = SCORE_MODEL_VERSION,
 ) -> dict:
-    """依現行回測參數以輕量模式即時計算個股波段狀態，並以 (檔案 mtime + 策略參數) 快取"""
+    """依現行回測參數以輕量模式即時計算個股波段狀態，並以 (檔案 mtime + 策略參數 + 版本) 快取"""
     try:
         df_price_raw, df_chips_raw, df_aux_raw, meta_saved = _load_stock_data_cached(stock_id, cache_key)
         if df_price_raw is None or df_price_raw.empty or df_chips_raw is None or df_chips_raw.empty:
@@ -1408,6 +1474,7 @@ def _get_sidebar_swing_cached(
             _df_aux_full=df_a_full,
             _tdcc_history=tdcc_hist,
             issued_lots=issued_lots,
+            model_ver=model_ver,
         )
         sim_r = simulate_swing_backtest(
             df_price_full=df_p_full,
@@ -1428,7 +1495,7 @@ def _get_sidebar_swing_cached(
 
 
 def get_stock_sidebar_swing(stock_id: str) -> dict:
-    """預設參數時優先讀取 _meta.json 預存波段狀態（須符合現行門檻簽章）；自訂或舊版快取自動走輕量模式即時重算"""
+    """預設參數時優先讀取 _meta.json 預存波段狀態（須同時符合現行評分版本與門檻簽章）；否則自動走輕量模式即時重算"""
     def_l_in = int(STRATEGY_PARAMS.get("bull_score_min", 60))
     def_l_out = int(STRATEGY_PARAMS.get("long_exit_score", 40))
     def_s_in = int(STRATEGY_PARAMS.get("short_entry_score", 25))
@@ -1456,7 +1523,9 @@ def get_stock_sidebar_swing(stock_id: str) -> dict:
         sw_saved = meta_data.get("swing_status") if isinstance(meta_data, dict) else None
         expected_th = f"{def_l_in}/{def_l_out}/{def_s_in}/{def_s_out}"
         if (
-            isinstance(sw_saved, dict)
+            isinstance(meta_data, dict)
+            and meta_data.get("score_model_version") == SCORE_MODEL_VERSION
+            and isinstance(sw_saved, dict)
             and sw_saved.get("thresholds") == expected_th
             and "sidebar_dot" in sw_saved
             and "badge_label" in sw_saved
@@ -1465,30 +1534,41 @@ def get_stock_sidebar_swing(stock_id: str) -> dict:
 
     cache_key = _get_stock_cache_key(stock_id)
     return _get_sidebar_swing_cached(
-        stock_id, cache_key, l_in, l_out, s_in, s_out, cost_pct, c_days, s_sl
+        stock_id, cache_key, l_in, l_out, s_in, s_out, cost_pct, c_days, s_sl, SCORE_MODEL_VERSION
     )
+
+
+def get_stock_sidebar_score_info(stock_id: str) -> tuple[str, str]:
+    """回傳 (側邊欄分數文字, 狀態標籤)；若 _meta.json 為舊評分版本會自動以現行公式快取重算"""
+    meta_data = _load_stock_meta(stock_id)
+    if not meta_data:
+        return "TBD", ""
+    try:
+        cache_key = _get_stock_cache_key(stock_id)
+        if meta_data.get("score_model_version") == SCORE_MODEL_VERSION:
+            sc = meta_data.get("scenario")
+            if isinstance(sc, dict) and (not sc.get("is_incomplete")):
+                score = sc.get("conviction_score")
+                if score is not None and not pd.isna(score):
+                    return str(int(round(float(score)))), str(sc.get("sub_type", "") or "")
+        else:
+            live_sc, live_sub, is_incomp = _get_latest_score_and_sub_cached(
+                stock_id, cache_key, SCORE_MODEL_VERSION
+            )
+            if (not is_incomp) and live_sc is not None:
+                return str(live_sc), live_sub
+
+        prev_score = _get_prev_complete_score_cached(stock_id, cache_key, SCORE_MODEL_VERSION)
+        if prev_score is not None:
+            return f"前日:{prev_score}", "結算中"
+        return "TBD", "結算中"
+    except Exception:
+        return "TBD", ""
 
 
 def get_stock_sidebar_score(stock_id: str) -> str:
     """最新日已結算直接顯示分數；結算中自動顯示前一個完整日『前日:XX』，無完整歷史才顯示 TBD"""
-    meta_data = _load_stock_meta(stock_id)
-    if not meta_data:
-        return "TBD"
-    try:
-        sc = meta_data.get("scenario")
-        if isinstance(sc, dict) and (not sc.get("is_incomplete")):
-            score = sc.get("conviction_score")
-            if score is not None and not pd.isna(score):
-                return str(int(round(float(score))))
-
-        cache_key = _get_stock_cache_key(stock_id)
-        prev_score = _get_prev_complete_score_cached(stock_id, cache_key)
-        if prev_score is not None:
-            return f"前日:{prev_score}"
-    except Exception:
-        pass
-    return "TBD"
-
+    return get_stock_sidebar_score_info(stock_id)[0]
 
 def parse_manual_date(text: str, fallback: str) -> str:
     raw = text.strip()
@@ -2298,7 +2378,7 @@ def _render_factor_ic_table_html(df_diag: pd.DataFrame) -> str:
 
 
 def _render_score_bucket_table_html(df_diag: pd.DataFrame) -> str:
-    """渲染「籌碼分數區間報酬分布表」，輔助檢驗 60 / 40 / 30 / 50 門檻切點"""
+    """渲染「籌碼分數區間報酬分布表」，輔助檢驗 60 / 40 / 25 / 45 門檻切點"""
     df_valid = df_diag[pd.to_numeric(df_diag["health_score"], errors="coerce").notna()].copy()
     if df_valid.empty:
         return '<div class="bt-note">尚無有效評分資料。</div>'
@@ -2308,9 +2388,11 @@ def _render_score_bucket_table_html(df_diag: pd.DataFrame) -> str:
     buckets = [
         ("🔥 70 ～ 100 分（強多共振）", df_valid[s_sc >= 70]),
         ("📈 60 ～ 69 分（偏多吸籌）", df_valid[(s_sc >= 60) & (s_sc < 70)]),
-        ("⚪ 41 ～ 59 分（中性整理）", df_valid[(s_sc > 40) & (s_sc < 60)]),
-        ("🟡 31 ～ 40 分（轉弱警戒）", df_valid[(s_sc > 30) & (s_sc <= 40)]),
-        ("🟢 0 ～ 30 分（全面發散）", df_valid[s_sc <= 30]),
+        ("⚪ 46 ～ 59 分（中性整理）", df_valid[(s_sc > 45) & (s_sc < 60)]),
+        ("🟡 41 ～ 45 分（空方回補緩衝）", df_valid[(s_sc > 40) & (s_sc <= 45)]),
+        ("🟠 31 ～ 40 分（多方出場帶）", df_valid[(s_sc > 30) & (s_sc <= 40)]),
+        ("🟢 26 ～ 30 分（綠燈警戒區）", df_valid[(s_sc > 25) & (s_sc <= 30)]),
+        ("🐻 0 ～ 25 分（極端放空區）", df_valid[s_sc <= 25]),
     ]
 
     def _stat_pair(sub_df: pd.DataFrame, col: str) -> tuple[str, str]:
@@ -2442,6 +2524,7 @@ def _render_daily_breakdown_table_html(df_view: pd.DataFrame) -> str:
         f'</div>'
     )
 
+
 st.markdown("### 📈 台股籌碼追蹤")
 open_ai_modal = False
 open_top10_modal = False
@@ -2505,26 +2588,17 @@ with st.sidebar:
             ):
                 prog = st.progress(0, text="準備批量近 1 個月滾動更新...")
                 updated_ids = []
+                batch_sync_lbl = f"✅ 已單次打包同步（全部更新 {len(saved_list)} 檔）"
                 for idx, sid in enumerate(saved_list):
                     lbl = get_stock_display_label(sid)
                     prog.progress(idx / len(saved_list) * 0.9, text=f"正在滾動更新 {lbl} ({idx+1}/{len(saved_list)})...")
-                    if update_stock_database(sid, incremental_days=22, sync_github=False):
+                    if update_stock_database(sid, incremental_days=22, sync_github=False, github_sync_label=batch_sync_lbl):
                         updated_ids.append(sid)
 
                 if updated_ids and os.environ.get("GITHUB_ACTIONS", "").lower() != "true":
                     prog.progress(0.95, text=f"正在單次打包同步 {len(updated_ids)} 檔個股至 GitHub...")
                     file_pairs = []
                     for sid in updated_ids:
-                        meta_p = os.path.join(DB_DIR, f"{sid}_meta.json")
-                        if os.path.exists(meta_p):
-                            try:
-                                with open(meta_p, "r", encoding="utf-8") as f:
-                                    m_obj = json.load(f)
-                                m_obj["github_sync"] = f"✅ 已單次打包同步（全部更新 {len(updated_ids)} 檔）"
-                                with open(meta_p, "w", encoding="utf-8") as f:
-                                    json.dump(m_obj, f, ensure_ascii=False, indent=2)
-                            except Exception:
-                                pass
                         for suffix in ("_price.csv", "_chips.csv", "_aux.csv", "_meta.json"):
                             fname = f"{sid}{suffix}"
                             lp = os.path.join(DB_DIR, fname)
@@ -2552,6 +2626,7 @@ with st.sidebar:
                 _load_stock_data_cached.clear()
                 _compute_daily_health_cached.clear()
                 _get_snap_date_score_cached.clear()
+                _get_latest_score_and_sub_cached.clear()
                 _get_prev_complete_score_cached.clear()
                 _get_sidebar_swing_cached.clear()
                 prog.progress(1.0, text="全部滾動更新完成！")
@@ -2627,6 +2702,7 @@ with st.sidebar:
                             _load_stock_data_cached.clear()
                             _compute_daily_health_cached.clear()
                             _get_snap_date_score_cached.clear()
+                            _get_latest_score_and_sub_cached.clear()
                             _get_prev_complete_score_cached.clear()
                             _get_sidebar_swing_cached.clear()
                             remaining = get_saved_stocks()
@@ -2667,6 +2743,7 @@ if target_stock:
             _load_stock_data_cached.clear()
             _compute_daily_health_cached.clear()
             _get_snap_date_score_cached.clear()
+            _get_latest_score_and_sub_cached.clear()
             _get_prev_complete_score_cached.clear()
             _get_sidebar_swing_cached.clear()
             st.rerun()
