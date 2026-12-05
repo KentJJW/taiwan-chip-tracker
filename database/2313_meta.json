@@ -568,6 +568,7 @@
     "open_ret_pct": 12.19,
     "thresholds": "60/40/25/45"
   },
+  "score_model_version": "v2.1_dt_trend0_mom6_14",
   "stock_id": "2313",
   "stock_name": "華通",
   "ticker_suffix": ".TW",
@@ -845,7 +846,7 @@
       "total_holders": 273754
     }
   ],
-  "last_updated": "2026-12-05 12:45",
+  "last_updated": "2026-12-05 15:22",
   "debug_notes": [],
   "github_sync": "✅ 已單次打包同步（全部更新 12 檔）"
 }
