@@ -666,7 +666,7 @@ def call_gemini_chip_assistant(
         "### 2. 📈 近 15 日籌碼演變與輔助指標共振檢視\n"
         "- 根據近 15 個交易日籌碼分數、集中度（5/10/20 日與 Z-Score）、融資四象限、借券餘額與集保大戶週變化，說明籌碼正在加速集中、築底沉澱，還是持續發散給散戶。\n"
         "### 3. 🎯 關鍵轉折觀察點與風險提醒\n"
-        "- 結合目前分數與回測多空門檻（做多 ≥60 / <40、放空 ≤30 / >50）及主力成本線，點出接下來需要觀察的具體翻多／轉弱驗證條件與短線隔日沖風險。\n"
+        "- 結合目前分數與回測多空門檻（做多 ≥60 / <40、放空 ≤25 / >45；看板綠燈警戒 ≤30）及主力成本線，點出接下來需要觀察的具體翻多／轉弱驗證條件與短線隔日沖風險。\n"
         "- **若使用者直接提出具體問題（包含查詢特定分點、日期、歷史回測或跨檔比較全資料庫自選股）**：請直接針對問題引用資料庫精準回答，無需硬套上述三段總結格式。\n\n"
         "=== 系統即時與全資料庫內容 ===\n"
         f"{chip_context}"
@@ -1428,11 +1428,11 @@ def _get_sidebar_swing_cached(
 
 
 def get_stock_sidebar_swing(stock_id: str) -> dict:
-    """預設參數時直接讀取 _meta.json 預存波段狀態（極速冷啟動）；自訂參數時才走輕量模式即時重算"""
+    """預設參數時優先讀取 _meta.json 預存波段狀態（須符合現行門檻簽章）；自訂或舊版快取自動走輕量模式即時重算"""
     def_l_in = int(STRATEGY_PARAMS.get("bull_score_min", 60))
     def_l_out = int(STRATEGY_PARAMS.get("long_exit_score", 40))
-    def_s_in = int(STRATEGY_PARAMS.get("bear_score_max", 30))
-    def_s_out = int(STRATEGY_PARAMS.get("short_exit_score", 50))
+    def_s_in = int(STRATEGY_PARAMS.get("short_entry_score", 25))
+    def_s_out = int(STRATEGY_PARAMS.get("short_exit_score", 45))
 
     l_in = int(st.session_state.get("bt_long_entry_std", def_l_in))
     l_out = int(st.session_state.get("bt_long_exit_std", def_l_out))
@@ -1454,7 +1454,13 @@ def get_stock_sidebar_swing(stock_id: str) -> dict:
     if is_default:
         meta_data = _load_stock_meta(stock_id)
         sw_saved = meta_data.get("swing_status") if isinstance(meta_data, dict) else None
-        if isinstance(sw_saved, dict) and "sidebar_dot" in sw_saved and "badge_label" in sw_saved:
+        expected_th = f"{def_l_in}/{def_l_out}/{def_s_in}/{def_s_out}"
+        if (
+            isinstance(sw_saved, dict)
+            and sw_saved.get("thresholds") == expected_th
+            and "sidebar_dot" in sw_saved
+            and "badge_label" in sw_saved
+        ):
             return sw_saved
 
     cache_key = _get_stock_cache_key(stock_id)
@@ -1858,8 +1864,8 @@ def _render_swing_summary_html(sim_res: dict) -> str:
     params = sim_res.get("params") or {}
     l_in = int(params.get("long_entry", 60))
     l_out = int(params.get("long_exit", 40))
-    s_in = int(params.get("short_entry", 30))
-    s_out = int(params.get("short_exit", 50))
+    s_in = int(params.get("short_entry", 25))
+    s_out = int(params.get("short_exit", 45))
     c_days = int(params.get("confirm_days", 1))
     main_s = strategies.get("both_pure") or strategies[order[0]]
 
@@ -2797,7 +2803,8 @@ if target_stock:
     strong_bull_min = int(STRATEGY_PARAMS.get("strong_bull_score_min", 70))
     bear_max = int(STRATEGY_PARAMS.get("bear_score_max", 30))
     long_exit_default = int(STRATEGY_PARAMS.get("long_exit_score", 40))
-    short_exit_default = int(STRATEGY_PARAMS.get("short_exit_score", 50))
+    short_entry_default = int(STRATEGY_PARAMS.get("short_entry_score", 25))
+    short_exit_default = int(STRATEGY_PARAMS.get("short_exit_score", 45))
 
     df_health = _compute_daily_health_cached(
         stock_id=target_stock,
@@ -2820,12 +2827,9 @@ if target_stock:
     active_bull_in = int(st.session_state.get("bt_long_entry_std", bull_min))
     raw_bull_out = int(st.session_state.get("bt_long_exit_std", long_exit_default))
     active_bull_out = min(raw_bull_out, active_bull_in)
-    active_bear_in = int(st.session_state.get("bt_short_entry_std", bear_max))
+    active_bear_in = int(st.session_state.get("bt_short_entry_std", short_entry_default))
     raw_bear_out = int(st.session_state.get("bt_short_exit_std", short_exit_default))
     active_bear_out = max(raw_bear_out, active_bear_in)
-    active_cost_pct = float(st.session_state.get("bt_cost_pct", 0.50))
-    active_confirm_days = int(st.session_state.get("bt_confirm_days", 1))
-    active_short_sl = float(st.session_state.get("bt_short_sl_pct", 0.0))
 
     sim_res = (
         simulate_swing_backtest(
@@ -3937,7 +3941,7 @@ if target_stock:
             with p_col2:
                 bt_long_out = st.number_input("做多出場分數 (<)", min_value=25, max_value=70, value=long_exit_default, step=5, key="bt_long_exit_std")
             with p_col3:
-                bt_short_in = st.number_input("放空進場分數 (≤)", min_value=15, max_value=50, value=bear_max, step=5, key="bt_short_entry_std")
+                bt_short_in = st.number_input("放空進場分數 (≤)", min_value=15, max_value=50, value=short_entry_default, step=5, key="bt_short_entry_std")
             with p_col4:
                 bt_short_out = st.number_input("放空出場分數 (>)", min_value=30, max_value=75, value=short_exit_default, step=5, key="bt_short_exit_std")
             with p_col5:
@@ -4025,7 +4029,7 @@ if target_stock:
             with st.expander("📊 子因子有效性診斷（各因子分數 vs 未來 5 / 20 日報酬｜自動抓藥）", expanded=True):
                 st.markdown(_render_factor_ic_table_html(df_diag), unsafe_allow_html=True)
 
-            with st.expander("🎯 籌碼分數區間報酬分布（驗證現行 60 / 40 / 30 / 50 多空門檻切點）", expanded=True):
+            with st.expander("🎯 籌碼分數區間報酬分布（驗證多空分數帶與 60 / 40 / 25 / 45 門檻切點）", expanded=True):
                 st.markdown(_render_score_bucket_table_html(df_diag), unsafe_allow_html=True)
 
             with st.expander("🧾 歷史每日分數拆解明細（滑鼠移至任意列可看當日原始控盤、廣度與集中度）", expanded=True):
