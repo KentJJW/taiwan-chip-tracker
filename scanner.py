@@ -557,7 +557,7 @@ def _fetch_twse_daily_all(target_today: str) -> tuple[str, dict[str, dict]]:
 
 
 def _fetch_tpex_daily_all(target_today: str) -> tuple[str, dict[str, dict]]:
-    """抓取上櫃全市場每日盤後報價（OpenAPI ＋ 新版 dailyQuotes 備援）"""
+    """抓取上櫃全市場每日盤後報價（OpenAPI 為主；僅無資料或有更新日期時才走 dailyQuotes 動態欄位備援）"""
     session = _get_thread_session()
     market_date = ""
     out: dict[str, dict] = {}
@@ -609,8 +609,11 @@ def _fetch_tpex_daily_all(target_today: str) -> tuple[str, dict[str, dict]]:
         dt_obj = base_dt - timedelta(days=d_back)
         if dt_obj.weekday() >= 5:
             continue
-        y_slash = dt_obj.strftime("%Y/%m/%d")
         ad_dt = dt_obj.strftime("%Y-%m-%d")
+        # OpenAPI 若已取得不舊於此交易日的有效報價，直接沿用，避免多餘請求與覆蓋
+        if out and market_date and ad_dt <= market_date:
+            return market_date, out
+        y_slash = dt_obj.strftime("%Y/%m/%d")
         try:
             url = f"https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date={y_slash}&id=&response=json"
             resp = session.get(url, timeout=12, verify=False)
@@ -618,30 +621,45 @@ def _fetch_tpex_daily_all(target_today: str) -> tuple[str, dict[str, dict]]:
                 continue
             payload = resp.json()
             tables = payload.get("tables") or []
-            rows = tables[0].get("data") if (tables and isinstance(tables[0], dict)) else []
+            if not (tables and isinstance(tables[0], dict)):
+                continue
+            rows = tables[0].get("data") or []
             if not rows:
                 continue
+
+            flds = [str(x).replace(" ", "") for x in (tables[0].get("fields") or [])]
+            idx_code = next((i for i, f in enumerate(flds) if "代號" in f), 0)
+            idx_name = next((i for i, f in enumerate(flds) if "名稱" in f), 1)
+            idx_close = next((i for i, f in enumerate(flds) if "收盤" in f), 2)
+            idx_chg = next((i for i, f in enumerate(flds) if "漲跌" in f), 3)
+            idx_open = next((i for i, f in enumerate(flds) if "開盤" in f), 4)
+            idx_high = next((i for i, f in enumerate(flds) if "最高" in f), 5)
+            idx_low = next((i for i, f in enumerate(flds) if "最低" in f), 6)
+            idx_vol = next((i for i, f in enumerate(flds) if "成交股數" in f), 8)
+            idx_val = next((i for i, f in enumerate(flds) if "成交金額" in f), 9)
+            min_len = max(idx_code, idx_name, idx_close, idx_chg, idx_open, idx_high, idx_low, idx_vol, idx_val) + 1
+
             dq_out: dict[str, dict] = {}
             for row in rows:
-                if len(row) < 9:
+                if len(row) < min_len:
                     continue
-                code = str(row[0]).strip()
+                code = str(row[idx_code]).strip()
                 if not VALID_STOCK_RE.match(code):
                     continue
-                cl = _to_clean_float(row[2])
+                cl = _to_clean_float(row[idx_close])
                 if cl is None or cl <= 0:
                     continue
-                op = _to_clean_float(row[4]) or cl
-                hi = _to_clean_float(row[5]) or cl
-                lo = _to_clean_float(row[6]) or cl
-                vol_sh = _to_clean_float(row[7]) or 0.0
-                val_ntd = _to_clean_float(row[8]) or 0.0
+                op = _to_clean_float(row[idx_open]) or cl
+                hi = _to_clean_float(row[idx_high]) or cl
+                lo = _to_clean_float(row[idx_low]) or cl
+                vol_sh = _to_clean_float(row[idx_vol]) or 0.0
+                val_ntd = _to_clean_float(row[idx_val]) or 0.0
                 vwap = round(val_ntd / vol_sh, 2) if vol_sh > 0 else round((op + hi + lo + cl) / 4.0, 2)
                 if not (lo * 0.99 <= vwap <= hi * 1.01):
                     vwap = round((op + hi + lo + cl) / 4.0, 2)
                 dq_out[code] = {
                     "code": code,
-                    "name": str(row[1]).strip(),
+                    "name": str(row[idx_name]).strip(),
                     "market": ".TWO",
                     "open": op,
                     "high": hi,
@@ -650,7 +668,7 @@ def _fetch_tpex_daily_all(target_today: str) -> tuple[str, dict[str, dict]]:
                     "volume": round(vol_sh / 1000.0),
                     "turnover": val_ntd,
                     "vwap": vwap,
-                    "pct_chg": _calc_pct_change(cl, row[3]),
+                    "pct_chg": _calc_pct_change(cl, row[idx_chg]),
                 }
             if dq_out:
                 return ad_dt, dq_out
