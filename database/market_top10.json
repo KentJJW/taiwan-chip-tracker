@@ -1,5 +1,5 @@
 {
-  "latest_date": "2026-12-03",
+  "latest_date": "2026-12-04",
   "history": {
     "2026-12-03": {
       "scan_time": "2026-12-03 22:40",
@@ -292,6 +292,313 @@
           ],
           "concepts": [
             "太陽能導電漿"
+          ]
+        }
+      ]
+    },
+    "2026-12-04": {
+      "scan_time": "2026-12-05 11:40",
+      "market_date": "2026-12-04",
+      "anchor_date": "2026-12-04",
+      "elapsed_sec": 145.4,
+      "channel_stats": {
+        "twse_daily": 1084,
+        "tpex_daily": 865,
+        "ch_a": 40,
+        "ch_a_twse": 25,
+        "ch_a_tpex": 15,
+        "ch_b": 40,
+        "ch_b_twse": 25,
+        "ch_b_tpex": 15,
+        "ch_c": 25,
+        "ch_c_twse": 15,
+        "ch_c_tpex": 10,
+        "after_filter": 33,
+        "selected": 33
+      },
+      "diagnostics": {
+        "selected": 33,
+        "twse_ok": 33,
+        "tpex_ok": 0,
+        "yf_ok": 32,
+        "drops": {}
+      },
+      "evaluated_count": 33,
+      "top10": [
+        {
+          "code": "3029",
+          "name": "零壹",
+          "market": ".TW",
+          "anchor_date": "2026-12-04",
+          "score": 83,
+          "trend_score": 27,
+          "momentum_score": 6,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 15.93,
+          "conc_20d": 5.62,
+          "wave_20d_ctrl": 5.66,
+          "wave_20d_net": 6567,
+          "close": 151.5,
+          "pct_chg": 9.78,
+          "top_buyer": "台灣摩根士丹利",
+          "sources": [
+            "主力5日",
+            "法人金額",
+            "收紅量值"
+          ],
+          "concepts": [
+            "資訊安全",
+            "雲端運算"
+          ]
+        },
+        {
+          "code": "4576",
+          "name": "大銀微系統",
+          "market": ".TW",
+          "anchor_date": "2026-12-04",
+          "score": 82,
+          "trend_score": 30,
+          "momentum_score": 2,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 14.42,
+          "conc_20d": 8.25,
+          "wave_20d_ctrl": 8.16,
+          "wave_20d_net": 4427,
+          "close": 237.0,
+          "pct_chg": 3.95,
+          "top_buyer": "台灣摩根士丹利",
+          "sources": [
+            "法人金額",
+            "收紅量值"
+          ],
+          "concepts": [
+            "機器人概念",
+            "自動化設備"
+          ]
+        },
+        {
+          "code": "2464",
+          "name": "盟立",
+          "market": ".TW",
+          "anchor_date": "2026-12-04",
+          "score": 81,
+          "trend_score": 22,
+          "momentum_score": 9,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 8.85,
+          "conc_20d": 4.75,
+          "wave_20d_ctrl": 4.53,
+          "wave_20d_net": 7292,
+          "close": 179.0,
+          "pct_chg": -0.56,
+          "top_buyer": "摩根大通",
+          "sources": [
+            "主力5日",
+            "法人金額"
+          ],
+          "concepts": [
+            "CoWoS概念",
+            "自動化設備"
+          ]
+        },
+        {
+          "code": "9933",
+          "name": "中鼎",
+          "market": ".TW",
+          "anchor_date": "2026-12-04",
+          "score": 79,
+          "trend_score": 28,
+          "momentum_score": 1,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 9.08,
+          "conc_20d": 8.11,
+          "wave_20d_ctrl": 7.65,
+          "wave_20d_net": 34594,
+          "close": 61.5,
+          "pct_chg": 0.0,
+          "top_buyer": "台灣摩根士丹利",
+          "sources": [
+            "主力5日"
+          ],
+          "concepts": [
+            "綠能環保",
+            "統包工程"
+          ]
+        },
+        {
+          "code": "6526",
+          "name": "達發",
+          "market": ".TW",
+          "anchor_date": "2026-12-04",
+          "score": 79,
+          "trend_score": 25,
+          "momentum_score": 4,
+          "day_trade_score": 0,
+          "scenario_id": 4,
+          "scenario_type": "neutral",
+          "sub_type": "籌碼分歧",
+          "conc_5d": 11.03,
+          "conc_20d": 5.59,
+          "wave_20d_ctrl": 6.09,
+          "wave_20d_net": 1535,
+          "close": 755.0,
+          "pct_chg": 3.28,
+          "top_buyer": "台灣摩根士丹利",
+          "sources": [
+            "法人金額",
+            "收紅量值"
+          ],
+          "concepts": [
+            "網通IC",
+            "藍牙晶片"
+          ]
+        },
+        {
+          "code": "3661",
+          "name": "世芯-KY",
+          "market": ".TW",
+          "anchor_date": "2026-12-04",
+          "score": 79,
+          "trend_score": 23,
+          "momentum_score": 6,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 10.01,
+          "conc_20d": 5.66,
+          "wave_20d_ctrl": 7.7,
+          "wave_20d_net": 5787,
+          "close": 4220.0,
+          "pct_chg": 0.48,
+          "top_buyer": "美商高盛",
+          "sources": [
+            "法人金額",
+            "收紅量值"
+          ],
+          "concepts": [
+            "ASIC設計",
+            "矽智財IP"
+          ]
+        },
+        {
+          "code": "2353",
+          "name": "宏碁",
+          "market": ".TW",
+          "anchor_date": "2026-12-04",
+          "score": 78,
+          "trend_score": 28,
+          "momentum_score": 0,
+          "day_trade_score": 0,
+          "scenario_id": 4,
+          "scenario_type": "neutral",
+          "sub_type": "籌碼分歧",
+          "conc_5d": 12.86,
+          "conc_20d": 6.75,
+          "wave_20d_ctrl": 7.59,
+          "wave_20d_net": 24224,
+          "close": 28.3,
+          "pct_chg": -2.58,
+          "top_buyer": "美商高盛",
+          "sources": [
+            "主力5日"
+          ],
+          "concepts": [
+            "AI PC",
+            "品牌筆電"
+          ]
+        },
+        {
+          "code": "1476",
+          "name": "儒鴻",
+          "market": ".TW",
+          "anchor_date": "2026-12-04",
+          "score": 77,
+          "trend_score": 27,
+          "momentum_score": 0,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 0.49,
+          "conc_20d": 10.39,
+          "wave_20d_ctrl": 9.61,
+          "wave_20d_net": 5685,
+          "close": 375.5,
+          "pct_chg": -1.31,
+          "top_buyer": "富邦證券",
+          "sources": [
+            "法人金額"
+          ],
+          "concepts": [
+            "機能服飾",
+            "成衣代工"
+          ]
+        },
+        {
+          "code": "1326",
+          "name": "台化",
+          "market": ".TW",
+          "anchor_date": "2026-12-04",
+          "score": 74,
+          "trend_score": 22,
+          "momentum_score": 2,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 10.86,
+          "conc_20d": 4.51,
+          "wave_20d_ctrl": 7.04,
+          "wave_20d_net": 32932,
+          "close": 64.3,
+          "pct_chg": -2.43,
+          "top_buyer": "元大證券",
+          "sources": [
+            "主力5日"
+          ],
+          "concepts": [
+            "台塑四寶",
+            "石化塑膠"
+          ]
+        },
+        {
+          "code": "6919",
+          "name": "康霈*",
+          "market": ".TW",
+          "anchor_date": "2026-12-04",
+          "score": 73,
+          "trend_score": 21,
+          "momentum_score": 2,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 22.7,
+          "conc_20d": 4.25,
+          "wave_20d_ctrl": 4.98,
+          "wave_20d_net": 7905,
+          "close": 75.9,
+          "pct_chg": 10.0,
+          "top_buyer": "福邦證券",
+          "sources": [
+            "主力5日"
+          ],
+          "concepts": [
+            "生技新藥",
+            "減重商機"
           ]
         }
       ]

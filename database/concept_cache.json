@@ -1,4 +1,24 @@
 {
+  "1326": {
+    "name": "台化",
+    "tags": [
+      "台塑四寶",
+      "石化塑膠"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
+  "1476": {
+    "name": "儒鴻",
+    "tags": [
+      "機能服飾",
+      "成衣代工"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
   "2313": {
     "name": "華通",
     "tags": [
@@ -7,6 +27,16 @@
     "industry": "",
     "source": "moneydj",
     "updated_at": "2026-12-04"
+  },
+  "2353": {
+    "name": "宏碁",
+    "tags": [
+      "AI PC",
+      "品牌筆電"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
   },
   "2355": {
     "name": "敬鵬",
@@ -17,6 +47,16 @@
     "source": "moneydj",
     "updated_at": "2026-12-04"
   },
+  "2464": {
+    "name": "盟立",
+    "tags": [
+      "CoWoS概念",
+      "自動化設備"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
   "2618": {
     "name": "長榮航",
     "tags": [
@@ -26,6 +66,16 @@
     "source": "moneydj",
     "updated_at": "2026-12-04"
   },
+  "3029": {
+    "name": "零壹",
+    "tags": [
+      "資訊安全",
+      "雲端運算"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
   "3491": {
     "name": "昇達科",
     "tags": [
@@ -34,6 +84,16 @@
     "industry": "",
     "source": "moneydj",
     "updated_at": "2026-12-04"
+  },
+  "3661": {
+    "name": "世芯-KY",
+    "tags": [
+      "ASIC設計",
+      "矽智財IP"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
   },
   "3691": {
     "name": "碩禾",
@@ -53,6 +113,16 @@
     "source": "moneydj",
     "updated_at": "2026-12-04"
   },
+  "4576": {
+    "name": "大銀微系統",
+    "tags": [
+      "機器人概念",
+      "自動化設備"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
   "6190": {
     "name": "萬泰科",
     "tags": [
@@ -71,6 +141,26 @@
     "source": "moneydj",
     "updated_at": "2026-12-04"
   },
+  "6526": {
+    "name": "達發",
+    "tags": [
+      "網通IC",
+      "藍牙晶片"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
+  "6919": {
+    "name": "康霈*",
+    "tags": [
+      "生技新藥",
+      "減重商機"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
   "8299": {
     "name": "群聯",
     "tags": [
@@ -88,5 +178,15 @@
     "industry": "",
     "source": "moneydj",
     "updated_at": "2026-12-04"
+  },
+  "9933": {
+    "name": "中鼎",
+    "tags": [
+      "綠能環保",
+      "統包工程"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
   }
 }
