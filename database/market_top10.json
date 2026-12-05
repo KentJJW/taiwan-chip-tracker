@@ -297,10 +297,10 @@
       ]
     },
     "2026-12-04": {
-      "scan_time": "2026-12-05 11:40",
+      "scan_time": "2026-12-05 11:46",
       "market_date": "2026-12-04",
       "anchor_date": "2026-12-04",
-      "elapsed_sec": 145.4,
+      "elapsed_sec": 207.9,
       "channel_stats": {
         "twse_daily": 1084,
         "tpex_daily": 865,
@@ -313,18 +313,45 @@
         "ch_c": 25,
         "ch_c_twse": 15,
         "ch_c_tpex": 10,
-        "after_filter": 33,
-        "selected": 33
+        "after_filter": 56,
+        "selected": 55
       },
       "diagnostics": {
-        "selected": 33,
-        "twse_ok": 33,
-        "tpex_ok": 0,
-        "yf_ok": 32,
+        "selected": 55,
+        "twse_ok": 32,
+        "tpex_ok": 23,
+        "yf_ok": 54,
         "drops": {}
       },
-      "evaluated_count": 33,
+      "evaluated_count": 55,
       "top10": [
+        {
+          "code": "3293",
+          "name": "鈊象",
+          "market": ".TWO",
+          "anchor_date": "2026-12-04",
+          "score": 85,
+          "trend_score": 30,
+          "momentum_score": 5,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 19.44,
+          "conc_20d": 16.0,
+          "wave_20d_ctrl": 18.7,
+          "wave_20d_net": 6436,
+          "close": 801.0,
+          "pct_chg": -1.84,
+          "top_buyer": "台灣摩根士丹利",
+          "sources": [
+            "主力5日"
+          ],
+          "concepts": [
+            "遊戲手遊",
+            "博弈遊戲"
+          ]
+        },
         {
           "code": "3029",
           "name": "零壹",
@@ -411,6 +438,33 @@
           ]
         },
         {
+          "code": "8415",
+          "name": "大國鋼",
+          "market": ".TWO",
+          "anchor_date": "2026-12-04",
+          "score": 80,
+          "trend_score": 27,
+          "momentum_score": 3,
+          "day_trade_score": 0,
+          "scenario_id": 4,
+          "scenario_type": "neutral",
+          "sub_type": "籌碼分歧",
+          "conc_5d": 8.87,
+          "conc_20d": 9.51,
+          "wave_20d_ctrl": 6.94,
+          "wave_20d_net": 6089,
+          "close": 50.3,
+          "pct_chg": 2.44,
+          "top_buyer": "凱基-城中",
+          "sources": [
+            "主力5日"
+          ],
+          "concepts": [
+            "扣件螺絲",
+            "美國概念股"
+          ]
+        },
+        {
           "code": "9933",
           "name": "中鼎",
           "market": ".TW",
@@ -435,6 +489,34 @@
           "concepts": [
             "綠能環保",
             "統包工程"
+          ]
+        },
+        {
+          "code": "6150",
+          "name": "撼訊",
+          "market": ".TWO",
+          "anchor_date": "2026-12-04",
+          "score": 79,
+          "trend_score": 28,
+          "momentum_score": 1,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 8.76,
+          "conc_20d": 5.88,
+          "wave_20d_ctrl": 5.55,
+          "wave_20d_net": 3298,
+          "close": 86.1,
+          "pct_chg": 3.86,
+          "top_buyer": "美商高盛",
+          "sources": [
+            "主力5日",
+            "收紅量值"
+          ],
+          "concepts": [
+            "顯卡",
+            "板卡"
           ]
         },
         {
@@ -518,87 +600,6 @@
           "concepts": [
             "AI PC",
             "品牌筆電"
-          ]
-        },
-        {
-          "code": "1476",
-          "name": "儒鴻",
-          "market": ".TW",
-          "anchor_date": "2026-12-04",
-          "score": 77,
-          "trend_score": 27,
-          "momentum_score": 0,
-          "day_trade_score": 0,
-          "scenario_id": 1,
-          "scenario_type": "bull",
-          "sub_type": "波段強多共振",
-          "conc_5d": 0.49,
-          "conc_20d": 10.39,
-          "wave_20d_ctrl": 9.61,
-          "wave_20d_net": 5685,
-          "close": 375.5,
-          "pct_chg": -1.31,
-          "top_buyer": "富邦證券",
-          "sources": [
-            "法人金額"
-          ],
-          "concepts": [
-            "機能服飾",
-            "成衣代工"
-          ]
-        },
-        {
-          "code": "1326",
-          "name": "台化",
-          "market": ".TW",
-          "anchor_date": "2026-12-04",
-          "score": 74,
-          "trend_score": 22,
-          "momentum_score": 2,
-          "day_trade_score": 0,
-          "scenario_id": 1,
-          "scenario_type": "bull",
-          "sub_type": "波段強多共振",
-          "conc_5d": 10.86,
-          "conc_20d": 4.51,
-          "wave_20d_ctrl": 7.04,
-          "wave_20d_net": 32932,
-          "close": 64.3,
-          "pct_chg": -2.43,
-          "top_buyer": "元大證券",
-          "sources": [
-            "主力5日"
-          ],
-          "concepts": [
-            "台塑四寶",
-            "石化塑膠"
-          ]
-        },
-        {
-          "code": "6919",
-          "name": "康霈*",
-          "market": ".TW",
-          "anchor_date": "2026-12-04",
-          "score": 73,
-          "trend_score": 21,
-          "momentum_score": 2,
-          "day_trade_score": 0,
-          "scenario_id": 1,
-          "scenario_type": "bull",
-          "sub_type": "波段強多共振",
-          "conc_5d": 22.7,
-          "conc_20d": 4.25,
-          "wave_20d_ctrl": 4.98,
-          "wave_20d_net": 7905,
-          "close": 75.9,
-          "pct_chg": 10.0,
-          "top_buyer": "福邦證券",
-          "sources": [
-            "主力5日"
-          ],
-          "concepts": [
-            "生技新藥",
-            "減重商機"
           ]
         }
       ]

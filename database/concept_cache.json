@@ -76,6 +76,16 @@
     "source": "gemini",
     "updated_at": "2026-12-05"
   },
+  "3293": {
+    "name": "鈊象",
+    "tags": [
+      "遊戲手遊",
+      "博弈遊戲"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
   "3491": {
     "name": "昇達科",
     "tags": [
@@ -118,6 +128,16 @@
     "tags": [
       "機器人概念",
       "自動化設備"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-05"
+  },
+  "6150": {
+    "name": "撼訊",
+    "tags": [
+      "顯卡",
+      "板卡"
     ],
     "industry": "",
     "source": "gemini",
@@ -173,11 +193,12 @@
   "8415": {
     "name": "大國鋼",
     "tags": [
-      "AI資料中心"
+      "扣件螺絲",
+      "美國概念股"
     ],
     "industry": "",
-    "source": "moneydj",
-    "updated_at": "2026-12-04"
+    "source": "gemini",
+    "updated_at": "2026-12-05"
   },
   "9933": {
     "name": "中鼎",
