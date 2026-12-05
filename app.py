@@ -2830,6 +2830,9 @@ if target_stock:
     active_bear_in = int(st.session_state.get("bt_short_entry_std", short_entry_default))
     raw_bear_out = int(st.session_state.get("bt_short_exit_std", short_exit_default))
     active_bear_out = max(raw_bear_out, active_bear_in)
+    active_cost_pct = float(st.session_state.get("bt_cost_pct", 0.50))
+    active_confirm_days = int(st.session_state.get("bt_confirm_days", 1))
+    active_short_sl = float(st.session_state.get("bt_short_sl_pct", 0.0))
 
     sim_res = (
         simulate_swing_backtest(
