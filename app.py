@@ -1259,8 +1259,8 @@ def show_market_top10_dialog(saved_list: list):
                         st.rerun()
 
     tab_brk, tab_str = st.tabs([
-        f"🚀 起漲轉折 Top 10（{len(breakout_top10)} 檔）" if has_breakout_field else "🚀 起漲轉折 Top 10",
-        f"🔥 強勢鎖碼 Top 10（{len(strong_top10)} 檔）",
+        "🚀 起漲轉折 Top 10",
+        "🔥 強勢鎖碼 Top 10",
     ])
     with tab_brk:
         _render_top10_board(breakout_top10, "breakout")
