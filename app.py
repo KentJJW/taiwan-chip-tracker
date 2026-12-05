@@ -3596,31 +3596,6 @@ if target_stock:
                 st.session_state["subchart_mode"] = "credit"
                 st.rerun()
 
-    # --- 分點統計區間（置於副圖切換與四大分頁之間，僅聯動主圖白框、收盤區間漲跌與分頁一） ---
-    rng_lbl_col, rng_opt_col = st.columns([1.0, 5.35], vertical_alignment="center")
-    with rng_lbl_col:
-        st.markdown('<div class="snap-bar-label" style="padding-top:2px;">📅 分點區間：</div>', unsafe_allow_html=True)
-    with rng_opt_col:
-        st.radio(
-            "選擇分點統計區間",
-            options=["今日", "5日", "10日", "20日", "60日", "全部", "指定日期"],
-            index=0,
-            horizontal=True,
-            key="broker_range_type",
-            label_visibility="collapsed",
-            help="僅聯動「分點與主力動向」區間數據、收盤區間漲跌與主圖白框，不影響籌碼總分與波段燈號",
-        )
-    if st.session_state.get("broker_range_type") == "指定日期":
-        _, dt_c1, dt_c2, dt_hint = st.columns([1.0, 1.35, 1.35, 2.65], vertical_alignment="center")
-        with dt_c1:
-            st.text_input("起始日期 (8碼)", value="20260102", key="broker_custom_start")
-        with dt_c2:
-            st.text_input("結束日期 (8碼)", value=tw_today_compact, key="broker_custom_end")
-        with dt_hint:
-            st.caption("請輸入 8 碼數字（例：20260501），按 Enter 套用")
-    if range_date_warn:
-        st.warning(f"⚠️ {range_date_warn}")
-
     st.write("")
 
     # =====================================================================
@@ -3637,6 +3612,30 @@ if target_stock:
     # 分頁一：波段(20日)全體主力 ＋ 波段(60日)三大主力、投信獨立追蹤、排行榜與贏家雷達
     # ---------------------------------------------------------------------
     with tab_brokers:
+        # --- 分點統計區間（收於分頁一頂端，僅聯動本分頁區間數據、收盤區間漲跌與主圖白框） ---
+        rng_lbl_col, rng_opt_col = st.columns([0.95, 5.4], vertical_alignment="center")
+        with rng_lbl_col:
+            st.markdown('<div class="snap-bar-label" style="padding-top:2px;">📅 分點區間：</div>', unsafe_allow_html=True)
+        with rng_opt_col:
+            st.radio(
+                "選擇分點統計區間",
+                options=["今日", "5日", "10日", "20日", "60日", "全部", "指定日期"],
+                index=0,
+                horizontal=True,
+                key="broker_range_type",
+                label_visibility="collapsed",
+                help="僅聯動本分頁區間數據、收盤區間漲跌與主圖白框，不影響籌碼總分與波段燈號",
+            )
+        if st.session_state.get("broker_range_type") == "指定日期":
+            _, dt_c1, dt_c2, dt_hint = st.columns([0.95, 1.35, 1.35, 2.7], vertical_alignment="center")
+            with dt_c1:
+                st.text_input("起始日期 (8碼)", value="20260102", key="broker_custom_start")
+            with dt_c2:
+                st.text_input("結束日期 (8碼)", value=tw_today_compact, key="broker_custom_end")
+            with dt_hint:
+                st.caption("請輸入 8 碼數字（例：20260501），按 Enter 套用")
+        if range_date_warn:
+            st.warning(f"⚠️ {range_date_warn}")
         ctrl5 = float(analysis.get("top3_5d_ctrl_pct", 0.0) or 0.0)
         z5 = analysis.get("top3_5d_ctrl_z")
         flt5 = analysis.get("top3_5d_float_pct")
