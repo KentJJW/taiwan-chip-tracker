@@ -3091,6 +3091,7 @@ if target_stock:
         sb = scenario.get("score_breakdown") or {}
         breakdown_html = ""
         if sb:
+            _fmt_s = lambda v: f"{v:+d}" if v != 0 else "0"
             t_tot = int(sb.get("trend_total", 0))
             t_wave = int(sb.get("trend_wave", 0))
             t_conc = int(sb.get("trend_conc", 0))
@@ -3103,9 +3104,9 @@ if target_stock:
                 f'<div class="score-breakdown-row" style="margin-top:4px; margin-bottom:8px;">'
                 f'  <span class="sb-pill">基準 <b>{sb.get("base", 50)}</b></span>'
                 f'  <span class="sb-pill">🌊 趨勢(60%) {_span_delta_score(t_tot)}'
-                f'    <span class="sb-pill-sub">(合力{t_wave:+d} · 10/20集中{t_conc:+d} · 集保{t_tdcc:+d})</span></span>'
+                f'    <span class="sb-pill-sub">(合力{_fmt_s(t_wave)} · 10/20集中{_fmt_s(t_conc)} · 集保{_fmt_s(t_tdcc)})</span></span>'
                 f'  <span class="sb-pill">⚡ 動能(40%) {_span_delta_score(m_tot)}'
-                f'    <span class="sb-pill-sub">(5日/廣度{m_cb:+d} · 資/借{m_cs:+d})</span></span>'
+                f'    <span class="sb-pill-sub">(5日/廣度{_fmt_s(m_cb)} · 資/借{_fmt_s(m_cs)})</span></span>'
                 f'  <span class="sb-pill">隔日沖濾網 {_span_delta_score(dt_val)}</span>'
                 f'</div>'
             )
