@@ -49,13 +49,14 @@ FOREIGN_BROKER_KEYWORDS = (
 
 # 100% 純籌碼策略參數集中管理（趨勢 60% ＋ 動能 40%，已移除投信重複計分）
 STRATEGY_PARAMS = {
-    # 多空分數預設門檻（實測嚴進寬出 60/40/30/50 最佳）
+    # 多空分數預設門檻（看板綠燈警戒維持 ≤30；波段回測與側邊欄放空收緊為 ≤25 / >45）
     "bull_score_min": 60,
     "strong_bull_score_min": 70,
     "bear_score_max": 30,
     "long_exit_score": 40,
-    "short_exit_score": 50,
-
+    "short_entry_score": 25,
+    "short_exit_score": 45,
+    
     # 滾動視窗、Z-Score 與集保時效門檻
     "wave_lookback_days": 60,
     "zscore_window": 60,
@@ -1169,7 +1170,7 @@ def evaluate_chip_scenario(
     heavy_dt_distortion = dt_score <= -6
 
     long_exit_min = int(p.get("long_exit_score", 40))
-    short_exit_max = int(p.get("short_exit_score", 50))
+    short_exit_max = int(p.get("short_exit_score", 45))
 
     # --- 動態拆解「籌碼分數」主因與次因 ---
     trend_parts = []
@@ -1374,8 +1375,8 @@ def simulate_swing_backtest(
     df_health: pd.DataFrame,
     long_entry: int = 60,
     long_exit: int = 40,
-    short_entry: int = 30,
-    short_exit: int = 50,
+    short_entry: int = 25,
+    short_exit: int = 45,
     round_trip_cost_pct: float = 0.5,
     confirm_days: int = 1,
     short_trend_max: int = -10,
@@ -1737,11 +1738,11 @@ def simulate_swing_backtest(
     summary_text = ""
     if not light_mode:
         presets = [
-            ("嚴進寬出主案（多≥60/<40 ｜ 空≤30/>50）", 60, 40, 30, 50),
-            ("寬鬆標準（多≥55/<40 ｜ 空≤35/>50）", 55, 40, 35, 50),
-            ("中庸偏多（多≥60/<45 ｜ 空≤35/>50）", 60, 45, 35, 50),
-            ("嚴格做多（多≥65/<45 ｜ 空≤35/>50）", 65, 45, 35, 50),
-            ("極端共振（多≥70/<45 ｜ 空≤30/>50）", 70, 45, 30, 50),
+            ("嚴空早補主案（多≥60/<40 ｜ 空≤25/>45）", 60, 40, 25, 45),
+            ("舊版標準對照（多≥60/<40 ｜ 空≤30/>50）", 60, 40, 30, 50),
+            ("寬鬆早進（多≥55/<40 ｜ 空≤25/>45）", 55, 40, 25, 45),
+            ("嚴格做多（多≥65/<40 ｜ 空≤25/>45）", 65, 40, 25, 45),
+            ("極端共振（多≥70/<45 ｜ 空≤25/>45）", 70, 45, 25, 45),
         ]
         for idx_p, (p_lbl, p_li, p_lo, p_si, p_so) in enumerate(presets):
             res_p = _run_pure_sim(f"preset_{idx_p}", p_lbl, "both", p_li, p_lo, p_si, p_so)
@@ -1823,6 +1824,7 @@ def extract_swing_status(sim_res: dict | None) -> dict:
         "anchor_date": "",
         "entry_date": "",
         "open_ret_pct": None,
+        "thresholds": "",
     }
     if not isinstance(sim_res, dict) or not sim_res.get("valid"):
         return default_status
@@ -1830,6 +1832,12 @@ def extract_swing_status(sim_res: dict | None) -> dict:
     main_s = (sim_res.get("strategies") or {}).get("both_pure")
     if not isinstance(main_s, dict):
         return default_status
+
+    params = sim_res.get("params") or {}
+    th_sig = (
+        f"{int(params.get('long_entry', 60))}/{int(params.get('long_exit', 40))}/"
+        f"{int(params.get('short_entry', 25))}/{int(params.get('short_exit', 45))}"
+    )
 
     pos = int(main_s.get("current_pos", 0) or 0)
     pa = main_s.get("pending_action")
@@ -1869,6 +1877,7 @@ def extract_swing_status(sim_res: dict | None) -> dict:
         "anchor_date": anchor_dt,
         "entry_date": entry_dt,
         "open_ret_pct": open_ret,
+        "thresholds": th_sig,
     }
 
 
