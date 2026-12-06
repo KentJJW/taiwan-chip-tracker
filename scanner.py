@@ -37,7 +37,7 @@ from data_engine import (
 
 TOP10_FILE = os.path.join(DB_DIR, "market_top10.json")
 VALID_STOCK_RE = re.compile(r"^[1-9]\d{3}$")
-MAX_HISTORY_DAYS = 20
+MAX_HISTORY_DAYS = 60
 
 CONCEPT_CACHE_FILE = os.path.join(DB_DIR, "concept_cache.json")
 CONCEPT_GEMINI_MODELS = list(
