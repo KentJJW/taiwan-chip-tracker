@@ -1514,6 +1514,183 @@ def _evaluate_candidate_strict_today(
     return item, refine_payload, "ok"
 
 
+def _update_history_post5_highs(
+    history: dict,
+    target_date: str,
+    market_map: dict[str, dict],
+) -> dict:
+    """
+    針對歷史榜單（anchor_date < target_date）中尚未鎖定（未滿 5 個交易日）的雙榜個股，
+    自動補齊並更新「入榜後 1～5 個交易日」之最高價、最高價日期、最低價與最新／第 5 日收盤價；
+    滿 5 個交易日即鎖定（post5_locked=True），第 6 個交易日起不再變動。
+    """
+    if not history or not target_date:
+        return history
+
+    # 1. 收集所有尚未鎖定之歷史日期與個股清單
+    need_tickers: dict[str, str] = {}
+    min_hist_date = ""
+    open_dates: list[str] = []
+
+    for d_hist, rec in history.items():
+        if not isinstance(rec, dict) or d_hist >= target_date:
+            continue
+        has_open_item = False
+        for board_key in ("top10", "breakout_top10"):
+            for it in (rec.get(board_key) or []):
+                if not isinstance(it, dict):
+                    continue
+                if it.get("post5_locked") or int(it.get("post5_days", 0) or 0) >= 5:
+                    it["post5_locked"] = True
+                    it.pop("post5_daily", None)
+                    continue
+                code = str(it.get("code", "")).strip()
+                if not code:
+                    continue
+                mkt = str(it.get("market") or (market_map.get(code) or {}).get("market") or ".TW")
+                need_tickers[code] = mkt
+                has_open_item = True
+        if has_open_item:
+            open_dates.append(d_hist)
+            if not min_hist_date or d_hist < min_hist_date:
+                min_hist_date = d_hist
+
+    if not need_tickers or not min_hist_date:
+        return history
+
+    # 2. 一次批次抓取區間日線（防漏掃日），並準備當日官方 market_map 覆寫 target_date
+    yf_by_code: dict[str, dict[str, list[float]]] = {}
+    try:
+        start_q = (datetime.strptime(min_hist_date, "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")
+        end_q = (datetime.strptime(target_date, "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")
+        ticker_to_code = {f"{c}{m}": c for c, m in need_tickers.items()}
+        tickers = list(ticker_to_code.keys())
+        raw = yf.download(
+            tickers=tickers,
+            start=start_q,
+            end=end_q,
+            group_by="ticker",
+            progress=False,
+            auto_adjust=False,
+            threads=True,
+        )
+        if raw is not None and not raw.empty:
+            single_mode = len(tickers) == 1
+            for tk, code in ticker_to_code.items():
+                sub = _extract_ticker_df(raw, tk, single_mode)
+                if sub is None or sub.empty or "Close" not in sub.columns:
+                    continue
+                sub = sub.dropna(subset=["Close"]).reset_index()
+                if sub.empty:
+                    continue
+                dt_col = "Date" if "Date" in sub.columns else sub.columns[0]
+                dt_strs = pd.to_datetime(sub[dt_col]).dt.strftime("%Y-%m-%d").tolist()
+                hi_vals = pd.to_numeric(sub["High"], errors="coerce").tolist() if "High" in sub.columns else []
+                lo_vals = pd.to_numeric(sub["Low"], errors="coerce").tolist() if "Low" in sub.columns else []
+                cl_vals = pd.to_numeric(sub["Close"], errors="coerce").tolist()
+                c_map = yf_by_code.setdefault(code, {})
+                for idx_r, d_s in enumerate(dt_strs):
+                    if d_s <= min_hist_date or d_s > target_date:
+                        continue
+                    cl_v = cl_vals[idx_r]
+                    if pd.isna(cl_v) or float(cl_v) <= 0:
+                        continue
+                    hi_v = hi_vals[idx_r] if idx_r < len(hi_vals) and pd.notna(hi_vals[idx_r]) else cl_v
+                    lo_v = lo_vals[idx_r] if idx_r < len(lo_vals) and pd.notna(lo_vals[idx_r]) else cl_v
+                    c_map[d_s] = [round(float(hi_v), 2), round(float(lo_v), 2), round(float(cl_v), 2)]
+    except Exception:
+        pass
+
+    official_today: dict[str, list[float]] = {}
+    for code in need_tickers:
+        info = market_map.get(code)
+        if info and float(info.get("close", 0) or 0) > 0:
+            cl_o = float(info["close"])
+            hi_o = float(info.get("high") or cl_o)
+            lo_o = float(info.get("low") or cl_o)
+            official_today[code] = [round(hi_o, 2), round(lo_o, 2), round(cl_o, 2)]
+
+    # 彙整全市場實際交易日曆，確保每個歷史榜單嚴格只取後續第 1～5 個交易日（絕不誤收第 6 日）
+    all_mkt_dates_set = {d_s for c_m in yf_by_code.values() for d_s in c_m.keys() if d_s <= target_date}
+    if official_today:
+        all_mkt_dates_set.add(target_date)
+    all_mkt_dates = sorted(all_mkt_dates_set)
+    target_dt_obj = datetime.strptime(target_date, "%Y-%m-%d")
+
+    for d_hist in open_dates:
+        rec = history.get(d_hist)
+        if not isinstance(rec, dict):
+            continue
+        after_dates = [d for d in all_mkt_dates if d_hist < d <= target_date]
+        if not after_dates:
+            continue
+
+        # 若僅有 target_date 一筆（例如 yf 異常）且距入榜已逾 10 個日曆日，避免把第 6+ 日誤當第 1 日
+        cal_gap = (target_dt_obj - datetime.strptime(d_hist, "%Y-%m-%d")).days
+        if len(after_dates) == 1 and after_dates[0] == target_date and cal_gap > 10:
+            continue
+
+        valid_5_list = after_dates[:5]
+        valid_5_set = set(valid_5_list)
+        window_complete = (len(after_dates) >= 5)
+
+        for board_key in ("top10", "breakout_top10"):
+            for it in (rec.get(board_key) or []):
+                if not isinstance(it, dict) or it.get("post5_locked"):
+                    continue
+                code = str(it.get("code", "")).strip()
+                if not code:
+                    continue
+
+                # 優先順序：yf 補漏 < 既有官方留存 (prev_daily) < 當日官方報價 (official_today)
+                merged: dict[str, list[float]] = {}
+                for k_d, v_hlc in (yf_by_code.get(code) or {}).items():
+                    if k_d in valid_5_set:
+                        merged[k_d] = v_hlc
+
+                prev_daily = it.get("post5_daily")
+                if isinstance(prev_daily, dict):
+                    for k_d, v_hlc in prev_daily.items():
+                        if k_d in valid_5_set and isinstance(v_hlc, list) and len(v_hlc) >= 3:
+                            merged[k_d] = v_hlc[:3]
+
+                if target_date in valid_5_set and code in official_today:
+                    merged[target_date] = official_today[code]
+
+                if not merged:
+                    if window_complete:
+                        it["post5_locked"] = True
+                        it.pop("post5_daily", None)
+                    continue
+
+                ordered_days = sorted(merged.keys())[:5]
+                best_hi, best_hi_dt = -1.0, ""
+                worst_lo = float("inf")
+                for k_d in ordered_days:
+                    hi_v, lo_v, _ = merged[k_d]
+                    if hi_v > best_hi:
+                        best_hi = hi_v
+                        best_hi_dt = k_d
+                    if lo_v < worst_lo:
+                        worst_lo = lo_v
+                last_close = merged[ordered_days[-1]][2]
+
+                it["post5_high"] = round(float(best_hi), 2)
+                it["post5_high_date"] = best_hi_dt
+                it["post5_low"] = round(float(worst_lo), 2)
+                it["post5_last_close"] = round(float(last_close), 2)
+                it["post5_days"] = 5 if window_complete else len(ordered_days)
+
+                if window_complete or len(ordered_days) >= 5:
+                    it["post5_locked"] = True
+                    it.pop("post5_daily", None)
+                else:
+                    it["post5_locked"] = False
+                    it["post5_daily"] = {k_d: merged[k_d] for k_d in ordered_days}
+
+    return history
+
+
 def run_market_top10_scan(
     max_candidates: int = 60,
     top_n: int = 10,
@@ -1930,12 +2107,15 @@ def run_market_top10_scan(
         "breakout_top10": breakout_list,
     }
 
-    # --- 7. 寫入 20 日滾動歷史檔案（以交易日 target_date 為鍵，保留最新 20 個交易日） ---
+    # --- 7. 寫入 20 日滾動歷史檔案（並自動更新歷史榜單「後 5 日最高價」，滿 5 日鎖定） ---
     store = load_market_top10()
     history = dict(store.get("history") or {})
     history[target_date] = day_record
     keep_dates = sorted(history.keys())[-MAX_HISTORY_DAYS:]
     pruned_history = {d: history[d] for d in keep_dates}
+
+    _emit(0.95, "正在更新歷史榜單後 5 日最高價追蹤紀錄（滿 5 日自動鎖定）...")
+    pruned_history = _update_history_post5_highs(pruned_history, target_date, market_map)
 
     full_store = {
         "latest_date": keep_dates[-1],
