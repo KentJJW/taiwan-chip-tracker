@@ -1665,16 +1665,20 @@ def _update_history_post5_highs(
 
                 ordered_days = sorted(merged.keys())[:5]
                 best_hi, best_hi_dt = -1.0, ""
+                best_hi_close = -1.0
                 worst_lo = float("inf")
                 for k_d in ordered_days:
-                    hi_v, lo_v, _ = merged[k_d]
+                    hi_v, lo_v, cl_v = merged[k_d]
                     if hi_v > best_hi:
                         best_hi = hi_v
                         best_hi_dt = k_d
+                    if cl_v > best_hi_close:
+                        best_hi_close = cl_v
                     if lo_v < worst_lo:
                         worst_lo = lo_v
                 last_close = merged[ordered_days[-1]][2]
 
+                it["post5_high_close"] = round(float(best_hi_close), 2)
                 it["post5_high"] = round(float(best_hi), 2)
                 it["post5_high_date"] = best_hi_dt
                 it["post5_low"] = round(float(worst_lo), 2)
