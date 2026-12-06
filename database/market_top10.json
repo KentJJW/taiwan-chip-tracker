@@ -54,7 +54,20 @@
           ],
           "concepts": [
             "印刷電路板(PC"
-          ]
+          ],
+          "post5_high": 176.5,
+          "post5_high_date": "2026-12-04",
+          "post5_low": 158.0,
+          "post5_last_close": 160.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-04": [
+              176.5,
+              158.0,
+              160.0
+            ]
+          }
         },
         {
           "code": "2313",
@@ -82,7 +95,20 @@
           ],
           "concepts": [
             "PCB及SMT"
-          ]
+          ],
+          "post5_high": 235.5,
+          "post5_high_date": "2026-12-04",
+          "post5_low": 217.0,
+          "post5_last_close": 217.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-04": [
+              235.5,
+              217.0,
+              217.0
+            ]
+          }
         },
         {
           "code": "8299",
@@ -109,7 +135,20 @@
           ],
           "concepts": [
             "快閃記憶體模組產"
-          ]
+          ],
+          "post5_high": 1890.0,
+          "post5_high_date": "2026-12-04",
+          "post5_low": 1760.0,
+          "post5_last_close": 1760.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-04": [
+              1890.0,
+              1760.0,
+              1760.0
+            ]
+          }
         },
         {
           "code": "6190",
@@ -135,7 +174,20 @@
           ],
           "concepts": [
             "網路線"
-          ]
+          ],
+          "post5_high": 86.9,
+          "post5_high_date": "2026-12-04",
+          "post5_low": 73.6,
+          "post5_last_close": 73.6,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-04": [
+              86.9,
+              73.6,
+              73.6
+            ]
+          }
         },
         {
           "code": "8415",
@@ -161,7 +213,20 @@
           ],
           "concepts": [
             "螺絲及螺帽"
-          ]
+          ],
+          "post5_high": 51.3,
+          "post5_high_date": "2026-12-04",
+          "post5_low": 47.8,
+          "post5_last_close": 50.3,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-04": [
+              51.3,
+              47.8,
+              50.3
+            ]
+          }
         },
         {
           "code": "3491",
@@ -188,7 +253,20 @@
           ],
           "concepts": [
             "微波及毫米波"
-          ]
+          ],
+          "post5_high": 1750.0,
+          "post5_high_date": "2026-12-04",
+          "post5_low": 1620.0,
+          "post5_last_close": 1620.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-04": [
+              1750.0,
+              1620.0,
+              1620.0
+            ]
+          }
         },
         {
           "code": "2618",
@@ -214,7 +292,20 @@
           ],
           "concepts": [
             "航空客運"
-          ]
+          ],
+          "post5_high": 46.95,
+          "post5_high_date": "2026-12-04",
+          "post5_low": 44.65,
+          "post5_last_close": 44.85,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-04": [
+              46.95,
+              44.65,
+              44.85
+            ]
+          }
         },
         {
           "code": "2355",
@@ -240,7 +331,20 @@
           ],
           "concepts": [
             "印刷電路板(PC"
-          ]
+          ],
+          "post5_high": 77.9,
+          "post5_high_date": "2026-12-04",
+          "post5_low": 73.0,
+          "post5_last_close": 73.6,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-04": [
+              77.9,
+              73.0,
+              73.6
+            ]
+          }
         },
         {
           "code": "6223",
@@ -266,7 +370,20 @@
           ],
           "concepts": [
             "晶圓探針卡"
-          ]
+          ],
+          "post5_high": 5155.0,
+          "post5_high_date": "2026-12-04",
+          "post5_low": 4895.0,
+          "post5_last_close": 4955.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-04": [
+              5155.0,
+              4895.0,
+              4955.0
+            ]
+          }
         },
         {
           "code": "3691",
@@ -292,15 +409,28 @@
           ],
           "concepts": [
             "太陽能導電漿"
-          ]
+          ],
+          "post5_high": 139.0,
+          "post5_high_date": "2026-12-04",
+          "post5_low": 130.5,
+          "post5_last_close": 131.5,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-04": [
+              139.0,
+              130.5,
+              131.5
+            ]
+          }
         }
       ]
     },
     "2026-12-04": {
-      "scan_time": "2026-12-05 22:44",
+      "scan_time": "2026-12-06 22:36",
       "market_date": "2026-12-04",
       "anchor_date": "2026-12-04",
-      "elapsed_sec": 154.5,
+      "elapsed_sec": 186.0,
       "channel_stats": {
         "twse_daily": 1084,
         "tpex_daily": 865,
