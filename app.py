@@ -1152,6 +1152,11 @@ def show_market_top10_dialog(saved_list: list):
                 for s in (item.get("sources") or [])[:3]
             )
             saved_mark = ' <span style="font-size:0.68rem; padding:1px 5px; border-radius:4px; background:rgba(56,189,248,0.18); color:#7dd3fc;">已追蹤</span>' if code in saved_set else ""
+            wantgoo_url = f"https://www.wantgoo.com/stock/{code}/technical-chart"
+            stock_link_html = (
+                f'<a class="top10-stk-link" href="{wantgoo_url}" target="_blank" rel="noopener noreferrer" '
+                f'title="開啟玩股網 {html.escape(code)} {html.escape(name)} 技術分析">{html.escape(code)} {html.escape(name)}</a>'
+            )
 
             if is_breakout:
                 b_sc = int(item.get("breakout_score", 0) or 0)
@@ -1183,7 +1188,7 @@ def show_market_top10_dialog(saved_list: list):
                 rows_html.append(
                     f'<tr>'
                     f'  <td style="color:#fbbf24; font-weight:800;">#{idx}</td>'
-                    f'  <td style="text-align:left;"><b>{code} {name}</b>{saved_mark}</td>'
+                    f'  <td style="text-align:left;">{stock_link_html}{saved_mark}</td>'
                     f'  <td style="text-align:right; color:{b_col}; font-weight:800; font-size:0.96rem;"><span title="{b_tip}" style="cursor:help; border-bottom:1px dotted rgba(251,191,36,0.5);">{b_sc}</span></td>'
                     f'  <td style="text-align:right; color:{s_col}; font-weight:800;"><span title="{score_tip}" style="cursor:help;">{score}</span>{delta_seg}</td>'
                     f'  <td style="text-align:left;">{b_tag_html}</td>'
@@ -1207,7 +1212,7 @@ def show_market_top10_dialog(saved_list: list):
                 rows_html.append(
                     f'<tr>'
                     f'  <td style="color:#fbbf24; font-weight:800;">#{idx}</td>'
-                    f'  <td style="text-align:left;"><b>{code} {name}</b>{saved_mark}</td>'
+                    f'  <td style="text-align:left;">{stock_link_html}{saved_mark}</td>'
                     f'  <td style="text-align:center;">{hit_badge}</td>'
                     f'  <td style="text-align:right; color:{s_col}; font-weight:800; font-size:0.95rem;"><span title="{score_tip}" style="cursor:help; border-bottom:1px dotted rgba(148,163,184,0.45);">{score}</span></td>'
                     f'  <td style="text-align:left;">{concept_html}</td>'
@@ -1236,6 +1241,10 @@ def show_market_top10_dialog(saved_list: list):
             )
 
         st.markdown(
+            '<style>'
+            '.top10-stk-link { color:#f8fafc !important; font-weight:700; text-decoration:none; border-bottom:1px dashed rgba(148,163,184,0.45); transition:color 0.15s, border-color 0.15s; }'
+            '.top10-stk-link:hover { color:#38bdf8 !important; border-bottom-color:#38bdf8; }'
+            '</style>'
             f'<table class="bt-table"><thead>{thead_html}</thead><tbody>{"".join(rows_html)}</tbody></table>',
             unsafe_allow_html=True,
         )
