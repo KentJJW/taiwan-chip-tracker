@@ -969,7 +969,7 @@ def show_market_top10_dialog(saved_list: list):
             )
     else:
         with ctl_mid:
-            st.caption("尚無留存歷史榜單（最多保留 20 個交易日）")
+            st.caption("尚無留存歷史榜單（最多保留 60 個交易日）")
 
     if scan_feedback:
         lvl, msg = scan_feedback
@@ -997,7 +997,7 @@ def show_market_top10_dialog(saved_list: list):
     st.caption(
         f"掃描時間：**{data.get('scan_time', '-')}** ｜ 基準日：**{_fmt_date_wd(data.get('anchor_date', view_date))}** ｜ "
         f"純市場評估 **{data.get('evaluated_count', 0)}/{diag.get('selected', ch.get('selected', '?'))}** 檔"
-        f"（上市 {diag.get('twse_ok', '?')} ＋ 上櫃 {diag.get('tpex_ok', '?')}）｜ 已保存 **{len(avail_dates)}/20** 日"
+        f"（上市 {diag.get('twse_ok', '?')} ＋ 上櫃 {diag.get('tpex_ok', '?')}）｜ 已保存 **{len(avail_dates)}/60** 日"
     )
     drops = diag.get("drops") or {}
     drop_txt = "、".join(f"{k}:{v}" for k, v in drops.items()) if drops else "無異常剔除"
