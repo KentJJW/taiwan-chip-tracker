@@ -1031,32 +1031,41 @@ def show_market_top10_dialog(saved_list: list):
 
     def _fmt_post5_cell(item: dict) -> str:
         base_close = float(item.get("close", 0.0) or 0.0)
-        p5_high = item.get("post5_high")
         p5_days = int(item.get("post5_days", 0) or 0)
         p5_locked = bool(item.get("post5_locked", False)) or (p5_days >= 5)
 
-        if p5_high is None or p5_days <= 0 or base_close <= 0:
-            return '<span title="將於後續 5 個交易日掃描時自動記錄最高價（滿 5 日鎖定，第 6 日起不再變動）" style="color:#64748b; font-size:0.76rem; cursor:help;">追蹤中</span>'
+        p5_hi_close = item.get("post5_high_close")
+        if p5_hi_close is None:
+            p5_daily = item.get("post5_daily")
+            if isinstance(p5_daily, dict) and p5_daily:
+                closes_d = [
+                    float(v[2])
+                    for v in p5_daily.values()
+                    if isinstance(v, list) and len(v) >= 3 and v[2] is not None
+                ]
+                if closes_d:
+                    p5_hi_close = max(closes_d)
+            if p5_hi_close is None and item.get("post5_last_close") is not None:
+                p5_hi_close = item.get("post5_last_close")
 
-        hi_v = float(p5_high)
-        hi_pct = (hi_v - base_close) / base_close * 100.0
-        hi_col = "#ef5350" if hi_pct > 0 else ("#26a69a" if hi_pct < 0 else "#cbd5e1")
+        if p5_hi_close is None or p5_days <= 0 or base_close <= 0:
+            return '<span title="將於後續 5 個交易日掃描時自動記錄最高收盤價（滿 5 日鎖定，第 6 日起不再變動）" style="color:#64748b; font-size:0.76rem; cursor:help;">追蹤中</span>'
 
-        tip_parts = ["已鎖定(5日)" if p5_locked else f"追蹤進度 {p5_days}/5 日"]
-        hi_dt = str(item.get("post5_high_date", "") or "")
-        if hi_dt:
-            tip_parts.append(f"最高日 {hi_dt[5:].replace('-', '/')}")
+        hc_v = float(p5_hi_close)
+        hc_pct = (hc_v - base_close) / base_close * 100.0
+        hc_col = "#ef5350" if hc_pct > 0 else ("#26a69a" if hc_pct < 0 else "#cbd5e1")
+
+        tip_parts = []
+        p5_high = item.get("post5_high")
+        if p5_high is not None:
+            hi_v = float(p5_high)
+            hi_pct = (hi_v - base_close) / base_close * 100.0
+            tip_parts.append(f"5日最高 {hi_v:,.2f} ({hi_pct:+.1f}%)")
         p5_low = item.get("post5_low")
         if p5_low is not None:
             lo_v = float(p5_low)
             lo_pct = (lo_v - base_close) / base_close * 100.0
             tip_parts.append(f"5日最低 {lo_v:,.2f} ({lo_pct:+.1f}%)")
-        p5_last = item.get("post5_last_close")
-        if p5_last is not None:
-            lc_v = float(p5_last)
-            lc_pct = (lc_v - base_close) / base_close * 100.0
-            lbl_lc = "第5日收" if p5_locked else "最新收"
-            tip_parts.append(f"{lbl_lc} {lc_v:,.2f} ({lc_pct:+.1f}%)")
 
         tip_attr = html.escape(" ｜ ".join(tip_parts))
         prog_badge = (
@@ -1066,7 +1075,7 @@ def show_market_top10_dialog(saved_list: list):
         )
         return (
             f'<span title="{tip_attr}" style="cursor:help;">'
-            f'{hi_v:,.2f} <span style="color:{hi_col}; font-weight:700;">({hi_pct:+.1f}%)</span>'
+            f'{hc_v:,.2f} <span style="color:{hc_col}; font-weight:700;">({hc_pct:+.1f}%)</span>'
             f'</span>{prog_badge}'
         )
 
@@ -1276,7 +1285,7 @@ def show_market_top10_dialog(saved_list: list):
                 '<tr>'
                 '  <th>名次</th><th style="text-align:left;">股票</th><th>起漲分</th><th>籌碼 (10日)</th>'
                 '  <th style="text-align:left;">起漲亮點</th><th style="text-align:left;">概念股</th>'
-                '  <th>5日 / 20日集中</th><th>收盤 (漲跌)</th><th>後5日最高</th>'
+                '  <th>5日 / 20日集中</th><th>收盤 (漲跌)</th><th>後5日最高收盤</th>'
                 '</tr>'
             )
         else:
@@ -1284,7 +1293,7 @@ def show_market_top10_dialog(saved_list: list):
                 '<tr>'
                 '  <th>名次</th><th style="text-align:left;">股票</th><th style="text-align:center;">近10日上榜</th><th>籌碼分數</th>'
                 '  <th style="text-align:left;">概念股</th><th>5日 / 20日集中</th><th>波段20日控盤</th>'
-                '  <th>收盤 (漲跌)</th><th>後5日最高</th>'
+                '  <th>收盤 (漲跌)</th><th>後5日最高收盤</th>'
                 '</tr>'
             )
 
