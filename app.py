@@ -904,6 +904,12 @@ def show_market_top10_dialog(saved_list: list):
     store = load_market_top10()
     tw_today_str = datetime.now(TW_TZ).strftime("%Y-%m-%d")
 
+    def _fmt_date_wd(d_str: str) -> str:
+        try:
+            return f"{d_str} {datetime.strptime(d_str, '%Y-%m-%d').strftime('%A')}"
+        except Exception:
+            return str(d_str)
+
     ctl_l, ctl_mid, ctl_r = st.columns([0.85, 1.95, 1.35], vertical_alignment="center")
     with ctl_r:
         run_now = st.button("🔍 立即手動掃描", key="btn_run_top10_scan_now", type="primary", width="stretch")
@@ -929,7 +935,7 @@ def show_market_top10_dialog(saved_list: list):
                 b_cnt = len(rec.get("breakout_top10") or [])
                 scan_feedback = (
                     "ok",
-                    f"雙榜掃描完成！基準日 {rec.get('anchor_date')}，共評估 {rec.get('evaluated_count')} 檔純市場候選股"
+                    f"雙榜掃描完成！基準日 {_fmt_date_wd(rec.get('anchor_date', ''))}，共評估 {rec.get('evaluated_count')} 檔純市場候選股"
                     f"（起漲轉折上榜 {b_cnt} 檔），耗時 {rec.get('elapsed_sec')} 秒。",
                 )
         except Exception as e:
@@ -953,7 +959,11 @@ def show_market_top10_dialog(saved_list: list):
             view_date = st.selectbox(
                 "回看榜單日期",
                 options=avail_dates,
-                format_func=lambda d: f"{d}（今日）" if d == tw_today_str else (f"{d}（最新留存）" if d == avail_dates[0] else d),
+                format_func=lambda d: (
+                    f"{_fmt_date_wd(d)}（今日）"
+                    if d == tw_today_str
+                    else (f"{_fmt_date_wd(d)}（最新留存）" if d == avail_dates[0] else _fmt_date_wd(d))
+                ),
                 key="top10_view_date",
                 label_visibility="collapsed",
             )
@@ -974,9 +984,9 @@ def show_market_top10_dialog(saved_list: list):
         if now_dlg.weekday() >= 5:
             last_fri_str = (now_dlg - timedelta(days=now_dlg.weekday() - 4)).strftime("%Y-%m-%d")
             if last_fri_str not in history:
-                st.info(f"ℹ️ 尚無最近交易日（{last_fri_str}）掃描紀錄；可點擊「🔍 立即手動掃描」補掃最新交易日榜單。")
+                st.info(f"ℹ️ 尚無最近交易日（{_fmt_date_wd(last_fri_str)}）掃描紀錄；可點擊「🔍 立即手動掃描」補掃最新交易日榜單。")
         elif tw_today_str not in history:
-            st.info(f"ℹ️ 尚無今日（{tw_today_str}）掃描紀錄；待上市與上櫃盤後資料皆公布後可點擊「🔍 立即手動掃描」補掃或更新。")
+            st.info(f"ℹ️ 尚無今日（{_fmt_date_wd(tw_today_str)}）掃描紀錄；待上市與上櫃盤後資料皆公布後可點擊「🔍 立即手動掃描」補掃或更新。")
 
     if not view_date or view_date not in history:
         return
@@ -985,7 +995,7 @@ def show_market_top10_dialog(saved_list: list):
     ch = data.get("channel_stats") or {}
     diag = data.get("diagnostics") or {}
     st.caption(
-        f"掃描時間：**{data.get('scan_time', '-')}** ｜ 基準日：**{data.get('anchor_date', view_date)}** ｜ "
+        f"掃描時間：**{data.get('scan_time', '-')}** ｜ 基準日：**{_fmt_date_wd(data.get('anchor_date', view_date))}** ｜ "
         f"純市場評估 **{data.get('evaluated_count', 0)}/{diag.get('selected', ch.get('selected', '?'))}** 檔"
         f"（上市 {diag.get('twse_ok', '?')} ＋ 上櫃 {diag.get('tpex_ok', '?')}）｜ 已保存 **{len(avail_dates)}/20** 日"
     )
@@ -1018,6 +1028,47 @@ def show_market_top10_dialog(saved_list: list):
             return "—"
         col = "#ef5350" if val > 0 else ("#26a69a" if val < 0 else "#cbd5e1")
         return f'<span style="color:{col}; font-weight:700;">{val:+.1f}%</span>'
+
+    def _fmt_post5_cell(item: dict) -> str:
+        base_close = float(item.get("close", 0.0) or 0.0)
+        p5_high = item.get("post5_high")
+        p5_days = int(item.get("post5_days", 0) or 0)
+        p5_locked = bool(item.get("post5_locked", False)) or (p5_days >= 5)
+
+        if p5_high is None or p5_days <= 0 or base_close <= 0:
+            return '<span title="將於後續 5 個交易日掃描時自動記錄最高價（滿 5 日鎖定，第 6 日起不再變動）" style="color:#64748b; font-size:0.76rem; cursor:help;">追蹤中</span>'
+
+        hi_v = float(p5_high)
+        hi_pct = (hi_v - base_close) / base_close * 100.0
+        hi_col = "#ef5350" if hi_pct > 0 else ("#26a69a" if hi_pct < 0 else "#cbd5e1")
+
+        tip_parts = ["已鎖定(5日)" if p5_locked else f"追蹤進度 {p5_days}/5 日"]
+        hi_dt = str(item.get("post5_high_date", "") or "")
+        if hi_dt:
+            tip_parts.append(f"最高日 {hi_dt[5:].replace('-', '/')}")
+        p5_low = item.get("post5_low")
+        if p5_low is not None:
+            lo_v = float(p5_low)
+            lo_pct = (lo_v - base_close) / base_close * 100.0
+            tip_parts.append(f"5日最低 {lo_v:,.2f} ({lo_pct:+.1f}%)")
+        p5_last = item.get("post5_last_close")
+        if p5_last is not None:
+            lc_v = float(p5_last)
+            lc_pct = (lc_v - base_close) / base_close * 100.0
+            lbl_lc = "第5日收" if p5_locked else "最新收"
+            tip_parts.append(f"{lbl_lc} {lc_v:,.2f} ({lc_pct:+.1f}%)")
+
+        tip_attr = html.escape(" ｜ ".join(tip_parts))
+        prog_badge = (
+            f' <span style="font-size:0.68rem; color:#94a3b8; background:#1e293b; padding:1px 4px; border-radius:3px;">{p5_days}/5</span>'
+            if not p5_locked
+            else ""
+        )
+        return (
+            f'<span title="{tip_attr}" style="cursor:help;">'
+            f'{hi_v:,.2f} <span style="color:{hi_col}; font-weight:700;">({hi_pct:+.1f}%)</span>'
+            f'</span>{prog_badge}'
+        )
 
     def _render_top10_board(board_items: list[dict], board_mode: str):
         is_breakout = (board_mode == "breakout")
@@ -1146,11 +1197,8 @@ def show_market_top10_dialog(saved_list: list):
             w20_txt = _top10_pct_span(item.get("wave_20d_ctrl"))
             pct = float(item.get("pct_chg", 0.0) or 0.0)
             p_col = "#ef5350" if pct > 0 else ("#26a69a" if pct < 0 else "#cbd5e1")
+            post5_html = _fmt_post5_cell(item)
 
-            src_pills = " ".join(
-                f'<span style="font-size:0.69rem; padding:1px 5px; border-radius:4px; background:#1e293b; color:#cbd5e1; border:1px solid #334155;">{s}</span>'
-                for s in (item.get("sources") or [])[:3]
-            )
             saved_mark = ' <span style="font-size:0.68rem; padding:1px 5px; border-radius:4px; background:rgba(56,189,248,0.18); color:#7dd3fc;">已追蹤</span>' if code in saved_set else ""
             wantgoo_url = f"https://www.wantgoo.com/stock/{code}/technical-chart"
             stock_link_html = (
@@ -1195,7 +1243,7 @@ def show_market_top10_dialog(saved_list: list):
                     f'  <td style="text-align:left;">{concept_html}</td>'
                     f'  <td style="text-align:right;">{c5_txt} / {c20_txt}</td>'
                     f'  <td style="text-align:right;">{float(item.get("close", 0)):,.2f} <span style="color:{p_col}; font-weight:700;">({pct:+.1f}%)</span></td>'
-                    f'  <td style="text-align:left;">{src_pills}</td>'
+                    f'  <td style="text-align:right;">{post5_html}</td>'
                     f'</tr>'
                 )
             else:
@@ -1219,7 +1267,7 @@ def show_market_top10_dialog(saved_list: list):
                     f'  <td style="text-align:right;">{c5_txt} / {c20_txt}</td>'
                     f'  <td style="text-align:right;">{w20_txt}</td>'
                     f'  <td style="text-align:right;">{float(item.get("close", 0)):,.2f} <span style="color:{p_col}; font-weight:700;">({pct:+.1f}%)</span></td>'
-                    f'  <td style="text-align:left;">{src_pills}</td>'
+                    f'  <td style="text-align:right;">{post5_html}</td>'
                     f'</tr>'
                 )
 
@@ -1228,7 +1276,7 @@ def show_market_top10_dialog(saved_list: list):
                 '<tr>'
                 '  <th>名次</th><th style="text-align:left;">股票</th><th>起漲分</th><th>籌碼 (10日)</th>'
                 '  <th style="text-align:left;">起漲亮點</th><th style="text-align:left;">概念股</th>'
-                '  <th>5日 / 20日集中</th><th>收盤 (漲跌)</th><th style="text-align:left;">入選通道</th>'
+                '  <th>5日 / 20日集中</th><th>收盤 (漲跌)</th><th>後5日最高</th>'
                 '</tr>'
             )
         else:
@@ -1236,7 +1284,7 @@ def show_market_top10_dialog(saved_list: list):
                 '<tr>'
                 '  <th>名次</th><th style="text-align:left;">股票</th><th style="text-align:center;">近10日上榜</th><th>籌碼分數</th>'
                 '  <th style="text-align:left;">概念股</th><th>5日 / 20日集中</th><th>波段20日控盤</th>'
-                '  <th>收盤 (漲跌)</th><th style="text-align:left;">入選通道</th>'
+                '  <th>收盤 (漲跌)</th><th>後5日最高</th>'
                 '</tr>'
             )
 
