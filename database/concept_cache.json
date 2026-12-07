@@ -19,6 +19,26 @@
     "source": "gemini",
     "updated_at": "2026-12-05"
   },
+  "1477": {
+    "name": "聚陽",
+    "tags": [
+      "成衣代工",
+      "美系運動品牌"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-07"
+  },
+  "2034": {
+    "name": "允強",
+    "tags": [
+      "不鏽鋼加工",
+      "鋼鐵通路"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-07"
+  },
   "2312": {
     "name": "金寶",
     "tags": [
@@ -32,11 +52,12 @@
   "2313": {
     "name": "華通",
     "tags": [
-      "低軌衛星"
+      "低軌衛星",
+      "HDI板"
     ],
     "industry": "",
-    "source": "moneydj",
-    "updated_at": "2026-12-04"
+    "source": "gemini",
+    "updated_at": "2026-12-07"
   },
   "2353": {
     "name": "宏碁",
@@ -66,6 +87,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-05"
+  },
+  "2548": {
+    "name": "華固",
+    "tags": [
+      "營建建商",
+      "商辦開發"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-07"
   },
   "2597": {
     "name": "潤弘",
@@ -106,6 +137,16 @@
     "source": "moneydj",
     "updated_at": "2026-12-04"
   },
+  "2849": {
+    "name": "安泰銀",
+    "tags": [
+      "商業銀行",
+      "高股息"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-07"
+  },
   "2890": {
     "name": "永豐金",
     "tags": [
@@ -115,6 +156,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-05"
+  },
+  "3023": {
+    "name": "信邦",
+    "tags": [
+      "綠能連接線",
+      "車用電子"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-07"
   },
   "3029": {
     "name": "零壹",
@@ -126,6 +177,16 @@
     "source": "gemini",
     "updated_at": "2026-12-05"
   },
+  "3045": {
+    "name": "台灣大",
+    "tags": [
+      "電信三雄",
+      "電子商務"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-07"
+  },
   "3147": {
     "name": "大綜",
     "tags": [
@@ -135,6 +196,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-05"
+  },
+  "3260": {
+    "name": "威剛",
+    "tags": [
+      "DRAM模組",
+      "快閃記憶體"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-07"
   },
   "3293": {
     "name": "鈊象",
@@ -291,6 +362,26 @@
     "source": "moneydj",
     "updated_at": "2026-12-04"
   },
+  "6245": {
+    "name": "立端",
+    "tags": [
+      "網路安全",
+      "工業電腦"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-07"
+  },
+  "6409": {
+    "name": "旭隼",
+    "tags": [
+      "UPS不斷電",
+      "太陽能逆變器"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-07"
+  },
   "6526": {
     "name": "達發",
     "tags": [
@@ -311,6 +402,16 @@
     "source": "gemini",
     "updated_at": "2026-12-05"
   },
+  "6690": {
+    "name": "安碁資訊",
+    "tags": [
+      "資訊安全",
+      "雲端服務"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-07"
+  },
   "6829": {
     "name": "千附精密",
     "tags": [
@@ -330,6 +431,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-05"
+  },
+  "7799": {
+    "name": "禾榮科",
+    "tags": [
+      "癌症硼中子捕獲",
+      "生技新藥"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-07"
   },
   "8299": {
     "name": "群聯",
