@@ -15,6 +15,7 @@ from data_engine import (
     DB_DIR,
     DJ_MIRRORS,
     GEMINI_MODEL_OPTIONS,
+    STRATEGY_PARAMS,
     _get_thread_session,
     _fetch_dj_html,
     _get_tw_now,
@@ -1109,11 +1110,13 @@ def _compute_breakout_score_and_tags(
     conc_5d: float | None,
     conc_20d: float | None,
     turnaround: dict | None,
+    breadth_5d: float | None = None,
 ) -> tuple[int, list[str]]:
     """
-    100% 純籌碼「起漲轉折分數 (0~100)」（不設均線乖離上限，經 10 檔實證回測校正）：
+    100% 純籌碼「起漲轉折分數 (0~100)」（對齊 C3 純做多策略，不設均線乖離上限）：
     - 入榜門檻：籌碼總分嚴格鎖定 60～72（>72 交由強勢鎖碼榜承接）、波段合力 >= +6、
-      中線趨勢 >= +10（若趨勢 +8~+9 須搭配近 5/10 日趨勢大翻多 >= +8）
+      中線趨勢 >= +10（若趨勢 +8~+9 須搭配近 5/10 日趨勢大翻多 >= +8）、
+      近 5 日主力分點廣度 >= 50%（濾除少數主力硬撐之假起漲）
     - 四大計分：黃金起漲位階(30) ＋ 中線翻多斜率(30) ＋ 站穩起漲第 3~10 日新鮮度(20) ＋ 籌碼紮實與短線加速(20)
     """
     ta = turnaround or {}
@@ -1136,9 +1139,18 @@ def _compute_breakout_score_and_tags(
         t_delta, t_lbl = 0, "近期"
 
     s_delta10 = int(s10) if s10 is not None else (int(s5) if s5 is not None else 0)
+    min_breadth = float(STRATEGY_PARAMS.get("long_entry_min_breadth", 50.0))
+    breadth_ok = True if (min_breadth <= 0.0 or breadth_5d is None) else (float(breadth_5d) >= min_breadth)
 
-    # 入榜防呆：嚴格鎖定 60～72 分（>72 交給強勢鎖碼榜），並擋掉 60～64 靠短線動能硬拱的假突破
-    if score < 60 or score > 72 or wave_score < 6 or trend_score < 8 or (trend_score < 10 and t_delta < 8):
+    # 入榜防呆：嚴格鎖定 60～72 分（>72 交給強勢鎖碼榜）、擋掉 60～64 靠短線動能硬拱與主力廣度 <50% 少數硬撐假突破
+    if (
+        score < 60
+        or score > 72
+        or wave_score < 6
+        or trend_score < 8
+        or (trend_score < 10 and t_delta < 8)
+        or (not breadth_ok)
+    ):
         return 0, []
 
     tags: list[str] = []
@@ -1221,6 +1233,7 @@ def _pack_rank_item(
     sb = sc.get("score_breakdown") or {}
     conc = analysis.get("concentrations") or {}
     wave = analysis.get("wave_agg_info") or {}
+    breadth = analysis.get("breadth_info") or {}
     top3_names = analysis.get("top3_names") or []
 
     trend_sc = int(sb.get("trend_total", 0) or 0)
@@ -1230,6 +1243,8 @@ def _pack_rank_item(
     dt_sc = int(sb.get("day_trade", 0) or 0)
     c5_pct = conc.get("d5", {}).get("pct")
     c20_pct = conc.get("d20", {}).get("pct")
+    raw_b5 = breadth.get("breadth_5d")
+    breadth_5d = round(float(raw_b5), 1) if raw_b5 is not None else None
 
     ta = turnaround or {}
     b_score, b_tags = _compute_breakout_score_and_tags(
@@ -1242,6 +1257,7 @@ def _pack_rank_item(
         conc_5d=c5_pct,
         conc_20d=c20_pct,
         turnaround=ta,
+        breadth_5d=breadth_5d,
     )
 
     return {
@@ -1260,6 +1276,7 @@ def _pack_rank_item(
         "sub_type": sc.get("sub_type", ""),
         "conc_5d": c5_pct,
         "conc_20d": c20_pct,
+        "breadth_5d": breadth_5d,
         "wave_20d_ctrl": wave.get("ctrl_20d_pct"),
         "wave_20d_net": wave.get("net_20d"),
         "close": round(float(close_val), 2),
