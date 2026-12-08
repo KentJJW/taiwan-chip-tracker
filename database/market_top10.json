@@ -1564,10 +1564,10 @@
       ]
     },
     "2026-12-07": {
-      "scan_time": "2026-12-07 21:38",
+      "scan_time": "2026-12-08 11:34",
       "market_date": "2026-12-07",
       "anchor_date": "2026-12-07",
-      "elapsed_sec": 140.7,
+      "elapsed_sec": 116.4,
       "channel_stats": {
         "twse_daily": 1088,
         "tpex_daily": 858,
