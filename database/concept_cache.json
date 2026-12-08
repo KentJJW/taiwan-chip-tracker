@@ -29,6 +29,16 @@
     "source": "gemini",
     "updated_at": "2026-12-07"
   },
+  "2027": {
+    "name": "大成鋼",
+    "tags": [
+      "不鏽鋼通路",
+      "美國基建"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-08"
+  },
   "2034": {
     "name": "允強",
     "tags": [
@@ -87,6 +97,26 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-05"
+  },
+  "2542": {
+    "name": "興富發",
+    "tags": [
+      "建商營建",
+      "房市概念"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-08"
+  },
+  "2547": {
+    "name": "日勝生",
+    "tags": [
+      "循環經濟",
+      "建商營建"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-08"
   },
   "2548": {
     "name": "華固",
@@ -187,6 +217,16 @@
     "source": "gemini",
     "updated_at": "2026-12-07"
   },
+  "3105": {
+    "name": "穩懋",
+    "tags": [
+      "PA功率放大器",
+      "砷化鎵晶圓代工"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-08"
+  },
   "3147": {
     "name": "大綜",
     "tags": [
@@ -226,6 +266,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-05"
+  },
+  "3481": {
+    "name": "群創",
+    "tags": [
+      "面板封裝FOPLP",
+      "大尺寸面板"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-08"
   },
   "3491": {
     "name": "昇達科",
@@ -284,6 +334,16 @@
     "source": "gemini",
     "updated_at": "2026-12-05"
   },
+  "4903": {
+    "name": "聯光通",
+    "tags": [
+      "光纖通訊",
+      "系統整合工程"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-08"
+  },
   "5351": {
     "name": "鈺創",
     "tags": [
@@ -313,6 +373,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-05"
+  },
+  "6140": {
+    "name": "訊達",
+    "tags": [
+      "資訊整合服務",
+      "伺服器通路"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-08"
   },
   "6146": {
     "name": "耕興",
@@ -381,6 +451,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-07"
+  },
+  "6446": {
+    "name": "藥華藥",
+    "tags": [
+      "生技新藥",
+      "罕病藥物"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-08"
   },
   "6526": {
     "name": "達發",
