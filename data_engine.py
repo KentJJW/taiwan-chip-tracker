@@ -44,8 +44,8 @@ os.makedirs(DB_DIR, exist_ok=True)
 
 ORDER_FILE = os.path.join(DB_DIR, "stock_order.json")
 START_DATE_FIXED = "2026-01-02"
-MAX_TRACKED_BROKERS = 45
-SCORE_MODEL_VERSION = "v2.1_dt_trend0_mom6_14"
+MAX_TRACKED_BROKERS = 55
+SCORE_MODEL_VERSION = "v3.0_smooth_long_b50"
 
 GEMINI_MODEL_OPTIONS = [
     ("Gemini 3.8 Flash", "gemini-3.8-flash"),
@@ -659,20 +659,56 @@ def fetch_investment_trust_history(session: requests.Session | None, stock_id: s
     return df, ok_mirror, ""
 
 
-def _extract_brokers_from_html(html: str) -> list:
+def _parse_broker_anchor(a_tag) -> tuple[str, dict] | tuple[None, None]:
+    if a_tag is None:
+        return None, None
+    href = str(a_tag.get("href", "")).strip()
+    if "zco0" not in href.lower():
+        return None, None
+    parsed = urlparse(href)
+    qs = {k.upper(): v[0] for k, v in parse_qs(parsed.query).items()}
+    bhid = qs.get("BHID", "")
+    b_hex = qs.get("B", "")
+    name = a_tag.get_text(strip=True)
+    key = f"{bhid}_{b_hex}"
+    if name and (bhid or b_hex):
+        return key, {"bhid": bhid, "b": b_hex, "name": name}
+    return None, None
+
+
+def _extract_brokers_from_html(html: str, symmetric: bool = False, limit: int | None = None) -> list:
     soup = BeautifulSoup(html, "html.parser")
+    if symmetric and limit and limit > 0:
+        buy_brokers: dict[str, dict] = {}
+        sell_brokers: dict[str, dict] = {}
+        for tr in soup.find_all("tr"):
+            tds = tr.find_all("td", recursive=False)
+            if len(tds) >= 6:
+                k_l, info_l = _parse_broker_anchor(tds[0].find("a", href=True))
+                if k_l and k_l not in buy_brokers and len(buy_brokers) < limit:
+                    buy_brokers[k_l] = info_l
+                k_r, info_r = _parse_broker_anchor(tds[5].find("a", href=True))
+                if k_r and k_r not in sell_brokers and len(sell_brokers) < limit:
+                    sell_brokers[k_r] = info_r
+            if len(buy_brokers) >= limit and len(sell_brokers) >= limit:
+                break
+        if buy_brokers or sell_brokers:
+            merged: dict[str, dict] = {}
+            for k, v in buy_brokers.items():
+                merged[k] = v
+            for k, v in sell_brokers.items():
+                if k not in merged:
+                    merged[k] = v
+            return list(merged.values())
+
     brokers = {}
+    max_items = (limit * 2 if (symmetric and limit) else limit)
     for a_tag in soup.find_all("a", href=True):
-        href = a_tag["href"].strip()
-        if "zco0" in href.lower():
-            parsed = urlparse(href)
-            qs = {k.upper(): v[0] for k, v in parse_qs(parsed.query).items()}
-            bhid = qs.get("BHID", "")
-            b_hex = qs.get("B", "")
-            name = a_tag.get_text(strip=True)
-            key = f"{bhid}_{b_hex}"
-            if name and (bhid or b_hex) and key not in brokers:
-                brokers[key] = {"bhid": bhid, "b": b_hex, "name": name}
+        k, info = _parse_broker_anchor(a_tag)
+        if k and k not in brokers:
+            brokers[k] = info
+            if max_items and len(brokers) >= max_items:
+                break
     return list(brokers.values())
 
 
@@ -812,7 +848,15 @@ def fetch_rolling_concentrations(stock_id: str, df_price: pd.DataFrame, mirror: 
     return results
 
 
-def fetch_top_brokers(session: requests.Session | None, stock_id: str, start_date: str, end_date: str, mirror: str = None, limit: int = 30):
+def fetch_top_brokers(
+    session: requests.Session | None,
+    stock_id: str,
+    start_date: str,
+    end_date: str,
+    mirror: str = None,
+    limit: int = 30,
+    symmetric: bool = False,
+):
     sess = session or _get_thread_session()
     s_fmt = _format_dj_date(start_date)
     e_fmt = _format_dj_date(end_date)
@@ -828,9 +872,9 @@ def fetch_top_brokers(session: requests.Session | None, stock_id: str, start_dat
         if not html:
             last_err = err
             continue
-        broker_list = _extract_brokers_from_html(html)
+        broker_list = _extract_brokers_from_html(html, symmetric=symmetric, limit=limit)
         if broker_list:
-            return broker_list[:limit], ok_mirror, ""
+            return (broker_list if symmetric else broker_list[:limit]), ok_mirror, ""
         last_err = f"頁面 {path} 無法解析分點連結 (HTML長度:{len(html)})"
 
     return [], mirror, last_err
@@ -1518,6 +1562,7 @@ def analyze_main_force(
     issued_lots: float = 0.0,
     broker_diff_diag: str = "",
     enable_zscore: bool = True,
+    use_locked_score: bool = True,
 ) -> dict:
     """整合全體波段分點合力、波段主力、廣度、投信獨立追蹤、融資四象限、情境借券、集保大戶與籌碼健康評分"""
     _ = broker_diff_diag
@@ -2023,9 +2068,54 @@ def analyze_main_force(
         scenario["is_incomplete"] = True
         scenario["missing_items"] = completeness["missing_items"]
         scenario["conviction_score"] = None
+        scenario["is_locked"] = False
     else:
         scenario["is_incomplete"] = False
         scenario["missing_items"] = []
+        scenario["is_locked"] = False
+        if (
+            use_locked_score
+            and aux_aligned is not None
+            and not aux_aligned.empty
+            and "locked_score_ver" in aux_aligned.columns
+            and "locked_health_score" in aux_aligned.columns
+        ):
+            last_a = aux_aligned.iloc[-1]
+            lk_ver = str(last_a.get("locked_score_ver", "") or "").strip()
+            lk_sc_raw = pd.to_numeric(last_a.get("locked_health_score"), errors="coerce")
+            if lk_ver == SCORE_MODEL_VERSION and pd.notna(lk_sc_raw):
+                lk_sc = int(round(float(lk_sc_raw)))
+                scenario["conviction_score"] = lk_sc
+                scenario["is_locked"] = True
+                sb_cur = dict(scenario.get("score_breakdown") or {})
+                for col_k in (
+                    "trend_total", "trend_wave", "trend_conc", "trend_tdcc",
+                    "momentum_total", "mom_conc_breadth", "mom_credit_sbl", "day_trade",
+                ):
+                    lk_col = f"locked_{col_k}"
+                    if lk_col in aux_aligned.columns and pd.notna(pd.to_numeric(last_a.get(lk_col), errors="coerce")):
+                        sb_cur[col_k] = int(round(float(last_a.get(lk_col))))
+                if "trend_tdcc" in sb_cur:
+                    sb_cur["trend_inst"] = sb_cur["trend_tdcc"]
+                    sb_cur["tdcc"] = sb_cur["trend_tdcc"]
+                if "trend_wave" in sb_cur:
+                    sb_cur["wave_trust"] = sb_cur["trend_wave"]
+                if "mom_conc_breadth" in sb_cur:
+                    sb_cur["conc_breadth"] = sb_cur["mom_conc_breadth"]
+                    sb_cur["conc_diff"] = sb_cur["mom_conc_breadth"]
+                if "mom_credit_sbl" in sb_cur:
+                    sb_cur["credit_sbl"] = sb_cur["mom_credit_sbl"]
+                scenario["score_breakdown"] = sb_cur
+
+                if "locked_scenario_id" in aux_aligned.columns and pd.notna(pd.to_numeric(last_a.get("locked_scenario_id"), errors="coerce")):
+                    lk_id = int(round(float(last_a.get("locked_scenario_id"))))
+                    if 1 <= lk_id <= 5:
+                        scenario["id"] = lk_id
+                        scenario["type"] = "bull" if lk_id in (1, 2) else ("bear" if lk_id == 5 else "neutral")
+                if "locked_sub_type" in aux_aligned.columns:
+                    lk_sub = str(last_a.get("locked_sub_type", "") or "").strip()
+                    if lk_sub and lk_sub != "nan":
+                        scenario["sub_type"] = lk_sub
 
     divergence_alert = (
         evaluate_divergence_alert(
@@ -2138,6 +2228,9 @@ _HEALTH_SCORE_COLS = [
 ]
 
 
+_LOCKED_SCORE_VALUE_COLS = [c for c in _HEALTH_SCORE_COLS if c != "date"]
+
+
 def compute_daily_health_scores(
     df_price_full: pd.DataFrame,
     df_chips_full: pd.DataFrame,
@@ -2145,6 +2238,7 @@ def compute_daily_health_scores(
     tdcc_history: list = None,
     issued_lots: float = 0.0,
     min_warmup_days: int = 20,
+    use_locked: bool = True,
 ) -> pd.DataFrame:
     """
     純 NumPy 向量化回算每日「籌碼健康分數 (0~100)」與完整因子拆解：
@@ -2230,11 +2324,37 @@ def compute_daily_health_scores(
     has_hist_margin = bool(np.any(~np.isnan(m_arr)))
     has_hist_sbl = bool(np.any(~np.isnan(sbl_arr)))
 
+    has_locked_cols = (
+        use_locked
+        and ("locked_score_ver" in df_a.columns)
+        and ("locked_health_score" in df_a.columns)
+    )
+    lk_ver_arr = df_a["locked_score_ver"].fillna("").astype(str).tolist() if has_locked_cols else []
+    lk_sc_arr = pd.to_numeric(df_a["locked_health_score"], errors="coerce").to_numpy(dtype=float) if has_locked_cols else np.full(n, np.nan)
+
     records = []
     for i in range(n):
         dt_str = dates_str[i]
         if i + 1 < min_warmup_days:
             records.append({"date": dt_str, "health_score": np.nan, "trend_score": np.nan, "scenario_id": 0, "sub_type": ""})
+            continue
+
+        if has_locked_cols and lk_ver_arr[i] == SCORE_MODEL_VERSION and not np.isnan(lk_sc_arr[i]):
+            rec_lk = {"date": dt_str}
+            for col_c in _LOCKED_SCORE_VALUE_COLS:
+                lk_c = f"locked_{col_c}"
+                if lk_c in df_a.columns:
+                    val_c = df_a.loc[i, lk_c]
+                    if col_c == "sub_type":
+                        rec_lk[col_c] = str(val_c) if pd.notna(val_c) else ""
+                    elif col_c == "scenario_id":
+                        rec_lk[col_c] = int(round(float(val_c))) if pd.notna(pd.to_numeric(val_c, errors="coerce")) else 0
+                    else:
+                        num_v = pd.to_numeric(val_c, errors="coerce")
+                        rec_lk[col_c] = float(num_v) if pd.notna(num_v) else np.nan
+                else:
+                    rec_lk[col_c] = "" if col_c == "sub_type" else np.nan
+            records.append(rec_lk)
             continue
 
         is_recent_day = (i >= n - 3)
@@ -2278,7 +2398,6 @@ def compute_daily_health_scores(
         cum_i = float(agg_cum_sub[-1])
         ma20_win = agg_cum_sub[max(0, i - 19) : L]
         ma20_i = float(np.mean(ma20_win)) if len(ma20_win) >= 5 else cum_i
-        above_ma20_i = bool(cum_i > ma20_i) if abs(cum_i - ma20_i) > 1e-6 else None
 
         agg_5d_i = float(agg_daily_sub[max(0, i - 4) : L].sum())
         agg_20d_i = float(agg_daily_sub[max(0, i - 19) : L].sum())
@@ -2287,6 +2406,16 @@ def compute_daily_health_scores(
         v60_i = float(vol60_arr_full[i])
         ctrl_20d_i = round((agg_20d_i / v20_i * 100.0), 2) if v20_i > 0 else 0.0
         ctrl_60d_i = round((agg_60d_i / v60_i * 100.0), 2) if v60_i > 0 else 0.0
+
+        ma_buf_pct = float(STRATEGY_PARAMS.get("ma20_zero_buf_pct", 0.15))
+        buf_lots_i = (v20_i * ma_buf_pct / 100.0) if (v20_i > 0 and ma_buf_pct > 0) else 1e-6
+        if cum_i > ma20_i + buf_lots_i:
+            above_ma20_i = True
+        elif cum_i < ma20_i - buf_lots_i:
+            above_ma20_i = False
+        else:
+            above_ma20_i = None
+        cum_diff_20d_pct_i = round((cum_i - ma20_i) / v20_i * 100.0, 4) if v20_i > 0 else 0.0
 
         roll_20_net_arr = np.full(L, np.nan, dtype=float)
         if L >= 10:
@@ -2302,10 +2431,14 @@ def compute_daily_health_scores(
             "net_5d": int(round(agg_5d_i)),
             "net_20d": int(round(agg_20d_i)),
             "net_60d": int(round(agg_60d_i)),
+            "vol_20d": round(v20_i, 1),
             "ctrl_20d_pct": ctrl_20d_i,
             "ctrl_60d_pct": ctrl_60d_i,
             "ctrl_20d_z": ctrl_20d_z_i,
+            "cum_now": int(round(cum_i)),
+            "cum_ma20": int(round(ma20_i)),
             "cum_above_ma20": above_ma20_i,
+            "cum_diff_20d_pct": cum_diff_20d_pct_i,
         }
 
         vol_5d = float(vol5_sum_arr[i])
@@ -2799,7 +2932,9 @@ def update_stock_database(
                 }
 
     if (not is_incremental) or (not merged_broker_map):
-        brokers, active_mirror, broker_err = fetch_top_brokers(session, stock_id, fetch_start, end_date, active_mirror, limit=30)
+        brokers, active_mirror, broker_err = fetch_top_brokers(
+            session, stock_id, fetch_start, end_date, active_mirror, limit=15, symmetric=True
+        )
         if broker_err:
             debug_notes.append(f"分點清單異常: {broker_err}")
         for b in brokers:
@@ -2810,7 +2945,7 @@ def update_stock_database(
     if len(df_price_recent) >= 5:
         recent_20d_start = df_price_recent.tail(min(20, len(df_price_recent)))["date"].min()
         recent_20d_brokers, active_mirror, _ = fetch_top_brokers(
-            session, stock_id, recent_20d_start, end_date, active_mirror, limit=10
+            session, stock_id, recent_20d_start, end_date, active_mirror, limit=10, symmetric=True
         )
         for rb in recent_20d_brokers:
             b_name = rb["name"]
@@ -3045,12 +3180,48 @@ def update_stock_database(
     tdcc_history_old = saved_meta.get("tdcc_history", []) if isinstance(saved_meta, dict) else []
     tdcc_history = fetch_tdcc_snapshot(session, stock_id, tdcc_history_old)
 
-    # 10. 寫入本地 CSV
+    # 10. 計算並鎖定已完整結算之歷史每日籌碼分數，寫入本地 CSV（已鎖定日期不再被未來新分點回改）
+    df_health_meta = pd.DataFrame(columns=_HEALTH_SCORE_COLS)
+    try:
+        df_health_meta = compute_daily_health_scores(
+            df_price_full=df_price,
+            df_chips_full=df_chips,
+            df_aux_full=df_aux,
+            tdcc_history=tdcc_history,
+            issued_lots=issued_lots,
+            use_locked=True,
+        )
+        if not df_aux.empty and not df_health_meta.empty:
+            if "locked_score_ver" not in df_aux.columns:
+                df_aux["locked_score_ver"] = ""
+            df_aux["locked_score_ver"] = df_aux["locked_score_ver"].fillna("").astype(str)
+            for col_c in _LOCKED_SCORE_VALUE_COLS:
+                lk_c = f"locked_{col_c}"
+                if lk_c not in df_aux.columns:
+                    df_aux[lk_c] = "" if col_c == "sub_type" else np.nan
+            h_by_dt = df_health_meta.drop_duplicates(subset=["date"], keep="last").set_index("date")
+            for idx_a in range(len(df_aux)):
+                dt_a = str(df_aux.loc[idx_a, "date"])
+                already_lk = (
+                    df_aux.loc[idx_a, "locked_score_ver"] == SCORE_MODEL_VERSION
+                    and pd.notna(pd.to_numeric(df_aux.loc[idx_a, "locked_health_score"], errors="coerce"))
+                )
+                if already_lk or dt_a not in h_by_dt.index:
+                    continue
+                row_h = h_by_dt.loc[dt_a]
+                sc_h = pd.to_numeric(row_h.get("health_score"), errors="coerce")
+                if pd.notna(sc_h):
+                    df_aux.loc[idx_a, "locked_score_ver"] = SCORE_MODEL_VERSION
+                    for col_c in _LOCKED_SCORE_VALUE_COLS:
+                        df_aux.loc[idx_a, f"locked_{col_c}"] = row_h.get(col_c)
+    except Exception:
+        pass
+
     df_price.to_csv(price_path, index=False, encoding="utf-8-sig")
     df_chips.to_csv(chips_path, index=False, encoding="utf-8-sig")
     df_aux.to_csv(aux_path, index=False, encoding="utf-8-sig")
 
-    # 11. 產出摘要、定期修剪 tracked_brokers 上限（不刪除既有 CSV 歷史欄位）並持久化波段狀態
+    # 11. 產出摘要、定期修剪 tracked_brokers 上限（不刪除既有 CSV 歷史欄位）並持久化 C3 純做多波段狀態
     tracked_to_save = dict(merged_broker_map)
     if len(tracked_to_save) > MAX_TRACKED_BROKERS and not df_chips.empty:
         sub60_c = df_chips.tail(STRATEGY_PARAMS["wave_lookback_days"])
@@ -3079,15 +3250,18 @@ def update_stock_database(
         df_aux_full=df_aux,
         tdcc_history=tdcc_history,
         issued_lots=issued_lots,
+        use_locked_score=True,
     )
     try:
-        df_health_meta = compute_daily_health_scores(
-            df_price_full=df_price,
-            df_chips_full=df_chips,
-            df_aux_full=df_aux,
-            tdcc_history=tdcc_history,
-            issued_lots=issued_lots,
-        )
+        if df_health_meta.empty:
+            df_health_meta = compute_daily_health_scores(
+                df_price_full=df_price,
+                df_chips_full=df_chips,
+                df_aux_full=df_aux,
+                tdcc_history=tdcc_history,
+                issued_lots=issued_lots,
+                use_locked=True,
+            )
         sim_meta = simulate_swing_backtest(
             df_price_full=df_price,
             df_health=df_health_meta,
@@ -3099,6 +3273,7 @@ def update_stock_database(
             confirm_days=1,
             short_trend_max=-10,
             short_stop_loss_pct=0.0,
+            long_min_breadth=float(STRATEGY_PARAMS.get("long_entry_min_breadth", 50.0)),
             light_mode=True,
         )
         meta["swing_status"] = extract_swing_status(sim_meta)
