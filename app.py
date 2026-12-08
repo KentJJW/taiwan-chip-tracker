@@ -597,9 +597,12 @@ def build_chip_ai_context(
                 f"- {s_obj['label']}：{s_obj['trade_count']}筆、勝率 {s_obj.get('win_rate')}%、賺賠比 {s_obj.get('payoff_ratio')}、"
                 f"累積淨報酬 {s_obj.get('total_ret_pct'):+.2f}%、MDD {s_obj.get('mdd_pct'):.1f}% ｜ 狀態：{s_obj.get('next_signal', '')}"
             )
-        main_trades = (sim_res["strategies"].get("both_pure") or {}).get("trades") or []
+        main_trades = (
+            (sim_res["strategies"].get("long_pure") or sim_res["strategies"].get("both_pure") or {}).get("trades")
+            or []
+        )
         if main_trades:
-            lines.append("- 多空雙向近期交易明細（最近 6 筆）：")
+            lines.append("- C3 純做多主策略近期交易明細（最近 6 筆）：")
             for t in main_trades[-6:]:
                 lines.append(
                     f"  * #{t['no']} {t['direction']}：{t['entry_date']}開盤 {t['entry_price']:,.2f}（{t['entry_score']}分）→ "
@@ -660,7 +663,7 @@ def call_gemini_chip_assistant(
         "### 1. 🔍 資金結構與換手對決\n"
         "- （2 條列）對照「近 60 日三大主力（含成本盈虧）」、「近 10 日新崛起買盤」、「歷史贏家分點」與「全體波段合力」，直接指出目前是原主力抱單／倒貨，還是新舊主力／土洋換手；僅在有 `⚡` 隔日沖或投信顯著表態時才順帶點出。\n"
         "### 2. 🎯 關鍵轉折與距離觸發推演\n"
-        "- （2 條列）依目前波段持倉與分數，**直接算出距離下一個關鍵觸發線還差幾分**（持多看 `<40` 出場、持空看 `>45` 回補、空手看 `≥60` 做多或 `≤25 且中線趨勢≤-10` 放空），並結合現行分數拆解（趨勢／動能各項目餘裕），點出未來 2～5 日最可能先引爆變盤的 1～2 個具體籌碼條件。\n"
+        "- （2 條列）依目前 C3 純做多波段持倉與分數，**直接算出距離下一個關鍵觸發線還差幾分**（持多看 `<40` 出場；空手看 `≥60 且近5日廣度≥50%` 做多進場；若 `≤30` 則提醒處於極度偏空／嚴禁抄底警戒區），並結合現行分數拆解（趨勢／動能各項目餘裕），點出未來 2～5 日最可能先引爆變盤的 1～2 個具體籌碼條件。\n"
         "### 3. 🧭 自選股橫向位階\n"
         "- （1 條列）引用【全資料庫已存自選股總覽】，指出本檔目前在所有追蹤個股中的籌碼強弱排位（前段／中段／後段），並點名 1～2 檔目前最強或同向對照標的。\n"
         "- **若使用者直接提出具體問題（包含查詢特定分點、日期、歷史回測或跨檔比較全資料庫自選股）**：請直接針對問題引用資料庫精準回答，無需硬套上述三段總結格式。\n\n"
@@ -1609,9 +1612,10 @@ def _get_sidebar_swing_cached(
     round_trip_cost_pct: float,
     confirm_days: int,
     short_stop_loss_pct: float,
+    long_min_breadth: float = 50.0,
     model_ver: str = SCORE_MODEL_VERSION,
 ) -> dict:
-    """依現行回測參數以輕量模式即時計算個股波段狀態，並以 (檔案 mtime + 策略參數 + 版本) 快取"""
+    """依現行回測參數以輕量模式即時計算 C3 純做多主策略波段狀態，並以 (檔案 mtime + 策略參數 + 版本) 快取"""
     try:
         df_price_raw, df_chips_raw, df_aux_raw, meta_saved = _load_stock_data_cached(stock_id, cache_key)
         if df_price_raw is None or df_price_raw.empty or df_chips_raw is None or df_chips_raw.empty:
@@ -1646,6 +1650,7 @@ def _get_sidebar_swing_cached(
             confirm_days=confirm_days,
             short_trend_max=-10,
             short_stop_loss_pct=short_stop_loss_pct,
+            long_min_breadth=long_min_breadth,
             light_mode=True,
         )
         return extract_swing_status(sim_r)
@@ -1654,14 +1659,16 @@ def _get_sidebar_swing_cached(
 
 
 def get_stock_sidebar_swing(stock_id: str) -> dict:
-    """預設參數時優先讀取 _meta.json 預存波段狀態（須同時符合現行評分版本與門檻簽章）；否則自動走輕量模式即時重算"""
+    """預設參數時優先讀取 _meta.json 預存 C3 純做多波段狀態（須同時符合現行評分版本與門檻簽章）；否則自動走輕量模式即時重算"""
     def_l_in = int(STRATEGY_PARAMS.get("bull_score_min", 60))
     def_l_out = int(STRATEGY_PARAMS.get("long_exit_score", 40))
+    def_l_breadth = float(STRATEGY_PARAMS.get("long_entry_min_breadth", 50.0))
     def_s_in = int(STRATEGY_PARAMS.get("short_entry_score", 25))
     def_s_out = int(STRATEGY_PARAMS.get("short_exit_score", 45))
 
     l_in = int(st.session_state.get("bt_long_entry_std", def_l_in))
     l_out = int(st.session_state.get("bt_long_exit_std", def_l_out))
+    l_breadth = float(st.session_state.get("bt_long_min_breadth", def_l_breadth))
     s_in = int(st.session_state.get("bt_short_entry_std", def_s_in))
     s_out = int(st.session_state.get("bt_short_exit_std", def_s_out))
     cost_pct = float(st.session_state.get("bt_cost_pct", 0.50))
@@ -1671,6 +1678,7 @@ def get_stock_sidebar_swing(stock_id: str) -> dict:
     is_default = (
         l_in == def_l_in
         and l_out == def_l_out
+        and abs(l_breadth - def_l_breadth) < 1e-6
         and s_in == def_s_in
         and s_out == def_s_out
         and abs(cost_pct - 0.50) < 1e-9
@@ -1680,7 +1688,7 @@ def get_stock_sidebar_swing(stock_id: str) -> dict:
     if is_default:
         meta_data = _load_stock_meta(stock_id)
         sw_saved = meta_data.get("swing_status") if isinstance(meta_data, dict) else None
-        expected_th = f"{def_l_in}/{def_l_out}/{def_s_in}/{def_s_out}"
+        expected_th = f"L{def_l_in}/{def_l_out}/B{int(round(def_l_breadth))}/C1"
         if (
             isinstance(meta_data, dict)
             and meta_data.get("score_model_version") == SCORE_MODEL_VERSION
@@ -1693,7 +1701,7 @@ def get_stock_sidebar_swing(stock_id: str) -> dict:
 
     cache_key = _get_stock_cache_key(stock_id)
     return _get_sidebar_swing_cached(
-        stock_id, cache_key, l_in, l_out, s_in, s_out, cost_pct, c_days, s_sl, SCORE_MODEL_VERSION
+        stock_id, cache_key, l_in, l_out, s_in, s_out, cost_pct, c_days, s_sl, l_breadth, SCORE_MODEL_VERSION
     )
 
 
@@ -2103,15 +2111,16 @@ def _render_swing_summary_html(sim_res: dict) -> str:
     params = sim_res.get("params") or {}
     l_in = int(params.get("long_entry", 60))
     l_out = int(params.get("long_exit", 40))
+    l_breadth = float(params.get("long_min_breadth", 50.0))
     s_in = int(params.get("short_entry", 25))
     s_out = int(params.get("short_exit", 45))
     c_days = int(params.get("confirm_days", 1))
-    main_s = strategies.get("both_pure") or strategies[order[0]]
+    main_s = strategies.get("long_pure") or strategies.get("both_pure") or strategies[order[0]]
 
     rows_html = []
     for k in order:
         s = strategies[k]
-        row_cls = "bt-row-highlight" if k == "both_pure" else ""
+        row_cls = "bt-row-highlight" if k == "long_pure" else ""
         cnt_txt = f"{s['trade_count']} 筆" + (" (含持倉)" if s.get("has_open") else "")
         hold_txt = f"{s['avg_hold_days']:.1f} 日" if s.get("avg_hold_days") is not None else "—"
         rows_html.append(
@@ -2164,16 +2173,17 @@ def _render_swing_summary_html(sim_res: dict) -> str:
                 f'</tr>'
             )
         compare_block_html = (
-            f'<div class="bt-sub-title">🎯 籌碼門檻敏感度對照（多空雙向｜尋找最佳多空判斷分數）</div>'
+            f'<div class="bt-sub-title">🎯 籌碼門檻敏感度對照（C3 純做多｜尋找最佳進出場與廣度切點）</div>'
             f'<table class="bt-table">'
-            f'  <thead><tr><th>門檻組合（做多進/出 ｜ 放空進/出）</th><th>交易次數</th><th>勝率</th><th>賺賠比</th><th>單筆均報</th><th>平均持有</th><th>累積淨報酬</th><th>最大回撤 (MDD)</th></tr></thead>'
+            f'  <thead><tr><th>門檻組合（做多進/廣度/出）</th><th>交易次數</th><th>勝率</th><th>賺賠比</th><th>單筆均報</th><th>平均持有</th><th>累積淨報酬</th><th>最大回撤 (MDD)</th></tr></thead>'
             f'  <tbody>{"".join(cmp_rows)}</tbody>'
             f'</table>'
         )
 
+    b_rule_txt = f"且近 5 日主力廣度 ≥ {l_breadth:.0f}%" if l_breadth > 0 else "（不限廣度）"
     rules_note = (
         f"規則說明（100% 籌碼，不含均線）：連續 <b>{c_days}</b> 個交易日盤後達標 → <b>次日開盤價</b>執行進出，每筆來回扣除 <b>{sim_res['cost_pct']:.2f}%</b> 摩擦成本。"
-        f"目前設定：做多 ≥ {l_in} 分進場、&lt; {l_out} 分出場（或直接翻空）；放空 ≤ {s_in} 分且中線趨勢 ≤ -10 進場、&gt; {s_out} 分回補（或直接翻多；停損出場後須等分數先反彈 &gt; {s_in} 分才會解鎖重新放空）。"
+        f"C3 純做多主策略：總分 ≥ {l_in} 分{b_rule_txt}進場、&lt; {l_out} 分出場（≤ 30 分為偏空警戒區，嚴禁逆勢抄底）；右側同時提供多空雙向與純放空對照組（放空 ≤ {s_in} 分且趨勢 ≤ -10 進場 / &gt; {s_out} 分回補）。"
         "「賺賠比」＝平均獲利交易報酬 ÷ 平均虧損交易幅度（≥ 1.5 代表大賺小賠）。"
     )
 
@@ -2181,7 +2191,7 @@ def _render_swing_summary_html(sim_res: dict) -> str:
         f'<div class="bt-panel">'
         f'  <div class="bt-verdict">🎯 <b>籌碼波段總結（{sim_res["start_date"]} ~ {sim_res["end_date"]}｜共 {sim_res["total_days"]} 交易日）：</b>{sim_res["summary_text"]}</div>'
         f'  <div class="bt-signal-strip">'
-        f'    <span>🧭 <b>籌碼多空雙向目前狀態／次日預告：</b>{main_s["next_signal"]}</span>'
+        f'    <span>🧭 <b>C3 純做多主策略目前狀態／次日預告：</b>{main_s["next_signal"]}</span>'
         f'    <span style="font-size:0.76rem; color:#94a3b8;">已含單筆來回摩擦成本 {sim_res["cost_pct"]:.2f}%</span>'
         f'  </div>'
         f'  <table class="bt-table bt-table-main">'
@@ -2279,7 +2289,8 @@ def _build_health_regime_bands(
     pos_by_date: dict[str, int] = {}
     if isinstance(sim_res, dict) and sim_res.get("valid"):
         sim_dates = sim_res.get("dates") or []
-        main_s = (sim_res.get("strategies") or {}).get("both_pure") or {}
+        strats_d = sim_res.get("strategies") or {}
+        main_s = strats_d.get("long_pure") or strats_d.get("both_pure") or {}
         pos_series = main_s.get("pos_series") or []
         if len(sim_dates) == len(pos_series):
             pos_by_date = {str(d): int(p) for d, p in zip(sim_dates, pos_series)}
@@ -2357,7 +2368,8 @@ def _build_factor_diag_df(
             lst.append(label)
 
     if isinstance(sim_res, dict) and sim_res.get("valid"):
-        both_s = (sim_res.get("strategies") or {}).get("both_pure") or {}
+        strats_diag = sim_res.get("strategies") or {}
+        both_s = strats_diag.get("long_pure") or strats_diag.get("both_pure") or {}
         trades = both_s.get("trades") or []
         entry_by_date = {str(t["entry_date"]): t for t in trades}
         exit_by_date = {
@@ -2546,12 +2558,12 @@ def _render_score_bucket_table_html(df_diag: pd.DataFrame) -> str:
     total_n = len(df_valid)
     buckets = [
         ("🔥 70 ～ 100 分（強多共振）", df_valid[s_sc >= 70]),
-        ("📈 60 ～ 69 分（偏多吸籌）", df_valid[(s_sc >= 60) & (s_sc < 70)]),
+        ("📈 60 ～ 69 分（偏多吸籌／進場帶）", df_valid[(s_sc >= 60) & (s_sc < 70)]),
         ("⚪ 46 ～ 59 分（中性整理）", df_valid[(s_sc > 45) & (s_sc < 60)]),
-        ("🟡 41 ～ 45 分（空方回補緩衝）", df_valid[(s_sc > 40) & (s_sc <= 45)]),
+        ("🟡 41 ～ 45 分（中性偏弱區）", df_valid[(s_sc > 40) & (s_sc <= 45)]),
         ("🟠 31 ～ 40 分（多方出場帶）", df_valid[(s_sc > 30) & (s_sc <= 40)]),
         ("🟢 26 ～ 30 分（綠燈警戒區）", df_valid[(s_sc > 25) & (s_sc <= 30)]),
-        ("🐻 0 ～ 25 分（極端放空區）", df_valid[s_sc <= 25]),
+        ("🐻 0 ～ 25 分（極度偏空／嚴禁抄底）", df_valid[s_sc <= 25]),
     ]
 
     def _stat_pair(sub_df: pd.DataFrame, col: str) -> tuple[str, str]:
@@ -2814,7 +2826,7 @@ with st.sidebar:
                         st.rerun()
         else:
             st.markdown(
-                '<div class="sidebar-legend">🔴持多 🟢持空 ⚪空手 ｜ 🔺<span style="color:#26a69a;">▼</span>🟡明日開盤訊號</div>',
+                '<div class="sidebar-legend">C3純多：🔴持多 ⚪空手 ｜ 🔺🟡明日開盤訊號</div>',
                 unsafe_allow_html=True,
             )
             for sid in saved_list:
@@ -3051,9 +3063,11 @@ if target_stock:
         )
     )
 
+    long_min_breadth_default = float(STRATEGY_PARAMS.get("long_entry_min_breadth", 50.0))
     active_bull_in = int(st.session_state.get("bt_long_entry_std", bull_min))
     raw_bull_out = int(st.session_state.get("bt_long_exit_std", long_exit_default))
     active_bull_out = min(raw_bull_out, active_bull_in)
+    active_long_breadth = float(st.session_state.get("bt_long_min_breadth", long_min_breadth_default))
     active_bear_in = int(st.session_state.get("bt_short_entry_std", short_entry_default))
     raw_bear_out = int(st.session_state.get("bt_short_exit_std", short_exit_default))
     active_bear_out = max(raw_bear_out, active_bear_in)
@@ -3073,6 +3087,7 @@ if target_stock:
             confirm_days=active_confirm_days,
             short_trend_max=-10,
             short_stop_loss_pct=active_short_sl,
+            long_min_breadth=active_long_breadth,
         )
         if has_health_series
         else None
@@ -3091,6 +3106,7 @@ if target_stock:
             confirm_days=active_confirm_days,
             short_trend_max=-10,
             short_stop_loss_pct=active_short_sl,
+            long_min_breadth=active_long_breadth,
         )
     else:
         df_h_snap = df_health
@@ -3154,7 +3170,7 @@ if target_stock:
         f'    <tr><td style="color:#26a69a; font-weight:700; white-space:nowrap;">5. 波段全面發散</td><td style="white-space:nowrap;"><b>0～{bear_max}</b> 或<br><b>31~44 且趨勢≤-12</b></td><td>全體波段主力撤退、籌碼流向散戶。</td></tr>'
         '  </tbody>'
         '</table>'
-        f"<div style='margin-top:6px; font-size:0.74rem; color:#fde68a;'>📌 預設波段線：做多 ≥{bull_min} 進 / &lt;{long_exit_default} 出 ｜ 放空 ≤{short_entry_default} (且趨勢≤-10) 進 / &gt;{short_exit_default} 補</div>"
+        f"<div style='margin-top:6px; font-size:0.74rem; color:#fde68a;'>📌 預設 C3 純做多主策略：≥{bull_min} 分且近5日廣度≥{int(round(long_min_breadth_default))}% 進 / &lt;{long_exit_default} 分出（≤{bear_max} 分為偏空嚴禁抄底警戒）</div>"
     )
 
     complete_opts = [o for o in snap_options if not o[3]]
@@ -3227,6 +3243,8 @@ if target_stock:
             5: f"波段全面發散 (≤{bear_max})" if conv_score <= bear_max else "波段全面發散 (趨勢重挫)",
         }
         score_lbl = score_lbl_map.get(sc_id, scenario.get("sub_type") or "籌碼中性")
+        if scenario.get("is_locked"):
+            score_lbl = f"{score_lbl} 🔒"
 
         sc_type = scenario.get("type", "neutral")
         hero_cls = "hero-bull" if sc_type == "bull" else ("hero-bear" if sc_type == "bear" else "hero-neutral")
@@ -3358,22 +3376,23 @@ if target_stock:
             label_visibility="collapsed",
         )
 
-    c_opt1, c_opt2, c_opt3, c_opt4, c_opt5 = st.columns([0.95, 2.05, 1.05, 1.05, 1.05])
+    c_opt1, c_opt2, c_opt3, c_opt4, c_opt5 = st.columns([0.95, 2.15, 1.00, 1.02, 1.02])
+    b_chart_seg = f"·廣度≥{int(round(active_long_breadth))}%" if active_long_breadth > 0 else ""
     with c_opt1:
         show_ma = st.checkbox("顯示 10/20MA", value=False, help="均線僅作主圖視覺對照，已完全排除於籌碼評分與回測之外")
     with c_opt2:
         show_health_regime = st.checkbox(
-            f"籌碼波段燈號 (多≥{active_bull_in}/<{active_bull_out} · 空≤{active_bear_in}/>{active_bear_out})",
+            f"籌碼波段燈號 (C3純多 ≥{active_bull_in}{b_chart_seg} / <{active_bull_out})",
             value=bool(has_health_series),
             disabled=not bool(has_health_series),
-            help=f"模式 B 波段持倉區塊，直接讀取回測引擎每日持倉序列，與次日開盤進出點 100% 同日對齊（連 {active_confirm_days} 日確認、放空趨勢濾網與停損防重空同步聯動）。",
+            help=f"C3 純做多持倉區塊，直接讀取回測引擎每日持倉序列，與次日開盤進出場點 100% 同日對齊（連 {active_confirm_days} 日確認同步聯動）。",
         )
     with c_opt3:
         show_trade_markers = st.checkbox(
-            "顯示多空進出點",
+            "顯示進出場點",
             value=bool(has_health_series),
             disabled=not bool(has_health_series),
-            help="依波段模擬回測規則，在主圖標註每次做多／放空進出場與反手點位（標記視覺貼齊收盤線）",
+            help="依 C3 純做多主策略（或自訂回測參數），在主圖標註每次進場與出場點位（標記視覺貼齊收盤線）",
         )
     with c_opt4:
         show_cost_60d = st.checkbox("60日波段成本", value=True, help="勾選顯示近 60 日主力 VWAP 波段成本線（橘色虛線）")
@@ -3523,19 +3542,7 @@ if target_stock:
                     y=[None],
                     mode="markers",
                     marker=dict(symbol="square", size=10, color="rgba(239, 83, 80, 0.55)"),
-                    name=f"波段偏多區 (≥{active_bull_in}/<{active_bull_out})",
-                    legend="legend",
-                    hoverinfo="skip",
-                ),
-                row=1, col=1, secondary_y=False,
-            )
-            fig.add_trace(
-                go.Scatter(
-                    x=[first_dt],
-                    y=[None],
-                    mode="markers",
-                    marker=dict(symbol="square", size=10, color="rgba(38, 166, 154, 0.55)"),
-                    name=f"波段偏空區 (≤{active_bear_in}/>{active_bear_out})",
+                    name=f"C3 波段持多區 (≥{active_bull_in}{b_chart_seg} / <{active_bull_out})",
                     legend="legend",
                     hoverinfo="skip",
                 ),
@@ -3561,7 +3568,8 @@ if target_stock:
 
         fig.update_yaxes(row=1, col=1, secondary_y=True, visible=False)
         if show_trade_markers and isinstance(sim_res, dict) and sim_res.get("valid"):
-            both_trades = (sim_res.get("strategies", {}).get("both_pure") or {}).get("trades") or []
+            strats_chart = sim_res.get("strategies") or {}
+            both_trades = (strats_chart.get("long_pure") or strats_chart.get("both_pure") or {}).get("trades") or []
             entry_by_date = {t["entry_date"]: t for t in both_trades}
             close_by_date = dict(zip(df_plot["date"].astype(str), pd.to_numeric(df_plot["close"], errors="coerce")))
 
@@ -3657,7 +3665,7 @@ if target_stock:
         if active_sub == "score" and has_health_series:
             n_rows = len(df_plot)
             fig.add_hrect(y0=active_bull_in, y1=100, fillcolor="rgba(239, 83, 80, 0.08)", line_width=0, layer="below", row=2, col=1)
-            fig.add_hrect(y0=0, y1=active_bear_in, fillcolor="rgba(38, 166, 154, 0.08)", line_width=0, layer="below", row=2, col=1)
+            fig.add_hrect(y0=0, y1=bear_max, fillcolor="rgba(38, 166, 154, 0.08)", line_width=0, layer="below", row=2, col=1)
             fig.add_trace(
                 go.Scatter(x=df_plot["date"], y=df_plot["health_score"], name="籌碼健康分數", legend="legend2", line=dict(color="#38bdf8", width=2.5), connectgaps=False, hovertemplate="%{y:.0f} 分<extra>籌碼分數</extra>"),
                 row=2, col=1, secondary_y=False,
@@ -3665,8 +3673,7 @@ if target_stock:
             threshold_lines = [
                 (active_bull_in, f"做多進場 (≥{active_bull_in})", "rgba(239, 83, 80, 0.85)", "dash"),
                 (active_bull_out, f"做多出場 (<{active_bull_out})", "rgba(251, 146, 60, 0.80)", "dot"),
-                (active_bear_in, f"放空進場 (≤{active_bear_in})", "rgba(38, 166, 154, 0.85)", "dash"),
-                (active_bear_out, f"放空出場 (>{active_bear_out})", "rgba(250, 204, 21, 0.78)", "dot"),
+                (bear_max, f"偏空警戒 (≤{bear_max})", "rgba(38, 166, 154, 0.85)", "dash"),
             ]
             for th_val, th_name, th_col, th_dash in threshold_lines:
                 fig.add_trace(
@@ -4192,26 +4199,29 @@ if target_stock:
         if has_health_series:
             st.markdown(f"#### 🧪 {stock_title} 籌碼波段進出模擬回測（次日開盤進出）")
 
-            p_col1, p_col2, p_col3, p_col4, p_col5, p_col6, p_col7 = st.columns(7)
+            p_col1, p_col2, p_col3, p_col4, p_col5, p_col6, p_col7, p_col8 = st.columns(8)
             with p_col1:
-                bt_long_in = st.number_input("做多進場分數 (≥)", min_value=45, max_value=85, value=bull_min, step=5, key="bt_long_entry_std")
+                bt_long_in = st.number_input("做多進場 (≥)", min_value=45, max_value=85, value=bull_min, step=5, key="bt_long_entry_std")
             with p_col2:
-                bt_long_out = st.number_input("做多出場分數 (<)", min_value=25, max_value=70, value=long_exit_default, step=5, key="bt_long_exit_std")
+                bt_long_breadth = st.number_input("做多廣度 (≥%)", min_value=0.0, max_value=80.0, value=long_min_breadth_default, step=5.0, format="%.0f", help="做多進場須同時滿足近 5 日波段分點買家佔比達此門檻（預設 50%，濾除少數硬撐假突破；0=不限）", key="bt_long_min_breadth")
             with p_col3:
-                bt_short_in = st.number_input("放空進場分數 (≤)", min_value=15, max_value=50, value=short_entry_default, step=5, key="bt_short_entry_std")
+                bt_long_out = st.number_input("做多出場 (<)", min_value=25, max_value=70, value=long_exit_default, step=5, key="bt_long_exit_std")
             with p_col4:
-                bt_short_out = st.number_input("放空出場分數 (>)", min_value=30, max_value=75, value=short_exit_default, step=5, key="bt_short_exit_std")
+                bt_confirm_days = st.number_input("連續確認 (日)", min_value=1, max_value=5, value=1, step=1, help="連續 N 個交易日分數達標才執行進出（預設 1 日，可依個人技術面節奏調整）", key="bt_confirm_days")
             with p_col5:
-                round_trip_cost = st.number_input("來回交易成本 (%)", min_value=0.0, max_value=2.0, value=0.50, step=0.10, format="%.2f", help="單筆進出合計扣除之手續費與證交稅摩擦成本（預設 0.50%）", key="bt_cost_pct")
+                round_trip_cost = st.number_input("交易成本 (%)", min_value=0.0, max_value=2.0, value=0.50, step=0.10, format="%.2f", help="單筆進出合計扣除之手續費與證交稅摩擦成本（預設 0.50%）", key="bt_cost_pct")
             with p_col6:
-                bt_confirm_days = st.number_input("連續確認 (日)", min_value=1, max_value=5, value=1, step=1, help="連續 N 個交易日分數達標才執行進出，過濾單日鋸齒雜訊", key="bt_confirm_days")
+                bt_short_in = st.number_input("對照放空 (≤)", min_value=15, max_value=50, value=short_entry_default, step=5, help="僅供多空雙向與純放空對照組使用", key="bt_short_entry_std")
             with p_col7:
-                bt_short_sl = st.number_input("放空停損 (%)", min_value=0.0, max_value=30.0, value=0.0, step=2.0, format="%.0f", help="放空未實現虧損達此上限時次日開盤強制回補（0=關閉；停損後須等分數先反彈 > 放空進場線才解鎖重空）", key="bt_short_sl_pct")
+                bt_short_out = st.number_input("對照回補 (>)", min_value=30, max_value=75, value=short_exit_default, step=5, help="僅供多空雙向與純放空對照組使用", key="bt_short_exit_std")
+            with p_col8:
+                bt_short_sl = st.number_input("對照空損 (%)", min_value=0.0, max_value=30.0, value=0.0, step=2.0, format="%.0f", help="放空對照組未實現虧損上限（0=關閉）", key="bt_short_sl_pct")
 
             if (
                 sim_res is None
                 or (
                     int(bt_long_in),
+                    float(bt_long_breadth),
                     int(bt_long_out),
                     int(bt_short_in),
                     int(bt_short_out),
@@ -4221,6 +4231,7 @@ if target_stock:
                 )
                 != (
                     active_bull_in,
+                    active_long_breadth,
                     raw_bull_out,
                     active_bear_in,
                     raw_bear_out,
@@ -4240,6 +4251,7 @@ if target_stock:
                     confirm_days=int(bt_confirm_days),
                     short_trend_max=-10,
                     short_stop_loss_pct=float(bt_short_sl),
+                    long_min_breadth=float(bt_long_breadth),
                 )
 
             for warn_msg in (sim_res.get("param_warnings") or []):
@@ -4280,10 +4292,10 @@ if target_stock:
                 '<div style="background-color:#161b26; border:1px solid #2d364a; border-left:3px solid #38bdf8; border-radius:8px; padding:10px 14px; margin-bottom:12px; font-size:0.81rem; color:#cbd5e1; line-height:1.65;">'
                 '  <div style="color:#f8fafc; font-weight:700; margin-bottom:3px;">📐 100% 籌碼健康分數公式（0～100 分｜趨勢 60% ＋ 動能 40%｜不含技術面）</div>'
                 '  <div>• <b>總分架構：</b>以 <b>50 分</b>為多空中性基準，累計加減（最高 ±50 分）：<b>基準 50 ＋ 中線趨勢 (±30) ＋ 短線動能 (±20) ＋ 隔日沖濾網 (0～-10)</b></div>'
-                '  <div>• <b>一、中線趨勢面 (±30 分，佔 60%)：</b>全體波段分點合力 20/60 日控盤與庫存均線 (±16) ＋ 全市場 10/20 日中線集中度 (±10) ＋ TDCC 集保大戶週變化 (±4｜逾 14 天不計分)</div>'
+                '  <div>• <b>一、中線趨勢面 (±30 分，佔 60%｜平滑線性計分)：</b>全體波段分點合力 20/60 日控盤與庫存均線偏離 (±16) ＋ 全市場 10/20 日中線集中度 (±10) ＋ TDCC 集保大戶週變化 (±4｜逾 14 天不計分)</div>'
                 '  <div>• <b>二、短線動能面 (±20 分，佔 40%)：</b>5 日集中度 (±2) ＋ 主力分點廣度比含外資共識 (±4) ＋ 融資四象限 (±7) ＋ 情境借券賣出 (±7；空頭背景回補不加分)</div>'
                 '  <div>• <b>三、當日隔日沖灌水濾網（僅中線趨勢 ≤ 0 時扣分）：</b>0 ～ -10 分（中線偏多時僅亮黃色警示不扣分）</div>'
-                '  <div style="color:#94a3b8; font-size:0.75rem; margin-top:4px;">※ 投信已涵蓋於本土分點與集中度中，不重複計分（改於分頁一獨立追蹤）；策略調參建議跨檔比對多檔不同股性標的，避免針對單一個股過度擬合。</div>'
+                '  <div style="color:#94a3b8; font-size:0.75rem; margin-top:4px;">※ 歷史已完整結算交易日之分數會自動鎖定於資料庫中，不隨日後新分點入池回改；投信已涵蓋於本土分點與集中度中，改於分頁一獨立追蹤。</div>'
                 '</div>',
                 unsafe_allow_html=True,
             )
