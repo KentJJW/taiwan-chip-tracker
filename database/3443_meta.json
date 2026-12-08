@@ -21,12 +21,12 @@
   "status_sub": "近 60 日波段三大主力：元大證券, 美林, 港商麥格理",
   "divergence_alert": null,
   "scenario": {
-    "id": 2,
-    "type": "bull",
-    "sub_type": "偏多吸籌",
-    "title": "📈 籌碼結構：2. 偏多吸籌／沉澱區（60～69 分）",
-    "desc": "<b>主要加分：</b>中線波段吸籌（+10）— 全體波段分點 20 日買超 373 張（控盤 +0.7%）且庫存站上均線、10/20 日集中度同步偏多。<br><b>其他因子：</b>短線動能持平（0），隔日沖無灌水。",
-    "action": "<b>大資金穩步吸籌、尚未過熱</b>｜中線庫存與集中度逐步往大戶端靠攏。<br><b>轉折觀察：</b>若主力廣度與集中度續擴，有望轉強進入強多共振區（≥70）。",
+    "id": 3,
+    "type": "neutral",
+    "sub_type": "籌碼中性",
+    "title": "⚪ 籌碼結構：3. 籌碼中性／換手觀望（31～59 分）",
+    "desc": "<b>主要加分：</b>中線波段吸籌（+9）— 全體波段分點 20 日買超 402 張（控盤 +0.8%）且庫存站上均線、10/20 日集中度微偏多。<br><b>其他因子：</b>短線動能持平（0），隔日沖無灌水。",
+    "action": "<b>中性偏多、蓄勢待發</b>｜中線波段分點略占上風但短線動能尚未點火。<br><b>轉折觀察：</b>追蹤籌碼分數是否突破做多門檻（≥60）。",
     "badges": [
       {
         "label": "🔥 多週期集中共振",
@@ -34,12 +34,12 @@
         "detail": "全市場 5/10/20 日集中度同步為正（+2.6% / +2.3% / +0.0%）。"
       }
     ],
-    "conviction_score": 60,
+    "conviction_score": 59,
     "score_breakdown": {
       "base": 50,
-      "trend_total": 10,
+      "trend_total": 9,
       "trend_wave": 8,
-      "trend_conc": 3,
+      "trend_conc": 2,
       "trend_tdcc": -1,
       "trend_inst": -1,
       "momentum_total": 0,
@@ -56,7 +56,8 @@
     "sbl_mode": "neutral",
     "few_holding_up": false,
     "is_incomplete": false,
-    "missing_items": []
+    "missing_items": [],
+    "is_locked": true
   },
   "concentrations": {
     "d5": {
@@ -153,6 +154,13 @@
     ],
     "國票-安和": [
       "🏆 贏家"
+    ],
+    "大和國泰": [
+      "🏆 贏家",
+      "🌐 外資"
+    ],
+    "永豐金證券": [
+      "🏆 贏家"
     ]
   },
   "wave_agg_info": {
@@ -183,28 +191,32 @@
       "群益金鼎",
       "中國信託",
       "永豐金-匯立",
-      "國票-安和"
+      "國票-安和",
+      "大和國泰",
+      "永豐金證券"
     ],
-    "broker_count": 27,
-    "net_1d": -88,
-    "net_5d": 430,
-    "net_10d": 563,
-    "net_20d": 373,
-    "net_60d": 1473,
+    "broker_count": 29,
+    "net_1d": -84,
+    "net_5d": 431,
+    "net_10d": 523,
+    "net_20d": 402,
+    "net_60d": 2054,
+    "vol_20d": 52685.0,
     "ctrl_5d_pct": 2.64,
-    "ctrl_20d_pct": 0.71,
-    "ctrl_60d_pct": 1.11,
-    "ctrl_20d_z": -0.68,
-    "cum_now": 8665,
-    "cum_ma20": 8279,
+    "ctrl_20d_pct": 0.76,
+    "ctrl_60d_pct": 1.55,
+    "ctrl_20d_z": -1.02,
+    "cum_now": 8881,
+    "cum_ma20": 8550,
     "cum_above_ma20": true,
-    "period_net": 8665,
+    "cum_diff_20d_pct": 0.6292,
+    "period_net": 8881,
     "period_ctrl_pct": 1.6,
-    "float_20d_pct": 0.28,
-    "cost_20d": 6449.77,
-    "inv_20d": 726,
-    "pnl_20d_pct": -0.93,
-    "status_html": "🔴 區間內波段(20日)全體主力吃貨中（<span style=\"color:#ef5350; font-weight:700;\">+8,665 張</span>）(27家)"
+    "float_20d_pct": 0.3,
+    "cost_20d": 6507.43,
+    "inv_20d": 715,
+    "pnl_20d_pct": -1.8,
+    "status_html": "🔴 區間內波段(20日)全體主力吃貨中（<span style=\"color:#ef5350; font-weight:700;\">+8,881 張</span>）(29家)"
   },
   "wave_broker_names": [
     "元大證券",
@@ -233,7 +245,9 @@
     "群益金鼎",
     "中國信託",
     "永豐金-匯立",
-    "國票-安和"
+    "國票-安和",
+    "大和國泰",
+    "永豐金證券"
   ],
   "top3_names": [
     "元大證券",
@@ -301,7 +315,7 @@
       "churn_ratio": 1.84
     }
   ],
-  "remark_md": "- 💡 備註：追蹤池（31 家分點）本檢視區間買超第一名為 **元大證券**（:red[**+5,363 張**]） ｜ 賣超第一名為 **台灣摩根士丹利**（:green[**-2,013 張**]）",
+  "remark_md": "- 💡 備註：追蹤池（33 家分點）本檢視區間買超第一名為 **元大證券**（:red[**+5,363 張**]） ｜ 賣超第一名為 **台灣摩根士丹利**（:green[**-2,013 張**]）",
   "trust_info": {
     "date": "2026-12-08",
     "is_pending": false,
@@ -326,21 +340,21 @@
     }
   },
   "breadth_info": {
-    "breadth_5d": 53.8,
-    "buy_5d": 14,
+    "breadth_5d": 55.6,
+    "buy_5d": 15,
     "sell_5d": 12,
-    "active_5d": 26,
-    "breadth_1d": 50.0,
-    "buy_1d": 11,
+    "active_5d": 27,
+    "breadth_1d": 52.2,
+    "buy_1d": 12,
     "sell_1d": 11,
-    "active_1d": 22,
+    "active_1d": 23,
     "foreign_breadth_5d": 40.0,
     "foreign_buy_5d": 4,
     "foreign_sell_5d": 6,
     "foreign_active_5d": 10,
     "high_streak": 0,
     "low_streak": 0,
-    "total_wave_brokers": 27,
+    "total_wave_brokers": 29,
     "few_holding_up": false
   },
   "broker_diff_info": null,
@@ -444,6 +458,26 @@
       ]
     },
     {
+      "name": "永豐金證券",
+      "net_1d": 4,
+      "net_5d": 1,
+      "net_10d": -49,
+      "net_20d": -114,
+      "net_60d": 304,
+      "net_ytd": 18,
+      "churn_ratio": 4.99,
+      "flip_rate": 0.41,
+      "is_foreign": false,
+      "is_day_trader": false,
+      "is_winner": true,
+      "win_rate": 66.7,
+      "avg_fwd_ret": 14.42,
+      "buy_signals": 15,
+      "tags": [
+        "🏆 贏家"
+      ]
+    },
+    {
       "name": "台新-營業部",
       "net_1d": 0,
       "net_5d": 0,
@@ -462,26 +496,6 @@
       "tags": [
         "🏆 贏家"
       ]
-    },
-    {
-      "name": "兆豐證券",
-      "net_1d": 3,
-      "net_5d": -73,
-      "net_10d": -158,
-      "net_20d": -278,
-      "net_60d": 10,
-      "net_ytd": 632,
-      "churn_ratio": 136.8,
-      "flip_rate": 0.4,
-      "is_foreign": false,
-      "is_day_trader": false,
-      "is_winner": true,
-      "win_rate": 64.3,
-      "avg_fwd_ret": 16.29,
-      "buy_signals": 14,
-      "tags": [
-        "🏆 贏家"
-      ]
     }
   ],
   "recent_10d_rising": {
@@ -496,7 +510,7 @@
     "美林": 915,
     "港商麥格理": 552,
     "統一": 388,
-    "國泰證券": 273
+    "永豐金證券": 304
   },
   "top_sellers": {
     "國票-安和": -582,
@@ -546,14 +560,14 @@
     "anchor_date": "2026-12-08",
     "entry_date": "2026-12-07",
     "open_ret_pct": 0.3,
-    "thresholds": "60/40/25/45"
+    "thresholds": "L60/40/B50/C1"
   },
-  "score_model_version": "v2.1_dt_trend0_mom6_14",
+  "score_model_version": "v3.0_smooth_long_b50",
   "stock_id": "3443",
   "stock_name": "創意",
   "ticker_suffix": ".TW",
   "issued_lots": 134011.0,
-  "broker_count": 31,
+  "broker_count": 33,
   "tracked_brokers": {
     "元大證券": {
       "bhid": "9800",
@@ -678,6 +692,14 @@
     "國票-安和": {
       "bhid": "7790",
       "b": "003700370039005a"
+    },
+    "大和國泰": {
+      "bhid": "8890",
+      "b": "8890"
+    },
+    "永豐金證券": {
+      "bhid": "9A00",
+      "b": "0039004100300030"
     }
   },
   "daily_market_top5": {
@@ -830,7 +852,7 @@
       "total_holders": 70226
     }
   ],
-  "last_updated": "2026-12-08 21:09",
+  "last_updated": "2026-12-08 22:20",
   "debug_notes": [],
   "github_sync": "✅ 已單次打包同步（全部更新 14 檔）"
 }

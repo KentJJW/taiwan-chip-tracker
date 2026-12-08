@@ -21,17 +21,17 @@
   "status_sub": "近 60 日波段三大主力：美商高盛, 元大證券, 永豐金-匯立",
   "divergence_alert": null,
   "scenario": {
-    "id": 1,
+    "id": 2,
     "type": "bull",
-    "sub_type": "波段強多共振",
-    "title": "🔥 籌碼結構：1. 波段趨勢強多共振（≥70 分）",
-    "desc": "<b>主要加分：</b>中線波段吸籌（+21）— 全體波段分點 20 日買超 4,326 張（控盤 +5.2%）且庫存站上均線、10/20 日集中度同步偏多。<br><b>其他因子：</b>短線動能持平（0），隔日沖無灌水。",
-    "action": "<b>中線波段強力鎖碼</b>｜全體波段分點與集中度主導多頭格局，短線動能溫和跟進。<br><b>轉折觀察：</b>籌碼分數未跌破波段出場線（&lt;40）前皆維持偏多視角。",
+    "sub_type": "偏多吸籌",
+    "title": "📈 籌碼結構：2. 偏多吸籌／沉澱區（60～69 分）",
+    "desc": "<b>主要加分：</b>中線波段吸籌（+19）— 全體波段分點 20 日買超 4,494 張（控盤 +5.4%）且庫存站上均線、10/20 日集中度同步偏多。<br><b>其他因子：</b>短線動能持平（0），隔日沖無灌水。",
+    "action": "<b>大資金穩步吸籌、尚未過熱</b>｜中線庫存與集中度逐步往大戶端靠攏。<br><b>轉折觀察：</b>若主力廣度與集中度續擴，有望轉強進入強多共振區（≥70）。",
     "badges": [
       {
-        "label": "🌊 波段合力強多 (20日 +5.2%)",
+        "label": "🌊 波段合力強多 (20日 +5.4%)",
         "level": "bull",
-        "detail": "全體波段分點近 20 日合計 +4,326 張（控盤 +5.2%），累計庫存站穩 20 日均線上方。"
+        "detail": "全體波段分點近 20 日合計 +4,494 張（控盤 +5.4%），累計庫存站穩 20 日均線上方。"
       },
       {
         "label": "🔥 多週期集中共振",
@@ -39,12 +39,12 @@
         "detail": "全市場 5/10/20 日集中度同步為正（+0.9% / +2.3% / +3.1%）。"
       }
     ],
-    "conviction_score": 71,
+    "conviction_score": 69,
     "score_breakdown": {
       "base": 50,
-      "trend_total": 21,
+      "trend_total": 19,
       "trend_wave": 14,
-      "trend_conc": 6,
+      "trend_conc": 4,
       "trend_tdcc": 1,
       "trend_inst": 1,
       "momentum_total": 0,
@@ -61,7 +61,8 @@
     "sbl_mode": "neutral",
     "few_holding_up": false,
     "is_incomplete": false,
-    "missing_items": []
+    "missing_items": [],
+    "is_locked": true
   },
   "concentrations": {
     "d5": {
@@ -141,6 +142,12 @@
     ],
     "元大-土城永寧": [
       "⚡ 隔日沖"
+    ],
+    "元大-大同": [
+      "🏆 贏家"
+    ],
+    "新光": [
+      "⚡ 隔日沖"
     ]
   },
   "wave_agg_info": {
@@ -174,28 +181,32 @@
       "永豐金-內湖",
       "宏遠證券",
       "摩根大通",
-      "凱基-城中"
+      "凱基-城中",
+      "元大-大同",
+      "永豐金證券"
     ],
-    "broker_count": 30,
-    "net_1d": -58,
-    "net_5d": 317,
-    "net_10d": 2014,
-    "net_20d": 4326,
-    "net_60d": 615,
-    "ctrl_5d_pct": 1.4,
-    "ctrl_20d_pct": 5.19,
-    "ctrl_60d_pct": 0.34,
-    "ctrl_20d_z": 1.26,
-    "cum_now": -5006,
-    "cum_ma20": -6956,
+    "broker_count": 32,
+    "net_1d": -57,
+    "net_5d": 402,
+    "net_10d": 2309,
+    "net_20d": 4494,
+    "net_60d": 782,
+    "vol_20d": 83308.0,
+    "ctrl_5d_pct": 1.77,
+    "ctrl_20d_pct": 5.39,
+    "ctrl_60d_pct": 0.43,
+    "ctrl_20d_z": 1.23,
+    "cum_now": -4966,
+    "cum_ma20": -7055,
     "cum_above_ma20": true,
-    "period_net": -5006,
+    "cum_diff_20d_pct": 2.5078,
+    "period_net": -4966,
     "period_ctrl_pct": -0.9,
-    "float_20d_pct": 5.01,
-    "cost_20d": 4055.52,
-    "inv_20d": 4326,
-    "pnl_20d_pct": 2.33,
-    "status_html": "🟢 區間內波段(20日)全體主力出貨中（<span style=\"color:#26a69a; font-weight:700;\">-5,006 張</span>）(30家)"
+    "float_20d_pct": 5.2,
+    "cost_20d": 4066.59,
+    "inv_20d": 4494,
+    "pnl_20d_pct": 2.05,
+    "status_html": "🟢 區間內波段(20日)全體主力出貨中（<span style=\"color:#26a69a; font-weight:700;\">-4,966 張</span>）(32家)"
   },
   "wave_broker_names": [
     "大和國泰",
@@ -227,7 +238,9 @@
     "永豐金-內湖",
     "宏遠證券",
     "摩根大通",
-    "凱基-城中"
+    "凱基-城中",
+    "元大-大同",
+    "永豐金證券"
   ],
   "top3_names": [
     "美商高盛",
@@ -290,7 +303,7 @@
       "churn_ratio": 2.11
     }
   ],
-  "remark_md": "- 💡 備註：追蹤池（35 家分點）本檢視區間買超第一名為 **港商麥格理**（:red[**+1,505 張**]） ｜ 賣超第一名為 **大和國泰**（:green[**-1,641 張**]）",
+  "remark_md": "- 💡 備註：追蹤池（38 家分點）本檢視區間買超第一名為 **港商麥格理**（:red[**+1,505 張**]） ｜ 賣超第一名為 **大和國泰**（:green[**-1,641 張**]）",
   "trust_info": {
     "date": "2026-12-08",
     "is_pending": false,
@@ -315,21 +328,21 @@
     }
   },
   "breadth_info": {
-    "breadth_5d": 59.3,
-    "buy_5d": 16,
-    "sell_5d": 11,
-    "active_5d": 27,
-    "breadth_1d": 51.9,
-    "buy_1d": 14,
+    "breadth_5d": 58.6,
+    "buy_5d": 17,
+    "sell_5d": 12,
+    "active_5d": 29,
+    "breadth_1d": 53.6,
+    "buy_1d": 15,
     "sell_1d": 13,
-    "active_1d": 27,
+    "active_1d": 28,
     "foreign_breadth_5d": 36.4,
     "foreign_buy_5d": 4,
     "foreign_sell_5d": 7,
     "foreign_active_5d": 11,
     "high_streak": 0,
     "low_streak": 0,
-    "total_wave_brokers": 30,
+    "total_wave_brokers": 32,
     "few_holding_up": false
   },
   "broker_diff_info": null,
@@ -345,7 +358,7 @@
     "short_bal": 25,
     "short_margin_ratio": 0.64,
     "quadrant": 0,
-    "domestic_top_buy_5d": 335
+    "domestic_top_buy_5d": 344
   },
   "sbl_info": {
     "date": "2026-12-08",
@@ -393,6 +406,26 @@
       ]
     },
     {
+      "name": "元大-大同",
+      "net_1d": 0,
+      "net_5d": -6,
+      "net_10d": -11,
+      "net_20d": -115,
+      "net_60d": -6,
+      "net_ytd": -2,
+      "churn_ratio": 54.67,
+      "flip_rate": 0.27,
+      "is_foreign": false,
+      "is_day_trader": false,
+      "is_winner": true,
+      "win_rate": 66.7,
+      "avg_fwd_ret": 16.15,
+      "buy_signals": 3,
+      "tags": [
+        "🏆 贏家"
+      ]
+    },
+    {
       "name": "宏遠證券",
       "net_1d": 2,
       "net_5d": 11,
@@ -415,10 +448,10 @@
   ],
   "recent_10d_rising": {
     "港商麥格理": 518,
+    "永豐金證券": 306,
     "統一": 293,
     "新加坡商瑞銀": 285,
-    "富邦證券": 237,
-    "元大證券": 231
+    "富邦證券": 237
   },
   "top_buyers": {
     "美商高盛": 1076,
@@ -475,14 +508,14 @@
     "anchor_date": "2026-12-08",
     "entry_date": "2026-11-16",
     "open_ret_pct": 3.5,
-    "thresholds": "60/40/25/45"
+    "thresholds": "L60/40/B50/C1"
   },
-  "score_model_version": "v2.1_dt_trend0_mom6_14",
+  "score_model_version": "v3.0_smooth_long_b50",
   "stock_id": "3661",
   "stock_name": "世芯-KY",
   "ticker_suffix": ".TW",
   "issued_lots": 86350.0,
-  "broker_count": 35,
+  "broker_count": 38,
   "tracked_brokers": {
     "港商麥格理": {
       "bhid": "1360",
@@ -623,6 +656,18 @@
     "凱基-城中": {
       "bhid": "9200",
       "b": "9227"
+    },
+    "永豐金證券": {
+      "bhid": "9A00",
+      "b": "0039004100300030"
+    },
+    "元大-大同": {
+      "bhid": "9800",
+      "b": "0039003800390047"
+    },
+    "新光": {
+      "bhid": "8560",
+      "b": "8560"
     }
   },
   "daily_market_top5": {
@@ -753,7 +798,7 @@
       "total_holders": 90185
     }
   ],
-  "last_updated": "2026-12-08 21:12",
+  "last_updated": "2026-12-08 22:20",
   "debug_notes": [],
   "github_sync": "✅ 已單次打包同步（全部更新 14 檔）"
 }

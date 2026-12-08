@@ -28,13 +28,13 @@
     "type": "bear",
     "sub_type": "波段全面發散",
     "title": "🟢 籌碼結構：5. 波段全面發散（中線趨勢重挫 -15｜大戶撤退）",
-    "desc": "<b>主要扣分：</b>中線波段撤離（-15）— 全體波段分點 20 日賣超 11,527 張（控盤 -2.8%）且庫存跌破均線、10/20 日集中度同步轉負、集保大戶增持。<br><b>其他因子：</b>短線動能持平（0），隔日沖無灌水。",
+    "desc": "<b>主要扣分：</b>中線波段撤離（-15）— 全體波段分點 20 日賣超 13,208 張（控盤 -3.2%）且庫存跌破均線、10/20 日集中度同步轉負、集保大戶增持。<br><b>其他因子：</b>短線動能持平（0），隔日沖無灌水。",
     "action": "<b>中線走空、短線暫歇</b>｜總分 35 雖在中性區間，但中線趨勢已達重挫警戒（-15），大戶仍在撤退而非築底。<br><b>轉折觀察：</b>須等波段分點停止倒貨、庫存重返 20 日均線後再看止穩。",
     "badges": [
       {
-        "label": "🌊 波段合力急撤 (20日 -2.8%)",
+        "label": "🌊 波段合力急撤 (20日 -3.2%)",
         "level": "bear",
-        "detail": "全體波段分點近 20 日合計 -11,527 張（控盤 -2.8%），累計庫存跌破 20 日均線向下。"
+        "detail": "全體波段分點近 20 日合計 -13,208 張（控盤 -3.2%），累計庫存跌破 20 日均線向下。"
       },
       {
         "label": "📉 多週期連續發散",
@@ -51,8 +51,8 @@
     "score_breakdown": {
       "base": 50,
       "trend_total": -15,
-      "trend_wave": -12,
-      "trend_conc": -6,
+      "trend_wave": -14,
+      "trend_conc": -4,
       "trend_tdcc": 3,
       "trend_inst": 3,
       "momentum_total": 0,
@@ -61,7 +61,7 @@
       "day_trade": 0,
       "conc_breadth": 0,
       "conc_diff": 0,
-      "wave_trust": -12,
+      "wave_trust": -14,
       "credit_sbl": 0,
       "tdcc": 3
     },
@@ -69,7 +69,8 @@
     "sbl_mode": "neutral",
     "few_holding_up": false,
     "is_incomplete": false,
-    "missing_items": []
+    "missing_items": [],
+    "is_locked": true
   },
   "concentrations": {
     "d5": {
@@ -179,6 +180,9 @@
     ],
     "富邦證券": [
       "⚡ 隔日沖"
+    ],
+    "統一": [
+      "🏆 贏家"
     ]
   },
   "wave_agg_info": {
@@ -212,28 +216,32 @@
       "新光",
       "元大-崇德",
       "凱基-城中",
-      "群益金鼎"
+      "群益金鼎",
+      "華南永昌",
+      "統一"
     ],
-    "broker_count": 30,
-    "net_1d": -1363,
-    "net_5d": 528,
-    "net_10d": -2769,
-    "net_20d": -11527,
-    "net_60d": -64246,
-    "ctrl_5d_pct": 0.55,
-    "ctrl_20d_pct": -2.79,
-    "ctrl_60d_pct": -6.5,
-    "ctrl_20d_z": 0.75,
-    "cum_now": -97042,
-    "cum_ma20": -93812,
+    "broker_count": 32,
+    "net_1d": -1722,
+    "net_5d": -1555,
+    "net_10d": -4188,
+    "net_20d": -13208,
+    "net_60d": -66128,
+    "vol_20d": 413540.0,
+    "ctrl_5d_pct": -1.62,
+    "ctrl_20d_pct": -3.19,
+    "ctrl_60d_pct": -6.69,
+    "ctrl_20d_z": 0.68,
+    "cum_now": -98457,
+    "cum_ma20": -93818,
     "cum_above_ma20": false,
-    "period_net": -97042,
-    "period_ctrl_pct": -3.1,
-    "float_20d_pct": -0.44,
-    "cost_20d": 1201.08,
-    "inv_20d": 528,
-    "pnl_20d_pct": -10.5,
-    "status_html": "🟢 區間內波段(20日)全體主力出貨中（<span style=\"color:#26a69a; font-weight:700;\">-97,042 張</span>）(30家)"
+    "cum_diff_20d_pct": -1.1219,
+    "period_net": -98457,
+    "period_ctrl_pct": -3.2,
+    "float_20d_pct": -0.51,
+    "cost_20d": 0.0,
+    "inv_20d": 0,
+    "pnl_20d_pct": null,
+    "status_html": "🟢 區間內波段(20日)全體主力出貨中（<span style=\"color:#26a69a; font-weight:700;\">-98,457 張</span>）(32家)"
   },
   "wave_broker_names": [
     "永豐金證券",
@@ -265,7 +273,9 @@
     "新光",
     "元大-崇德",
     "凱基-城中",
-    "群益金鼎"
+    "群益金鼎",
+    "華南永昌",
+    "統一"
   ],
   "top3_names": [
     "臺銀",
@@ -330,7 +340,7 @@
       "churn_ratio": 2.31
     }
   ],
-  "remark_md": "- 💡 備註：追蹤池（35 家分點）本檢視區間買超第一名為 **凱基**（:red[**+9,068 張**]） ｜ 賣超第一名為 **台灣摩根士丹利**（:green[**-31,391 張**]）",
+  "remark_md": "- 💡 備註：追蹤池（37 家分點）本檢視區間買超第一名為 **凱基**（:red[**+9,068 張**]） ｜ 賣超第一名為 **台灣摩根士丹利**（:green[**-31,391 張**]）",
   "trust_info": {
     "date": "2026-12-08",
     "is_pending": false,
@@ -355,21 +365,21 @@
     }
   },
   "breadth_info": {
-    "breadth_5d": 46.7,
-    "buy_5d": 14,
-    "sell_5d": 16,
-    "active_5d": 30,
-    "breadth_1d": 37.9,
-    "buy_1d": 11,
-    "sell_1d": 18,
-    "active_1d": 29,
+    "breadth_5d": 46.9,
+    "buy_5d": 15,
+    "sell_5d": 17,
+    "active_5d": 32,
+    "breadth_1d": 38.7,
+    "buy_1d": 12,
+    "sell_1d": 19,
+    "active_1d": 31,
     "foreign_breadth_5d": 45.5,
     "foreign_buy_5d": 5,
     "foreign_sell_5d": 6,
     "foreign_active_5d": 11,
     "high_streak": 0,
     "low_streak": 1,
-    "total_wave_brokers": 30,
+    "total_wave_brokers": 32,
     "few_holding_up": false
   },
   "broker_diff_info": null,
@@ -561,30 +571,30 @@
     "新加坡商瑞銀": -1310,
     "花旗環球": -976,
     "大和國泰": -435,
-    "永豐金證券": -237,
-    "美林": -157
+    "統一": -367,
+    "永豐金證券": -237
   },
   "swing_status": {
     "valid": true,
-    "state": "short",
-    "pos": -1,
+    "state": "neutral",
+    "pos": 0,
     "pending_action": null,
     "has_pending": false,
-    "sidebar_dot": "🟢",
-    "badge_label": "波段持空中 +32.6%",
-    "badge_level": "bear",
-    "next_signal": "持有放空中（10-19進場｜未實現 +32.6%）",
+    "sidebar_dot": "⚪",
+    "badge_label": "波段空手觀望",
+    "badge_level": "info",
+    "next_signal": "空手觀望",
     "anchor_date": "2026-12-08",
-    "entry_date": "2026-10-19",
-    "open_ret_pct": 32.56,
-    "thresholds": "60/40/25/45"
+    "entry_date": "",
+    "open_ret_pct": null,
+    "thresholds": "L60/40/B50/C1"
   },
-  "score_model_version": "v2.1_dt_trend0_mom6_14",
+  "score_model_version": "v3.0_smooth_long_b50",
   "stock_id": "2308",
   "stock_name": "台達電",
   "ticker_suffix": ".TW",
   "issued_lots": 2597543.3,
-  "broker_count": 35,
+  "broker_count": 37,
   "tracked_brokers": {
     "凱基": {
       "bhid": "9200",
@@ -725,6 +735,14 @@
     "群益金鼎": {
       "bhid": "9100",
       "b": "9100"
+    },
+    "華南永昌": {
+      "bhid": "9300",
+      "b": "9300"
+    },
+    "統一": {
+      "bhid": "5850",
+      "b": "5850"
     }
   },
   "daily_market_top5": {
@@ -915,7 +933,7 @@
       "total_holders": 725649
     }
   ],
-  "last_updated": "2026-12-08 21:10",
+  "last_updated": "2026-12-08 22:20",
   "debug_notes": [],
   "github_sync": "✅ 已單次打包同步（全部更新 14 檔）"
 }

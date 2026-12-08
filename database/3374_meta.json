@@ -30,13 +30,13 @@
     "type": "bear",
     "sub_type": "波段全面發散",
     "title": "🟢 籌碼結構：5. 波段全面發散（≤30 分｜大戶撤退）",
-    "desc": "<b>主要扣分：</b>中線波段撤離（-21）— 全體波段分點 20 日賣超 7,751 張（控盤 -2.4%）且庫存跌破均線、10/20 日集中度同步轉負。<br><b>其他因子：</b>短線動能僅微偏空（-1），隔日沖無灌水。",
-    "action": "<b>中短線同步潰散</b>｜波段主力持續撤離且籌碼流向散戶，結構明顯不利多方。<br><b>轉折觀察：</b>須等籌碼分數回升突破空方出場線（&gt;45）與主力止賣。",
+    "desc": "<b>主要扣分：</b>中線波段撤離（-19）— 全體波段分點 20 日賣超 8,306 張（控盤 -2.6%）且庫存跌破均線、10/20 日集中度同步轉負。<br><b>其他因子：</b>短線動能僅微偏空（-1），隔日沖無灌水。",
+    "action": "<b>中短線同步潰散（嚴禁抄底警戒）</b>｜波段主力持續撤離且籌碼流向散戶，結構明顯不利多方。<br><b>轉折觀察：</b>須等主力止賣且籌碼分數回升轉強（&gt;45）後再觀察止穩。",
     "badges": [
       {
-        "label": "🌊 波段合力急撤 (20日 -2.4%)",
+        "label": "🌊 波段合力急撤 (20日 -2.6%)",
         "level": "bear",
-        "detail": "全體波段分點近 20 日合計 -7,751 張（控盤 -2.4%），累計庫存跌破 20 日均線向下。"
+        "detail": "全體波段分點近 20 日合計 -8,306 張（控盤 -2.6%），累計庫存跌破 20 日均線向下。"
       },
       {
         "label": "📉 多週期連續發散",
@@ -44,12 +44,12 @@
         "detail": "全市場 5/10/20 日集中度同步為負（-7.1% / -5.2% / -2.6%）。"
       }
     ],
-    "conviction_score": 28,
+    "conviction_score": 30,
     "score_breakdown": {
       "base": 50,
-      "trend_total": -21,
+      "trend_total": -19,
       "trend_wave": -12,
-      "trend_conc": -8,
+      "trend_conc": -6,
       "trend_tdcc": -1,
       "trend_inst": -1,
       "momentum_total": -1,
@@ -66,7 +66,8 @@
     "sbl_mode": "neutral",
     "few_holding_up": false,
     "is_incomplete": false,
-    "missing_items": []
+    "missing_items": [],
+    "is_locked": true
   },
   "concentrations": {
     "d5": {
@@ -180,6 +181,9 @@
     ],
     "統一-內湖": [
       "⚡ 隔日沖"
+    ],
+    "凱基-信義": [
+      "🏆 贏家"
     ]
   },
   "wave_agg_info": {
@@ -216,28 +220,32 @@
       "元大-豐原站前",
       "統一",
       "兆豐-民生",
-      "華南永昌"
+      "華南永昌",
+      "元大-士林",
+      "凱基-信義"
     ],
-    "broker_count": 33,
-    "net_1d": -66,
-    "net_5d": -2206,
-    "net_10d": -4073,
-    "net_20d": -7751,
-    "net_60d": -12908,
-    "ctrl_5d_pct": -4.07,
-    "ctrl_20d_pct": -2.39,
-    "ctrl_60d_pct": -1.69,
-    "ctrl_20d_z": -0.79,
-    "cum_now": 7305,
-    "cum_ma20": 11351,
+    "broker_count": 35,
+    "net_1d": -96,
+    "net_5d": -1950,
+    "net_10d": -3624,
+    "net_20d": -8306,
+    "net_60d": -12765,
+    "vol_20d": 324717.0,
+    "ctrl_5d_pct": -3.6,
+    "ctrl_20d_pct": -2.56,
+    "ctrl_60d_pct": -1.68,
+    "ctrl_20d_z": -0.84,
+    "cum_now": 8675,
+    "cum_ma20": 12722,
     "cum_above_ma20": false,
-    "period_net": 7305,
+    "cum_diff_20d_pct": -1.2463,
+    "period_net": 8675,
     "period_ctrl_pct": 0.3,
-    "float_20d_pct": -2.86,
+    "float_20d_pct": -3.06,
     "cost_20d": 0.0,
     "inv_20d": 0,
     "pnl_20d_pct": null,
-    "status_html": "🔴 區間內波段(20日)全體主力吃貨中（<span style=\"color:#ef5350; font-weight:700;\">+7,305 張</span>）(33家)"
+    "status_html": "🔴 區間內波段(20日)全體主力吃貨中（<span style=\"color:#ef5350; font-weight:700;\">+8,675 張</span>）(35家)"
   },
   "wave_broker_names": [
     "永豐金-匯立",
@@ -272,7 +280,9 @@
     "元大-豐原站前",
     "統一",
     "兆豐-民生",
-    "華南永昌"
+    "華南永昌",
+    "元大-士林",
+    "凱基-信義"
   ],
   "top3_names": [
     "凱基",
@@ -337,7 +347,7 @@
       "churn_ratio": 3.06
     }
   ],
-  "remark_md": "- 💡 備註：追蹤池（41 家分點）本檢視區間買超第一名為 **凱基-台北**（:red[**+6,750 張**]） ｜ 賣超第一名為 **永豐金-匯立**（:green[**-3,410 張**]）",
+  "remark_md": "- 💡 備註：追蹤池（43 家分點）本檢視區間買超第一名為 **凱基-台北**（:red[**+6,750 張**]） ｜ 賣超第一名為 **永豐金-匯立**（:green[**-3,410 張**]）",
   "trust_info": {
     "date": "2026-12-08",
     "is_pending": false,
@@ -362,21 +372,21 @@
     }
   },
   "breadth_info": {
-    "breadth_5d": 57.1,
-    "buy_5d": 16,
+    "breadth_5d": 60.0,
+    "buy_5d": 18,
     "sell_5d": 12,
-    "active_5d": 28,
-    "breadth_1d": 60.7,
-    "buy_1d": 17,
-    "sell_1d": 11,
-    "active_1d": 28,
+    "active_5d": 30,
+    "breadth_1d": 60.0,
+    "buy_1d": 18,
+    "sell_1d": 12,
+    "active_1d": 30,
     "foreign_breadth_5d": 14.3,
     "foreign_buy_5d": 1,
     "foreign_sell_5d": 6,
     "foreign_active_5d": 7,
     "high_streak": 3,
     "low_streak": 0,
-    "total_wave_brokers": 33,
+    "total_wave_brokers": 35,
     "few_holding_up": false
   },
   "broker_diff_info": null,
@@ -392,7 +402,7 @@
     "short_bal": 128,
     "short_margin_ratio": 0.74,
     "quadrant": 0,
-    "domestic_top_buy_5d": 790
+    "domestic_top_buy_5d": 934
   },
   "sbl_info": {
     "date": "2026-12-08",
@@ -523,9 +533,9 @@
   "recent_10d_rising": {
     "美商高盛": 565,
     "國票-天祥": 342,
+    "凱基-信義": 317,
     "新加坡商瑞銀": 304,
-    "富邦-新竹": 172,
-    "群益金鼎": 160
+    "富邦-新竹": 172
   },
   "top_buyers": {
     "凱基-松山": 6803,
@@ -560,14 +570,14 @@
     "兆豐-新竹": 52,
     "統一": 37,
     "國票-安和": 34,
-    "元大-崇德": 23
+    "元大-士林": 29
   },
   "today_sellers": {
     "永豐金證券": -496,
     "富邦證券": -160,
     "台灣摩根士丹利": -93,
     "港商野村": -92,
-    "摩根大通": -64
+    "元大證券": -64
   },
   "swing_status": {
     "valid": true,
@@ -582,14 +592,14 @@
     "anchor_date": "2026-12-08",
     "entry_date": "",
     "open_ret_pct": null,
-    "thresholds": "60/40/25/45"
+    "thresholds": "L60/40/B50/C1"
   },
-  "score_model_version": "v2.1_dt_trend0_mom6_14",
+  "score_model_version": "v3.0_smooth_long_b50",
   "stock_id": "3374",
   "stock_name": "精材",
   "ticker_suffix": ".TWO",
   "issued_lots": 271364.3,
-  "broker_count": 41,
+  "broker_count": 43,
   "tracked_brokers": {
     "凱基-松山": {
       "bhid": "9200",
@@ -754,6 +764,14 @@
     "華南永昌": {
       "bhid": "9300",
       "b": "9300"
+    },
+    "元大-士林": {
+      "bhid": "9800",
+      "b": "003900380031006a"
+    },
+    "凱基-信義": {
+      "bhid": "9200",
+      "b": "9216"
     }
   },
   "daily_market_top5": {
@@ -944,7 +962,7 @@
       "total_holders": 63878
     }
   ],
-  "last_updated": "2026-12-08 21:09",
+  "last_updated": "2026-12-08 22:19",
   "debug_notes": [],
   "github_sync": "✅ 已單次打包同步（全部更新 14 檔）"
 }

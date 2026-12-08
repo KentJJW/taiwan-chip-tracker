@@ -25,14 +25,14 @@
     "type": "neutral",
     "sub_type": "籌碼中性",
     "title": "⚪ 籌碼結構：3. 籌碼中性／換手觀望（31～59 分）",
-    "desc": "<b>力道溫和：</b>中線趨勢（+3）與短線動能（-1）多空互抵（全體波段分點 20 日偏多承接 -15 張）。<br><b>其他因子：</b>隔日沖無灌水。",
+    "desc": "<b>力道溫和：</b>中線趨勢（+2）與短線動能（-1）多空互抵（全體波段分點 20 日偏多承接 -15 張）。<br><b>其他因子：</b>隔日沖無灌水。",
     "action": "<b>多空平衡、橫向換手</b>｜大資金尚未展現單邊波段傾向。<br><b>轉折觀察：</b>靜待全體波段分點庫存方向表態。",
     "badges": [],
-    "conviction_score": 52,
+    "conviction_score": 51,
     "score_breakdown": {
       "base": 50,
-      "trend_total": 3,
-      "trend_wave": 2,
+      "trend_total": 2,
+      "trend_wave": 1,
       "trend_conc": 0,
       "trend_tdcc": 1,
       "trend_inst": 1,
@@ -42,7 +42,7 @@
       "day_trade": 0,
       "conc_breadth": -1,
       "conc_diff": -1,
-      "wave_trust": 2,
+      "wave_trust": 1,
       "credit_sbl": 0,
       "tdcc": 1
     },
@@ -50,7 +50,8 @@
     "sbl_mode": "neutral",
     "few_holding_up": false,
     "is_incomplete": false,
-    "missing_items": []
+    "missing_items": [],
+    "is_locked": true
   },
   "concentrations": {
     "d5": {
@@ -227,6 +228,7 @@
     "net_10d": 2040,
     "net_20d": -15,
     "net_60d": -11442,
+    "vol_20d": 434003.0,
     "ctrl_5d_pct": -3.68,
     "ctrl_20d_pct": -0.0,
     "ctrl_60d_pct": -0.7,
@@ -234,6 +236,7 @@
     "cum_now": -95709,
     "cum_ma20": -97233,
     "cum_above_ma20": true,
+    "cum_diff_20d_pct": 0.3512,
     "period_net": -95709,
     "period_ctrl_pct": -1.2,
     "float_20d_pct": -0.0,
@@ -585,9 +588,9 @@
     "anchor_date": "2026-12-08",
     "entry_date": "2026-12-04",
     "open_ret_pct": -14.84,
-    "thresholds": "60/40/25/45"
+    "thresholds": "L60/40/B50/C1"
   },
-  "score_model_version": "v2.1_dt_trend0_mom6_14",
+  "score_model_version": "v3.0_smooth_long_b50",
   "stock_id": "4958",
   "stock_name": "臻鼎-KY",
   "ticker_suffix": ".TW",
@@ -939,7 +942,7 @@
       "total_holders": 220418
     }
   ],
-  "last_updated": "2026-12-08 21:09",
+  "last_updated": "2026-12-08 22:19",
   "debug_notes": [],
   "github_sync": "✅ 已單次打包同步（全部更新 14 檔）"
 }

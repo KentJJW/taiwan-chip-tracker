@@ -25,7 +25,7 @@
     "type": "neutral",
     "sub_type": "籌碼中性",
     "title": "⚪ 籌碼結構：3. 籌碼中性／換手觀望（31～59 分）",
-    "desc": "<b>力道溫和：</b>中線趨勢（-3）與短線動能（-2）多空互抵（全體波段分點 20 日溫和調節 -47,076 張、5 日集中度 -8.1%）。<br><b>其他因子：</b>隔日沖無灌水。",
+    "desc": "<b>力道溫和：</b>中線趨勢（-3）與短線動能（-2）多空互抵（全體波段分點 20 日溫和調節 -42,036 張、5 日集中度 -8.1%）。<br><b>其他因子：</b>隔日沖無灌水。",
     "action": "<b>多空平衡、橫向換手</b>｜大資金尚未展現單邊波段傾向。<br><b>轉折觀察：</b>靜待全體波段分點庫存方向表態。",
     "badges": [
       {
@@ -43,8 +43,8 @@
     "score_breakdown": {
       "base": 50,
       "trend_total": -3,
-      "trend_wave": -4,
-      "trend_conc": -3,
+      "trend_wave": -3,
+      "trend_conc": -4,
       "trend_tdcc": 4,
       "trend_inst": 4,
       "momentum_total": -2,
@@ -53,7 +53,7 @@
       "day_trade": 0,
       "conc_breadth": -2,
       "conc_diff": -2,
-      "wave_trust": -4,
+      "wave_trust": -3,
       "credit_sbl": 0,
       "tdcc": 4
     },
@@ -61,7 +61,8 @@
     "sbl_mode": "neutral",
     "few_holding_up": false,
     "is_incomplete": false,
-    "missing_items": []
+    "missing_items": [],
+    "is_locked": true
   },
   "concentrations": {
     "d5": {
@@ -162,6 +163,12 @@
     ],
     "台新": [
       "⚡ 隔日沖"
+    ],
+    "富邦-永康": [
+      "🏆 贏家"
+    ],
+    "華南永昌-南京": [
+      "⚡ 隔日沖"
     ]
   },
   "wave_agg_info": {
@@ -189,28 +196,32 @@
       "統一-城中",
       "永豐金-桃園",
       "永豐金-內湖",
-      "群益金鼎"
+      "群益金鼎",
+      "富邦-永康",
+      "兆豐證券"
     ],
-    "broker_count": 24,
+    "broker_count": 26,
     "net_1d": -11635,
-    "net_5d": -69553,
-    "net_10d": -59376,
-    "net_20d": -47076,
-    "net_60d": 65254,
-    "ctrl_5d_pct": -7.78,
-    "ctrl_20d_pct": -1.05,
-    "ctrl_60d_pct": 0.82,
-    "ctrl_20d_z": -1.36,
-    "cum_now": 41942,
-    "cum_ma20": 120531,
+    "net_5d": -69289,
+    "net_10d": -56874,
+    "net_20d": -42036,
+    "net_60d": 73906,
+    "vol_20d": 4464179.0,
+    "ctrl_5d_pct": -7.75,
+    "ctrl_20d_pct": -0.94,
+    "ctrl_60d_pct": 0.93,
+    "ctrl_20d_z": -1.31,
+    "cum_now": 47698,
+    "cum_ma20": 124643,
     "cum_above_ma20": false,
-    "period_net": 41942,
+    "cum_diff_20d_pct": -1.7236,
+    "period_net": 47698,
     "period_ctrl_pct": 0.2,
-    "float_20d_pct": -1.62,
+    "float_20d_pct": -1.45,
     "cost_20d": 62.9,
-    "inv_20d": 7598,
+    "inv_20d": 8043,
     "pnl_20d_pct": -7.15,
-    "status_html": "🔴 區間內波段(20日)全體主力吃貨中（<span style=\"color:#ef5350; font-weight:700;\">+41,942 張</span>）(24家)"
+    "status_html": "🔴 區間內波段(20日)全體主力吃貨中（<span style=\"color:#ef5350; font-weight:700;\">+47,698 張</span>）(26家)"
   },
   "wave_broker_names": [
     "華南永昌-忠孝",
@@ -236,7 +247,9 @@
     "統一-城中",
     "永豐金-桃園",
     "永豐金-內湖",
-    "群益金鼎"
+    "群益金鼎",
+    "富邦-永康",
+    "兆豐證券"
   ],
   "top3_names": [
     "台灣摩根士丹利",
@@ -305,7 +318,7 @@
       "churn_ratio": 7.4
     }
   ],
-  "remark_md": "- 💡 備註：追蹤池（34 家分點）本檢視區間買超第一名為 **摩根大通**（:red[**+42,767 張**]） ｜ 賣超第一名為 **華南永昌-忠孝**（:green[**-123,010 張**]）",
+  "remark_md": "- 💡 備註：追蹤池（37 家分點）本檢視區間買超第一名為 **摩根大通**（:red[**+42,767 張**]） ｜ 賣超第一名為 **華南永昌-忠孝**（:green[**-123,010 張**]）",
   "trust_info": {
     "date": "2026-12-08",
     "is_pending": false,
@@ -330,21 +343,21 @@
     }
   },
   "breadth_info": {
-    "breadth_5d": 65.2,
-    "buy_5d": 15,
+    "breadth_5d": 68.0,
+    "buy_5d": 17,
     "sell_5d": 8,
-    "active_5d": 23,
-    "breadth_1d": 45.5,
-    "buy_1d": 10,
-    "sell_1d": 12,
-    "active_1d": 22,
+    "active_5d": 25,
+    "breadth_1d": 45.8,
+    "buy_1d": 11,
+    "sell_1d": 13,
+    "active_1d": 24,
     "foreign_breadth_5d": 50.0,
     "foreign_buy_5d": 3,
     "foreign_sell_5d": 3,
     "foreign_active_5d": 6,
     "high_streak": 0,
     "low_streak": 0,
-    "total_wave_brokers": 24,
+    "total_wave_brokers": 26,
     "few_holding_up": false
   },
   "broker_diff_info": null,
@@ -402,6 +415,26 @@
       "win_rate": 100.0,
       "avg_fwd_ret": 13.51,
       "buy_signals": 3,
+      "tags": [
+        "🏆 贏家"
+      ]
+    },
+    {
+      "name": "富邦-永康",
+      "net_1d": -1,
+      "net_5d": 182,
+      "net_10d": 1260,
+      "net_20d": 2742,
+      "net_60d": 2586,
+      "net_ytd": 2409,
+      "churn_ratio": 1.55,
+      "flip_rate": 0.5,
+      "is_foreign": false,
+      "is_day_trader": false,
+      "is_winner": true,
+      "win_rate": 75.0,
+      "avg_fwd_ret": 14.4,
+      "buy_signals": 8,
       "tags": [
         "🏆 贏家"
       ]
@@ -466,27 +499,6 @@
       "tags": [
         "🏆 贏家"
       ]
-    },
-    {
-      "name": "港商野村",
-      "net_1d": -1465,
-      "net_5d": -13164,
-      "net_10d": -5901,
-      "net_20d": -24476,
-      "net_60d": 4475,
-      "net_ytd": 2172,
-      "churn_ratio": 35.54,
-      "flip_rate": 0.36,
-      "is_foreign": true,
-      "is_day_trader": false,
-      "is_winner": true,
-      "win_rate": 70.0,
-      "avg_fwd_ret": 5.31,
-      "buy_signals": 10,
-      "tags": [
-        "🏆 贏家",
-        "🌐 外資"
-      ]
     }
   ],
   "recent_10d_rising": {
@@ -545,20 +557,20 @@
     "pending_action": null,
     "has_pending": false,
     "sidebar_dot": "🔴",
-    "badge_label": "波段持多中 -9.1%",
+    "badge_label": "波段持多中 -11.8%",
     "badge_level": "bull",
-    "next_signal": "持有做多中（12-07進場｜未實現 -9.1%）",
+    "next_signal": "持有做多中（10-08進場｜未實現 -11.8%）",
     "anchor_date": "2026-12-08",
-    "entry_date": "2026-12-07",
-    "open_ret_pct": -9.14,
-    "thresholds": "60/40/25/45"
+    "entry_date": "2026-10-08",
+    "open_ret_pct": -11.77,
+    "thresholds": "L60/40/B50/C1"
   },
-  "score_model_version": "v2.1_dt_trend0_mom6_14",
+  "score_model_version": "v3.0_smooth_long_b50",
   "stock_id": "1802",
   "stock_name": "台玻",
   "ticker_suffix": ".TW",
   "issued_lots": 2908061.0,
-  "broker_count": 34,
+  "broker_count": 37,
   "tracked_brokers": {
     "美商高盛": {
       "bhid": "1480",
@@ -695,6 +707,18 @@
     "台新": {
       "bhid": "9B00",
       "b": "0039004200300030"
+    },
+    "富邦-永康": {
+      "bhid": "9600",
+      "b": "003900360031005a"
+    },
+    "兆豐證券": {
+      "bhid": "7000",
+      "b": "7000"
+    },
+    "華南永昌-南京": {
+      "bhid": "9300",
+      "b": "9326"
     }
   },
   "daily_market_top5": {
@@ -847,7 +871,7 @@
       "total_holders": 169602
     }
   ],
-  "last_updated": "2026-12-08 21:10",
+  "last_updated": "2026-12-08 22:20",
   "debug_notes": [],
   "github_sync": "✅ 已單次打包同步（全部更新 14 檔）"
 }

@@ -28,7 +28,7 @@
     "type": "neutral",
     "sub_type": "籌碼中性",
     "title": "⚪ 籌碼結構：3. 籌碼中性／換手觀望（31～59 分）",
-    "desc": "<b>力道溫和：</b>中線趨勢（-4）與短線動能（-1）多空互抵（全體波段分點 20 日偏多承接 +1,859 張）。<br><b>其他因子：</b>隔日沖無灌水。",
+    "desc": "<b>力道溫和：</b>中線趨勢（-5）與短線動能（-1）多空互抵（10/20 日集中度微偏空）。<br><b>其他因子：</b>隔日沖無灌水。",
     "action": "<b>中性偏弱、整理觀望</b>｜多空力道大致平衡但中線波段略偏調節。<br><b>轉折觀察：</b>靜待全體波段分點重新轉買表態。",
     "badges": [
       {
@@ -42,12 +42,12 @@
         "detail": "千張大戶比率單週顯著下滑且股東人數增加，歸戶籌碼明顯發散。"
       }
     ],
-    "conviction_score": 45,
+    "conviction_score": 44,
     "score_breakdown": {
       "base": 50,
-      "trend_total": -4,
-      "trend_wave": 2,
-      "trend_conc": -2,
+      "trend_total": -5,
+      "trend_wave": 0,
+      "trend_conc": -1,
       "trend_tdcc": -4,
       "trend_inst": -4,
       "momentum_total": -1,
@@ -56,7 +56,7 @@
       "day_trade": 0,
       "conc_breadth": -1,
       "conc_diff": -1,
-      "wave_trust": 2,
+      "wave_trust": 0,
       "credit_sbl": 0,
       "tdcc": -4
     },
@@ -64,7 +64,8 @@
     "sbl_mode": "neutral",
     "few_holding_up": false,
     "is_incomplete": false,
-    "missing_items": []
+    "missing_items": [],
+    "is_locked": true
   },
   "concentrations": {
     "d5": {
@@ -170,6 +171,12 @@
     ],
     "法銀巴黎": [
       "🌐 外資"
+    ],
+    "國泰-館前": [
+      "🏆 贏家"
+    ],
+    "凱基-城中": [
+      "⚡ 隔日沖"
     ]
   },
   "wave_agg_info": {
@@ -208,28 +215,31 @@
       "港商野村",
       "永全-南崁",
       "致和證券",
-      "法銀巴黎"
+      "法銀巴黎",
+      "國泰-館前"
     ],
-    "broker_count": 35,
-    "net_1d": 71,
-    "net_5d": 1014,
-    "net_10d": 1221,
-    "net_20d": 1859,
-    "net_60d": -35966,
-    "ctrl_5d_pct": 2.18,
-    "ctrl_20d_pct": 1.05,
-    "ctrl_60d_pct": -5.13,
-    "ctrl_20d_z": 1.55,
-    "cum_now": -19482,
-    "cum_ma20": -19568,
-    "cum_above_ma20": true,
-    "period_net": -19482,
+    "broker_count": 36,
+    "net_1d": 72,
+    "net_5d": 1035,
+    "net_10d": 1217,
+    "net_20d": 1947,
+    "net_60d": -35492,
+    "vol_20d": 177672.0,
+    "ctrl_5d_pct": 2.22,
+    "ctrl_20d_pct": 1.1,
+    "ctrl_60d_pct": -5.06,
+    "ctrl_20d_z": 1.56,
+    "cum_now": -19190,
+    "cum_ma20": -19302,
+    "cum_above_ma20": null,
+    "cum_diff_20d_pct": 0.0628,
+    "period_net": -19190,
     "period_ctrl_pct": -1.0,
-    "float_20d_pct": 0.35,
-    "cost_20d": 581.72,
+    "float_20d_pct": 0.37,
+    "cost_20d": 581.67,
     "inv_20d": 2310,
-    "pnl_20d_pct": -7.0,
-    "status_html": "🟢 區間內波段(20日)全體主力出貨中（<span style=\"color:#26a69a; font-weight:700;\">-19,482 張</span>）(35家)"
+    "pnl_20d_pct": -6.99,
+    "status_html": "🟢 區間內波段(20日)全體主力出貨中（<span style=\"color:#26a69a; font-weight:700;\">-19,190 張</span>）(36家)"
   },
   "wave_broker_names": [
     "美商高盛",
@@ -266,7 +276,8 @@
     "港商野村",
     "永全-南崁",
     "致和證券",
-    "法銀巴黎"
+    "法銀巴黎",
+    "國泰-館前"
   ],
   "top3_names": [
     "新加坡商瑞銀",
@@ -333,7 +344,7 @@
       "churn_ratio": 1.86
     }
   ],
-  "remark_md": "- 💡 備註：追蹤池（42 家分點）本檢視區間買超第一名為 **美商高盛**（:red[**+6,865 張**]） ｜ 賣超第一名為 **港商麥格理**（:green[**-10,932 張**]）",
+  "remark_md": "- 💡 備註：追蹤池（44 家分點）本檢視區間買超第一名為 **美商高盛**（:red[**+6,865 張**]） ｜ 賣超第一名為 **港商麥格理**（:green[**-10,932 張**]）",
   "trust_info": {
     "date": "2026-12-08",
     "is_pending": false,
@@ -358,21 +369,21 @@
     }
   },
   "breadth_info": {
-    "breadth_5d": 57.6,
-    "buy_5d": 19,
+    "breadth_5d": 58.8,
+    "buy_5d": 20,
     "sell_5d": 14,
-    "active_5d": 33,
-    "breadth_1d": 38.5,
-    "buy_1d": 10,
+    "active_5d": 34,
+    "breadth_1d": 40.7,
+    "buy_1d": 11,
     "sell_1d": 16,
-    "active_1d": 26,
+    "active_1d": 27,
     "foreign_breadth_5d": 20.0,
     "foreign_buy_5d": 2,
     "foreign_sell_5d": 8,
     "foreign_active_5d": 10,
     "high_streak": 0,
-    "low_streak": 1,
-    "total_wave_brokers": 35,
+    "low_streak": 0,
+    "total_wave_brokers": 36,
     "few_holding_up": false
   },
   "broker_diff_info": null,
@@ -568,25 +579,25 @@
   },
   "swing_status": {
     "valid": true,
-    "state": "short",
-    "pos": -1,
+    "state": "neutral",
+    "pos": 0,
     "pending_action": null,
     "has_pending": false,
-    "sidebar_dot": "🟢",
-    "badge_label": "波段持空中 +38.1%",
-    "badge_level": "bear",
-    "next_signal": "持有放空中（08-06進場｜未實現 +38.1%）",
+    "sidebar_dot": "⚪",
+    "badge_label": "波段空手觀望",
+    "badge_level": "info",
+    "next_signal": "空手觀望",
     "anchor_date": "2026-12-08",
-    "entry_date": "2026-08-06",
-    "open_ret_pct": 38.06,
-    "thresholds": "60/40/25/45"
+    "entry_date": "",
+    "open_ret_pct": null,
+    "thresholds": "L60/40/B50/C1"
   },
-  "score_model_version": "v2.1_dt_trend0_mom6_14",
+  "score_model_version": "v3.0_smooth_long_b50",
   "stock_id": "6488",
   "stock_name": "環球晶",
   "ticker_suffix": ".TWO",
   "issued_lots": 528113.72,
-  "broker_count": 42,
+  "broker_count": 44,
   "tracked_brokers": {
     "美商高盛": {
       "bhid": "1480",
@@ -755,6 +766,14 @@
     "法銀巴黎": {
       "bhid": "8900",
       "b": "8900"
+    },
+    "國泰-館前": {
+      "bhid": "8880",
+      "b": "0038003800380041"
+    },
+    "凱基-城中": {
+      "bhid": "9200",
+      "b": "9227"
     }
   },
   "daily_market_top5": {
@@ -945,7 +964,7 @@
       "total_holders": 179031
     }
   ],
-  "last_updated": "2026-12-08 21:08",
+  "last_updated": "2026-12-08 22:19",
   "debug_notes": [],
   "github_sync": "✅ 已單次打包同步（全部更新 14 檔）"
 }

@@ -25,7 +25,7 @@
     "type": "neutral",
     "sub_type": "籌碼中性",
     "title": "⚪ 籌碼結構：3. 籌碼中性／換手觀望（31～59 分）",
-    "desc": "<b>力道溫和：</b>中線趨勢（+1）與短線動能（0）多空互抵（全體波段分點 20 日偏多承接 +385 張）。<br><b>其他因子：</b>隔日沖無灌水。",
+    "desc": "<b>力道溫和：</b>中線趨勢（0）與短線動能（0）多空互抵（全體波段分點 20 日偏多承接 +72 張）。<br><b>其他因子：</b>隔日沖無灌水。",
     "action": "<b>多空平衡、橫向換手</b>｜大資金尚未展現單邊波段傾向。<br><b>轉折觀察：</b>靜待全體波段分點庫存方向表態。",
     "badges": [
       {
@@ -34,12 +34,12 @@
         "detail": "全市場 5/10/20 日集中度同步為負（-3.0% / -0.3% / -1.3%）。"
       }
     ],
-    "conviction_score": 51,
+    "conviction_score": 50,
     "score_breakdown": {
       "base": 50,
-      "trend_total": 1,
-      "trend_wave": 4,
-      "trend_conc": -2,
+      "trend_total": 0,
+      "trend_wave": 2,
+      "trend_conc": -1,
       "trend_tdcc": -1,
       "trend_inst": -1,
       "momentum_total": 0,
@@ -48,7 +48,7 @@
       "day_trade": 0,
       "conc_breadth": 0,
       "conc_diff": 0,
-      "wave_trust": 4,
+      "wave_trust": 2,
       "credit_sbl": 0,
       "tdcc": -1
     },
@@ -56,7 +56,8 @@
     "sbl_mode": "neutral",
     "few_holding_up": false,
     "is_incomplete": false,
-    "missing_items": []
+    "missing_items": [],
+    "is_locked": true
   },
   "concentrations": {
     "d5": {
@@ -152,6 +153,9 @@
     ],
     "國票證券": [
       "🏆 贏家"
+    ],
+    "富邦-永和": [
+      "🏆 贏家"
     ]
   },
   "wave_agg_info": {
@@ -189,28 +193,33 @@
       "大昌-新店",
       "凱基-台中",
       "國票證券",
-      "富邦-南屯"
+      "富邦-南屯",
+      "富邦-永和",
+      "玉山證券",
+      "群益金鼎"
     ],
-    "broker_count": 34,
-    "net_1d": -19,
-    "net_5d": 12,
-    "net_10d": 2265,
-    "net_20d": 385,
-    "net_60d": -2750,
-    "ctrl_5d_pct": 0.05,
-    "ctrl_20d_pct": 0.32,
-    "ctrl_60d_pct": -0.67,
-    "ctrl_20d_z": 0.23,
-    "cum_now": 15704,
-    "cum_ma20": 14742,
+    "broker_count": 37,
+    "net_1d": -40,
+    "net_5d": 30,
+    "net_10d": 2315,
+    "net_20d": 72,
+    "net_60d": -2005,
+    "vol_20d": 120534.0,
+    "ctrl_5d_pct": 0.11,
+    "ctrl_20d_pct": 0.06,
+    "ctrl_60d_pct": -0.49,
+    "ctrl_20d_z": -0.06,
+    "cum_now": 15923,
+    "cum_ma20": 15137,
     "cum_above_ma20": true,
-    "period_net": 15704,
-    "period_ctrl_pct": 1.9,
-    "float_20d_pct": 0.33,
-    "cost_20d": 754.94,
-    "inv_20d": 2265,
-    "pnl_20d_pct": -8.34,
-    "status_html": "🔴 區間內波段(20日)全體主力吃貨中（<span style=\"color:#ef5350; font-weight:700;\">+15,704 張</span>）(34家)"
+    "cum_diff_20d_pct": 0.6519,
+    "period_net": 15923,
+    "period_ctrl_pct": 2.0,
+    "float_20d_pct": 0.06,
+    "cost_20d": 754.54,
+    "inv_20d": 2315,
+    "pnl_20d_pct": -8.29,
+    "status_html": "🔴 區間內波段(20日)全體主力吃貨中（<span style=\"color:#ef5350; font-weight:700;\">+15,923 張</span>）(37家)"
   },
   "wave_broker_names": [
     "宏遠證券",
@@ -246,7 +255,10 @@
     "大昌-新店",
     "凱基-台中",
     "國票證券",
-    "富邦-南屯"
+    "富邦-南屯",
+    "富邦-永和",
+    "玉山證券",
+    "群益金鼎"
   ],
   "top3_names": [
     "富邦證券",
@@ -310,7 +322,7 @@
       "churn_ratio": 9.16
     }
   ],
-  "remark_md": "- 💡 備註：追蹤池（42 家分點）本檢視區間買超第一名為 **美林**（:red[**+3,345 張**]） ｜ 賣超第一名為 **元大證券**（:green[**-1,801 張**]）",
+  "remark_md": "- 💡 備註：追蹤池（45 家分點）本檢視區間買超第一名為 **美林**（:red[**+3,345 張**]） ｜ 賣超第一名為 **元大證券**（:green[**-1,801 張**]）",
   "trust_info": {
     "date": "2026-12-08",
     "is_pending": false,
@@ -335,21 +347,21 @@
     }
   },
   "breadth_info": {
-    "breadth_5d": 58.8,
-    "buy_5d": 20,
+    "breadth_5d": 62.2,
+    "buy_5d": 23,
     "sell_5d": 14,
-    "active_5d": 34,
-    "breadth_1d": 71.4,
-    "buy_1d": 15,
-    "sell_1d": 6,
-    "active_1d": 21,
+    "active_5d": 37,
+    "breadth_1d": 66.7,
+    "buy_1d": 16,
+    "sell_1d": 8,
+    "active_1d": 24,
     "foreign_breadth_5d": 33.3,
     "foreign_buy_5d": 3,
     "foreign_sell_5d": 6,
     "foreign_active_5d": 9,
     "high_streak": 4,
     "low_streak": 0,
-    "total_wave_brokers": 34,
+    "total_wave_brokers": 37,
     "few_holding_up": false
   },
   "broker_diff_info": null,
@@ -474,24 +486,23 @@
       ]
     },
     {
-      "name": "港商野村",
-      "net_1d": 40,
-      "net_5d": -69,
-      "net_10d": 323,
-      "net_20d": -230,
-      "net_60d": -1238,
-      "net_ytd": 663,
-      "churn_ratio": 4.37,
-      "flip_rate": 0.47,
-      "is_foreign": true,
+      "name": "富邦-永和",
+      "net_1d": 2,
+      "net_5d": 14,
+      "net_10d": 54,
+      "net_20d": 112,
+      "net_60d": 122,
+      "net_ytd": 30,
+      "churn_ratio": 3.15,
+      "flip_rate": 0.41,
+      "is_foreign": false,
       "is_day_trader": false,
       "is_winner": true,
       "win_rate": 66.7,
-      "avg_fwd_ret": 12.5,
-      "buy_signals": 12,
+      "avg_fwd_ret": 22.11,
+      "buy_signals": 3,
       "tags": [
-        "🏆 贏家",
-        "🌐 外資"
+        "🏆 贏家"
       ]
     }
   ],
@@ -546,25 +557,25 @@
   },
   "swing_status": {
     "valid": true,
-    "state": "neutral",
-    "pos": 0,
+    "state": "long",
+    "pos": 1,
     "pending_action": null,
     "has_pending": false,
-    "sidebar_dot": "⚪",
-    "badge_label": "波段空手觀望",
-    "badge_level": "info",
-    "next_signal": "空手觀望",
+    "sidebar_dot": "🔴",
+    "badge_label": "波段持多中 -44.9%",
+    "badge_level": "bull",
+    "next_signal": "持有做多中（10-28進場｜未實現 -44.9%）",
     "anchor_date": "2026-12-08",
-    "entry_date": "",
-    "open_ret_pct": null,
-    "thresholds": "60/40/25/45"
+    "entry_date": "2026-10-28",
+    "open_ret_pct": -44.89,
+    "thresholds": "L60/40/B50/C1"
   },
-  "score_model_version": "v2.1_dt_trend0_mom6_14",
+  "score_model_version": "v3.0_smooth_long_b50",
   "stock_id": "3406",
   "stock_name": "玉晶光",
   "ticker_suffix": ".TW",
   "issued_lots": 118277.5,
-  "broker_count": 42,
+  "broker_count": 45,
   "tracked_brokers": {
     "美林": {
       "bhid": "1440",
@@ -733,6 +744,18 @@
     "富邦-南屯": {
       "bhid": "9600",
       "b": "9666"
+    },
+    "富邦-永和": {
+      "bhid": "9600",
+      "b": "9654"
+    },
+    "玉山證券": {
+      "bhid": "8840",
+      "b": "8840"
+    },
+    "群益金鼎": {
+      "bhid": "9100",
+      "b": "9100"
     }
   },
   "daily_market_top5": {
@@ -923,7 +946,7 @@
       "total_holders": 36353
     }
   ],
-  "last_updated": "2026-12-08 21:08",
+  "last_updated": "2026-12-08 22:19",
   "debug_notes": [],
   "github_sync": "✅ 已單次打包同步（全部更新 14 檔）"
 }
