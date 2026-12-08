@@ -1324,6 +1324,7 @@ def _try_evaluate_saved_exact_date(
             tdcc_history=tdcc_h,
             issued_lots=issued_l,
             enable_zscore=False,
+            use_locked_score=False,
         )
 
         sc_obj = res.get("scenario") or {}
@@ -1340,6 +1341,7 @@ def _try_evaluate_saved_exact_date(
                 df_aux_full=df_a_s.tail(75).reset_index(drop=True) if df_a_s is not None else None,
                 tdcc_history=tdcc_h,
                 issued_lots=issued_l,
+                use_locked=False,
             )
         except Exception:
             df_h = None
@@ -1383,14 +1385,14 @@ def _evaluate_candidate_strict_today(
     start_dt = str(df_p["date"].iloc[0])
     end_dt = target_date
 
-    brokers_60, ok_mirror, _ = fetch_top_brokers(session, code, start_dt, end_dt, mirror, limit=24)
+    brokers_60, ok_mirror, _ = fetch_top_brokers(session, code, start_dt, end_dt, mirror, limit=12, symmetric=True)
     if not brokers_60:
-        brokers_60, ok_mirror, _ = fetch_top_brokers(session, code, start_dt, end_dt, backup_mirror, limit=24)
+        brokers_60, ok_mirror, _ = fetch_top_brokers(session, code, start_dt, end_dt, backup_mirror, limit=12, symmetric=True)
     active_mirror = ok_mirror or mirror
     b_map = {b["name"]: b for b in brokers_60}
 
     recent_20_start = str(df_p.tail(20)["date"].iloc[0])
-    brokers_20, ok_m2, _ = fetch_top_brokers(session, code, recent_20_start, end_dt, active_mirror, limit=10)
+    brokers_20, ok_m2, _ = fetch_top_brokers(session, code, recent_20_start, end_dt, active_mirror, limit=5, symmetric=True)
     if ok_m2:
         active_mirror = ok_m2
     for b in brokers_20:
@@ -1460,6 +1462,7 @@ def _evaluate_candidate_strict_today(
         tdcc_history=tdcc_init,
         issued_lots=0.0,
         enable_zscore=False,
+        use_locked_score=False,
     )
 
     sc_obj = res.get("scenario") or {}
@@ -1480,6 +1483,7 @@ def _evaluate_candidate_strict_today(
             df_aux_full=df_aux_hist,
             tdcc_history=tdcc_init,
             issued_lots=0.0,
+            use_locked=False,
         )
     except Exception:
         df_h = None
@@ -1702,7 +1706,7 @@ def run_market_top10_scan(
     progress_cb=None,
 ) -> dict:
     """
-    純市場兩階段漏斗雙榜掃描（保留最近 20 個交易日歷史）：
+    純市場兩階段漏斗雙榜掃描（保留最近 60 個交易日歷史）：
     - 一次掃描同時產出「🚀 起漲轉折 Top 10（breakout_top10）」與「🔥 強勢鎖碼 Top 10（top10）」
     - 自動鎖定上市與上櫃最新共同交易日 (target_date)，支援週末／隔日補掃前一交易日
     - 若上市與上櫃最新日期尚未同步，或該交易日籌碼尚未完整公布，回傳 status='no_today_data' 不覆蓋歷史
@@ -2027,6 +2031,7 @@ def run_market_top10_scan(
                 tdcc_history=tdcc_hist,
                 issued_lots=0.0,
                 enable_zscore=False,
+                use_locked_score=False,
             )
             sc_ref = res_ref.get("scenario") or {}
             if sc_ref.get("is_incomplete") or sc_ref.get("conviction_score") is None:
@@ -2111,7 +2116,7 @@ def run_market_top10_scan(
         "breakout_top10": breakout_list,
     }
 
-    # --- 7. 寫入 20 日滾動歷史檔案（並自動更新歷史榜單「後 5 日最高價」，滿 5 日鎖定） ---
+    # --- 7. 寫入 60 日滾動歷史檔案（並自動更新歷史榜單「後 5 日最高價」，滿 5 日鎖定） ---
     store = load_market_top10()
     history = dict(store.get("history") or {})
     history[target_date] = day_record
