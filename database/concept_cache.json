@@ -1,4 +1,14 @@
 {
+  "1309": {
+    "name": "台達化",
+    "tags": [
+      "塑化原料",
+      "EPS塑膠"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-08"
+  },
   "1326": {
     "name": "台化",
     "tags": [
@@ -28,6 +38,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-07"
+  },
+  "1536": {
+    "name": "和大",
+    "tags": [
+      "汽車傳動組件",
+      "特斯拉供應鏈"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-08"
   },
   "2027": {
     "name": "大成鋼",
@@ -417,11 +437,12 @@
   "6190": {
     "name": "萬泰科",
     "tags": [
-      "低軌衛星"
+      "網路傳輸線",
+      "低軌衛星線材"
     ],
     "industry": "",
-    "source": "moneydj",
-    "updated_at": "2026-12-04"
+    "source": "gemini",
+    "updated_at": "2026-12-08"
   },
   "6223": {
     "name": "旺矽",
