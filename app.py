@@ -1023,6 +1023,21 @@ def show_market_top10_dialog(saved_list: list):
     has_breakout_field = "breakout_top10" in data
     breakout_top10 = data.get("breakout_top10") or []
     strong_top10 = data.get("top10") or []
+    brk_rank_map = {
+        str(it.get("code", "")).strip(): (i, int(it.get("breakout_score", 0) or 0))
+        for i, it in enumerate(breakout_top10, 1)
+        if it.get("code")
+    }
+    str_rank_map = {
+        str(it.get("code", "")).strip(): i
+        for i, it in enumerate(strong_top10, 1)
+        if it.get("code")
+    }
+    dual_board_map: dict[str, dict] = {
+        c_code: {"brk_rank": b_rank, "str_rank": str_rank_map[c_code], "brk_score": b_sc_val}
+        for c_code, (b_rank, b_sc_val) in brk_rank_map.items()
+        if c_code in str_rank_map and b_sc_val >= 65
+    }
     concept_cache = load_concept_cache()
     saved_set = set(saved_list or [])
     dates_up_to_view = [d for d in sorted(history.keys()) if d <= view_date]
@@ -1218,6 +1233,18 @@ def show_market_top10_dialog(saved_list: list):
             p_col = "#ef5350" if pct > 0 else ("#26a69a" if pct < 0 else "#cbd5e1")
             post5_html = _fmt_post5_cell(item)
 
+            dual_info = dual_board_map.get(str(code).strip())
+            if dual_info:
+                dual_tip = html.escape(
+                    f"雙榜共振：起漲轉折 #{dual_info['brk_rank']}（起漲分 {dual_info['brk_score']}）＋ 強勢鎖碼 #{dual_info['str_rank']}"
+                )
+                dual_mark = (
+                    f' <span title="{dual_tip}" style="cursor:help; font-size:0.68rem; font-weight:700; '
+                    f'padding:1px 5px; border-radius:4px; background:rgba(245,158,11,0.22); '
+                    f'color:#fde68a; border:1px solid rgba(245,158,11,0.55); white-space:nowrap;">🔥雙榜</span>'
+                )
+            else:
+                dual_mark = ""
             saved_mark = ' <span style="font-size:0.68rem; padding:1px 5px; border-radius:4px; background:rgba(56,189,248,0.18); color:#7dd3fc;">已追蹤</span>' if code in saved_set else ""
             wantgoo_url = f"https://www.wantgoo.com/stock/{code}/technical-chart"
             stock_link_html = (
@@ -1260,7 +1287,7 @@ def show_market_top10_dialog(saved_list: list):
                 rows_html.append(
                     f'<tr>'
                     f'  <td style="color:#fbbf24; font-weight:800;">#{idx}</td>'
-                    f'  <td style="text-align:left;">{stock_link_html}{saved_mark}</td>'
+                    f'  <td style="text-align:left;">{stock_link_html}{dual_mark}{saved_mark}</td>'
                     f'  <td style="text-align:right; color:{b_col}; font-weight:800; font-size:0.96rem;"><span title="{b_tip}" style="cursor:help; border-bottom:1px dotted rgba(251,191,36,0.5);">{b_sc}</span></td>'
                     f'  <td style="text-align:right; color:{s_col}; font-weight:800;"><span title="{score_tip}" style="cursor:help;">{score}</span>{delta_seg}</td>'
                     f'  <td style="text-align:left;">{b_tag_html}</td>'
@@ -1284,7 +1311,7 @@ def show_market_top10_dialog(saved_list: list):
                 rows_html.append(
                     f'<tr>'
                     f'  <td style="color:#fbbf24; font-weight:800;">#{idx}</td>'
-                    f'  <td style="text-align:left;">{stock_link_html}{saved_mark}</td>'
+                    f'  <td style="text-align:left;">{stock_link_html}{dual_mark}{saved_mark}</td>'
                     f'  <td style="text-align:center;">{hit_badge}</td>'
                     f'  <td style="text-align:right; color:{s_col}; font-weight:800; font-size:0.95rem;"><span title="{score_tip}" style="cursor:help; border-bottom:1px dotted rgba(148,163,184,0.45);">{score}</span></td>'
                     f'  <td style="text-align:left;">{concept_html}</td>'
