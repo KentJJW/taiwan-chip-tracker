@@ -3301,31 +3301,30 @@ if target_stock:
             if len(s_cl_snap) >= 20:
                 snap_cl = float(s_cl_snap.iloc[-1])
                 ma20_snap = float(s_cl_snap.tail(20).mean())
-                ma20_fmt = f"{ma20_snap:,.2f}" if ma20_snap < 100 else f"{ma20_snap:,.1f}"
                 ma20_diff_pct = ((snap_cl - ma20_snap) / ma20_snap * 100.0) if ma20_snap > 0 else 0.0
                 if snap_cl < ma20_snap:
                     sc_badges.insert(0, {
-                        "label": f"🚨 月線失守·籌碼<55 ({ma20_fmt})",
+                        "label": "🚨 月線失守·籌碼<55",
                         "level": "orange",
                         "detail": (
                             f"基準日收盤 {snap_cl:,.2f} 元已跌破月線 20MA（{ma20_snap:,.2f} 元，{ma20_diff_pct:+.2f}%），"
-                            f"且籌碼分數 {conv_score} 分（<55），建議留意減碼或出場風控（僅作視覺提醒，不參與純籌碼評分）。"
+                            f"且籌碼分數 {conv_score} 分（<55），建議留意減碼或出場風控。"
                         ),
                     })
                 else:
                     sc_badges.insert(0, {
-                        "label": f"🛡️ 留意月線 ({ma20_fmt})",
+                        "label": "🛡️ 留意月線·籌碼<55",
                         "level": "warn",
                         "detail": (
                             f"基準日收盤 {snap_cl:,.2f} 元暫守月線 20MA（{ma20_snap:,.2f} 元，距離 {ma20_diff_pct:+.2f}%），"
-                            f"但籌碼分數僅 {conv_score} 分（<55），若跌破月線須留意轉弱風險（僅作視覺提醒，不參與純籌碼評分）。"
+                            f"但籌碼分數僅 {conv_score} 分（<55），若跌破月線須留意轉弱風險。"
                         ),
                     })
             else:
                 sc_badges.insert(0, {
-                    "label": "🛡️ 籌碼<55·留意月線",
+                    "label": "🛡️ 留意月線·籌碼<55",
                     "level": "warn",
-                    "detail": f"籌碼分數為 {conv_score} 分（<55），請留意月線支撐（交易日未滿 20 日，僅作視覺提醒，不參與純籌碼評分）。",
+                    "detail": f"籌碼分數為 {conv_score} 分（<55），請留意月線支撐（交易日未滿 20 日）。",
                 })
 
         div_alert = analysis.get("divergence_alert")
