@@ -11,6 +11,10 @@ import pandas as pd
 import streamlit as st
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
+try:
+    from streamlit_sortables import sort_items as _sort_items
+except ImportError:
+    _sort_items = None
 from strategy import (
     DAY_TRADE_BROKERS,
     build_z_tooltip_html,
@@ -2697,6 +2701,32 @@ def _render_daily_breakdown_table_html(df_view: pd.DataFrame) -> str:
     )
 
 
+def _parse_stock_codes_input(raw_text: str) -> list[str]:
+    """解析單檔或批次輸入之台股代號（支援空白、逗號、頓號、分號或換行分隔，自動去重保序）"""
+    tokens = [
+        t.strip().upper()
+        for t in re.split(r"[\s,，、;；/]+", str(raw_text or "").strip())
+        if t.strip()
+    ]
+    seen: set[str] = set()
+    out: list[str] = []
+    for t in tokens:
+        if t not in seen:
+            seen.add(t)
+            out.append(t)
+    return out
+
+
+def _clear_stock_caches() -> None:
+    _load_stock_meta_cached.clear()
+    _load_stock_data_cached.clear()
+    _compute_daily_health_cached.clear()
+    _get_snap_date_score_cached.clear()
+    _get_latest_score_and_sub_cached.clear()
+    _get_prev_complete_score_cached.clear()
+    _get_sidebar_swing_cached.clear()
+
+
 st.markdown("### 📈 台股籌碼追蹤")
 open_ai_modal = False
 open_top10_modal = False
@@ -2718,11 +2748,138 @@ range_type = str(st.session_state.get("broker_range_type", "今日"))
 custom_start_str = str(st.session_state.get("broker_custom_start", "20260102"))
 custom_end_str = str(st.session_state.get("broker_custom_end", tw_today_compact))
 
-# --- 側邊欄：新增個股與已存個股管理（含波段狀態色點） ---
+# --- 側邊欄：新增／批次導入個股與已存個股管理（含波段狀態色點與拖拉排序） ---
+if st.session_state.pop("clear_add_stock_input", False):
+    st.session_state["input_add_stocks"] = ""
+
 with st.sidebar:
     st.header("🔍 新增個股")
-    input_stock = st.text_input("輸入台股代號", value="", placeholder="輸入 4 碼上市櫃代號").strip()
-    btn_add = st.button("➕ 新增 (2026/01/02起)", type="primary", width="stretch")
+    input_stock_raw = st.text_input(
+        "輸入台股代號（空白分隔可批次導入）",
+        key="input_add_stocks",
+        placeholder="單檔或批次，例：2330 2317 6488",
+    ).strip()
+    btn_add = st.button("➕ 新增／批次導入 (2026/01/02起)", type="primary", width="stretch")
+
+    batch_fb = st.session_state.pop("batch_add_feedback", None)
+    if isinstance(batch_fb, dict):
+        fb_lines = []
+        if batch_fb.get("added"):
+            added_lbls = [get_stock_display_label(s) for s in batch_fb["added"]]
+            fb_lines.append(f"✅ 成功新增 {len(added_lbls)} 檔：{'、'.join(added_lbls)}")
+        if batch_fb.get("skipped"):
+            skip_lbls = [get_stock_display_label(s) for s in batch_fb["skipped"]]
+            skip_suffix = "（已切換檢視）" if batch_fb.get("switched_only") else ""
+            fb_lines.append(f"⏭️ 已存在跳過：{'、'.join(skip_lbls)}{skip_suffix}")
+        if batch_fb.get("failed"):
+            fb_lines.append(f"❌ 找不到代號（不支援興櫃）：{'、'.join(batch_fb['failed'])}")
+        if fb_lines:
+            fb_msg = "\n\n".join(fb_lines)
+            if batch_fb.get("failed") and not batch_fb.get("added"):
+                st.error(fb_msg)
+            elif batch_fb.get("failed"):
+                st.warning(fb_msg)
+            elif batch_fb.get("added"):
+                st.success(fb_msg)
+            else:
+                st.info(fb_msg)
+
+    if btn_add and input_stock_raw:
+        req_codes = _parse_stock_codes_input(input_stock_raw)
+        if req_codes:
+            st.session_state["sort_mode"] = False
+            st.session_state.pop("sort_draft_order", None)
+            st.session_state.pop("sort_base_ids", None)
+            st.session_state.pop("sort_label_to_sid", None)
+
+            saved_set = set(saved_list)
+            skipped_codes = [c for c in req_codes if c in saved_set]
+            to_add_codes = [c for c in req_codes if c not in saved_set]
+
+            if not to_add_codes:
+                st.session_state["active_stock"] = skipped_codes[0]
+                st.session_state["clear_add_stock_input"] = True
+                st.session_state["batch_add_feedback"] = {
+                    "skipped": skipped_codes,
+                    "switched_only": (len(req_codes) == 1),
+                }
+                st.rerun()
+            else:
+                prog_add = st.progress(0.0, text=f"準備導入 {len(to_add_codes)} 檔個股...")
+                added_ids: list[str] = []
+                failed_ids: list[str] = []
+                batch_add_lbl = (
+                    f"✅ 已單次打包同步（批次導入 {len(to_add_codes)} 檔）"
+                    if len(to_add_codes) > 1
+                    else "✅ 已單次打包同步 4 個檔案至 GitHub database/"
+                )
+                for idx_a, sid in enumerate(to_add_codes):
+                    prog_add.progress(
+                        idx_a / len(to_add_codes) * 0.9,
+                        text=f"正在建檔 {sid} ({idx_a + 1}/{len(to_add_codes)})...",
+                    )
+                    ok_a = update_stock_database(
+                        sid,
+                        incremental_days=None,
+                        sync_github=False,
+                        github_sync_label=batch_add_lbl,
+                    )
+                    if ok_a:
+                        added_ids.append(sid)
+                    else:
+                        failed_ids.append(sid)
+
+                if added_ids:
+                    cur_order = get_saved_stocks()
+                    added_set = set(added_ids)
+                    new_order = added_ids + [s for s in cur_order if s not in added_set]
+                    save_stock_order(new_order, sync_github=False)
+
+                    if os.environ.get("GITHUB_ACTIONS", "").lower() != "true":
+                        prog_add.progress(0.95, text=f"正在打包同步 {len(added_ids)} 檔個股至 GitHub...")
+                        file_pairs = []
+                        for sid in added_ids:
+                            for suffix in ("_price.csv", "_chips.csv", "_aux.csv", "_meta.json"):
+                                fname = f"{sid}{suffix}"
+                                lp = os.path.join(DB_DIR, fname)
+                                if os.path.exists(lp):
+                                    file_pairs.append((lp, f"database/{fname}"))
+                        order_lp = os.path.join(DB_DIR, "stock_order.json")
+                        if os.path.exists(order_lp):
+                            file_pairs.append((order_lp, "database/stock_order.json"))
+
+                        c_msg = (
+                            f"Add {added_ids[0]} ({tw_today})"
+                            if len(added_ids) == 1
+                            else f"Batch add {len(added_ids)} stocks ({tw_today})"
+                        )
+                        ok_batch, batch_msg = sync_files_to_github_batch(file_pairs, commit_message=c_msg)
+                        if not ok_batch:
+                            for sid in added_ids:
+                                meta_p = os.path.join(DB_DIR, f"{sid}_meta.json")
+                                if os.path.exists(meta_p):
+                                    try:
+                                        with open(meta_p, "r", encoding="utf-8") as f:
+                                            m_obj = json.load(f)
+                                        m_obj["github_sync"] = f"⚠️ {batch_msg}"
+                                        with open(meta_p, "w", encoding="utf-8") as f:
+                                            json.dump(m_obj, f, ensure_ascii=False, indent=2)
+                                    except Exception:
+                                        pass
+
+                    _clear_stock_caches()
+                    st.session_state["active_stock"] = added_ids[0]
+                elif skipped_codes:
+                    st.session_state["active_stock"] = skipped_codes[0]
+
+                prog_add.progress(1.0, text="導入作業完成！")
+                st.session_state["clear_add_stock_input"] = True
+                st.session_state["batch_add_feedback"] = {
+                    "added": added_ids,
+                    "skipped": skipped_codes,
+                    "failed": failed_ids,
+                }
+                st.rerun()
 
     st.divider()
     st.subheader(f"📁 已存個股 ({len(saved_list)})")
@@ -2781,50 +2938,139 @@ with st.sidebar:
                                 except Exception:
                                     pass
 
-                _load_stock_meta_cached.clear()
-                _load_stock_data_cached.clear()
-                _compute_daily_health_cached.clear()
-                _get_snap_date_score_cached.clear()
-                _get_latest_score_and_sub_cached.clear()
-                _get_prev_complete_score_cached.clear()
-                _get_sidebar_swing_cached.clear()
+                _clear_stock_caches()
                 prog.progress(1.0, text="全部滾動更新完成！")
                 st.rerun()
 
         with col_sort_btn:
             if not st.session_state["sort_mode"]:
-                if st.button("↕️ 排序", key="btn_enter_sort", help="手動調整自選股排列順序", width="stretch"):
+                if st.button("↕️ 排序", key="btn_enter_sort", help="滑鼠拖拉調整自選股排列順序", width="stretch"):
                     st.session_state["sort_mode"] = True
+                    st.session_state["sort_base_ids"] = list(saved_list)
+                    st.session_state["sort_draft_order"] = list(saved_list)
+                    st.session_state["sort_widget_ver"] = int(st.session_state.get("sort_widget_ver", 0)) + 1
                     st.rerun()
             else:
-                if st.button("✓ 完成", key="btn_exit_sort", type="primary", help="完成排序並儲存", width="stretch"):
-                    save_stock_order(saved_list, sync_github=True)
+                if st.button("✓ 完成", key="btn_exit_sort", type="primary", help="完成排序並同步儲存", width="stretch"):
+                    sort_ver_cur = int(st.session_state.get("sort_widget_ver", 1))
+                    w_val = st.session_state.get(f"sortable_stocks_{sort_ver_cur}")
+                    lbl_map = st.session_state.get("sort_label_to_sid") or {}
+                    draft_ord = None
+                    if isinstance(w_val, list) and lbl_map:
+                        mapped = [lbl_map[x] for x in w_val if x in lbl_map]
+                        if len(mapped) == len(saved_list):
+                            draft_ord = mapped
+                    if not draft_ord:
+                        draft_ord = st.session_state.get("sort_draft_order")
+
+                    if isinstance(draft_ord, list) and draft_ord:
+                        final_order = [s for s in draft_ord if s in saved_list] + [s for s in saved_list if s not in draft_ord]
+                    else:
+                        final_order = list(saved_list)
+                    save_stock_order(final_order, sync_github=True)
                     st.session_state["sort_mode"] = False
+                    st.session_state.pop("sort_draft_order", None)
+                    st.session_state.pop("sort_base_ids", None)
+                    st.session_state.pop("sort_label_to_sid", None)
                     st.rerun()
 
         if st.session_state["sort_mode"]:
-            st.caption("點擊 ↑ / ↓ 調整順序，完成後請按「✓ 完成」同步儲存")
-            for idx, sid in enumerate(saved_list):
-                display_name = get_stock_display_label(sid)
-                c_name, c_up, c_dn = st.columns([3.4, 0.8, 0.8])
-                with c_name:
-                    st.markdown(
-                        f'<div style="padding:6px 10px; background:#1e2330; border:1px solid #334155; '
-                        f'border-radius:6px; font-size:0.88rem; color:#f1f5f9;">{idx+1}. {display_name}</div>',
-                        unsafe_allow_html=True,
-                    )
-                with c_up:
-                    if st.button("↑", key=f"up_{sid}", disabled=(idx == 0), width="stretch"):
-                        new_list = list(saved_list)
-                        new_list[idx - 1], new_list[idx] = new_list[idx], new_list[idx - 1]
-                        save_stock_order(new_list, sync_github=False)
-                        st.rerun()
-                with c_dn:
-                    if st.button("↓", key=f"dn_{sid}", disabled=(idx == len(saved_list) - 1), width="stretch"):
-                        new_list = list(saved_list)
-                        new_list[idx + 1], new_list[idx] = new_list[idx], new_list[idx + 1]
-                        save_stock_order(new_list, sync_github=False)
-                        st.rerun()
+            if _sort_items is not None:
+                st.caption("直接用滑鼠上下拖拉調整順序，完成後按「✓ 完成」同步儲存")
+                base_ids = st.session_state.get("sort_base_ids")
+                if not isinstance(base_ids, list) or set(base_ids) != set(saved_list) or len(base_ids) != len(saved_list):
+                    base_ids = list(saved_list)
+                    st.session_state["sort_base_ids"] = base_ids
+                    st.session_state["sort_draft_order"] = list(saved_list)
+                    st.session_state["sort_widget_ver"] = int(st.session_state.get("sort_widget_ver", 0)) + 1
+
+                sort_ver = int(st.session_state.get("sort_widget_ver", 1))
+                base_labels = [f"⠿ {get_stock_display_label(sid)}" for sid in base_ids]
+                label_to_sid = dict(zip(base_labels, base_ids))
+                st.session_state["sort_label_to_sid"] = label_to_sid
+
+                drag_style = """
+                .sortable-component {
+                    background-color: transparent !important;
+                    padding: 0 !important;
+                    margin: 0 !important;
+                    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+                    counter-reset: stock-rank;
+                }
+                .sortable-container {
+                    background-color: transparent !important;
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    width: 100% !important;
+                }
+                .sortable-container-body {
+                    background-color: transparent !important;
+                    padding: 0 !important;
+                    margin: 0 !important;
+                    gap: 5px !important;
+                }
+                .sortable-item, .sortable-item:hover {
+                    background-color: #1e2330 !important;
+                    border: 1px solid #334155 !important;
+                    border-radius: 6px !important;
+                    color: #f1f5f9 !important;
+                    font-size: 0.85rem !important;
+                    font-weight: 500 !important;
+                    padding: 7px 10px !important;
+                    margin: 2px 0 !important;
+                    width: 100% !important;
+                    box-sizing: border-box !important;
+                    text-align: left !important;
+                    cursor: grab !important;
+                    user-select: none !important;
+                    counter-increment: stock-rank;
+                }
+                .sortable-item:hover {
+                    border-color: #38bdf8 !important;
+                    background-color: #252d3f !important;
+                }
+                .sortable-item::before {
+                    content: counter(stock-rank) ". ";
+                    color: #94a3b8;
+                    font-weight: 700;
+                    margin-right: 4px;
+                }
+                """
+                sorted_labels = _sort_items(
+                    base_labels,
+                    direction="vertical",
+                    custom_style=drag_style,
+                    key=f"sortable_stocks_{sort_ver}",
+                )
+                if isinstance(sorted_labels, list):
+                    draft_ids = [label_to_sid[lbl] for lbl in sorted_labels if lbl in label_to_sid]
+                    if len(draft_ids) == len(base_ids):
+                        st.session_state["sort_draft_order"] = draft_ids
+            else:
+                st.caption("未偵測到 streamlit-sortables 套件，暫以 ↑ / ↓ 調整順序，完成後按「✓ 完成」同步儲存")
+                for idx, sid in enumerate(saved_list):
+                    display_name = get_stock_display_label(sid)
+                    c_name, c_up, c_dn = st.columns([3.4, 0.8, 0.8])
+                    with c_name:
+                        st.markdown(
+                            f'<div style="padding:6px 10px; background:#1e2330; border:1px solid #334155; '
+                            f'border-radius:6px; font-size:0.88rem; color:#f1f5f9;">{idx+1}. {display_name}</div>',
+                            unsafe_allow_html=True,
+                        )
+                    with c_up:
+                        if st.button("↑", key=f"up_{sid}", disabled=(idx == 0), width="stretch"):
+                            new_list = list(saved_list)
+                            new_list[idx - 1], new_list[idx] = new_list[idx], new_list[idx - 1]
+                            save_stock_order(new_list, sync_github=False)
+                            st.session_state["sort_draft_order"] = new_list
+                            st.rerun()
+                    with c_dn:
+                        if st.button("↓", key=f"dn_{sid}", disabled=(idx == len(saved_list) - 1), width="stretch"):
+                            new_list = list(saved_list)
+                            new_list[idx + 1], new_list[idx] = new_list[idx], new_list[idx + 1]
+                            save_stock_order(new_list, sync_github=False)
+                            st.session_state["sort_draft_order"] = new_list
+                            st.rerun()
         else:
             st.markdown(
                 '<div class="sidebar-legend">C3純多：🔴持多 ⚪空手 ｜ 🔺🟡明日開盤訊號</div>',
@@ -2857,13 +3103,7 @@ with st.sidebar:
                     if st.button("✕", key=f"del_{sid}", help=f"刪除 {display_name} 的所有歷史資料", width="stretch"):
                         with st.spinner(f"正在刪除 {display_name}..."):
                             delete_stock_database(sid)
-                            _load_stock_meta_cached.clear()
-                            _load_stock_data_cached.clear()
-                            _compute_daily_health_cached.clear()
-                            _get_snap_date_score_cached.clear()
-                            _get_latest_score_and_sub_cached.clear()
-                            _get_prev_complete_score_cached.clear()
-                            _get_sidebar_swing_cached.clear()
+                            _clear_stock_caches()
                             remaining = get_saved_stocks()
                             st.session_state["active_stock"] = remaining[0] if remaining else ""
                         st.rerun()
@@ -2872,9 +3112,7 @@ with st.sidebar:
 
 prev_active_stock = st.session_state.get("active_stock", "").strip()
 pending_add_stock = st.session_state.pop("pending_add_stock", "").strip()
-if btn_add and input_stock:
-    st.session_state["active_stock"] = input_stock
-elif pending_add_stock:
+if pending_add_stock:
     st.session_state["active_stock"] = pending_add_stock
 
 target_stock = st.session_state.get("active_stock", "").strip()
@@ -2882,7 +3120,7 @@ target_stock = st.session_state.get("active_stock", "").strip()
 if target_stock:
     price_path = os.path.join(DB_DIR, f"{target_stock}_price.csv")
 
-    if (btn_add and input_stock) or not os.path.exists(price_path):
+    if not os.path.exists(price_path):
         with st.spinner(f"正在抓取 {target_stock} 真實 VWAP 股價、投信持股比、波段分點、歷史集中度、融資借券與集保大戶資料..."):
             ok = update_stock_database(target_stock, incremental_days=None, sync_github=True)
             if not ok:
@@ -2898,13 +3136,7 @@ if target_stock:
             if target_stock not in cur_order:
                 cur_order.insert(0, target_stock)
                 save_stock_order(cur_order, sync_github=True)
-            _load_stock_meta_cached.clear()
-            _load_stock_data_cached.clear()
-            _compute_daily_health_cached.clear()
-            _get_snap_date_score_cached.clear()
-            _get_latest_score_and_sub_cached.clear()
-            _get_prev_complete_score_cached.clear()
-            _get_sidebar_swing_cached.clear()
+            _clear_stock_caches()
             st.rerun()
 
     cache_key = _get_stock_cache_key(target_stock)
