@@ -49,8 +49,8 @@ FOREIGN_BROKER_KEYWORDS = (
 
 # 100% 純籌碼策略參數集中管理（趨勢 60% ＋ 動能 40%，已移除投信重複計分）
 STRATEGY_PARAMS = {
-    # 多空分數預設門檻（主策略為純做多 C3：≥60 且廣度 ≥50% 進 / <40 出；≤30 為偏空警戒；放空參數保留供對照）
-    "bull_score_min": 60,
+    # 多空分數預設門檻（主策略為純做多 C3：≥65 且廣度 ≥50% 進 / <40 出；≤30 為偏空警戒；放空參數保留供對照）
+    "bull_score_min": 65,
     "strong_bull_score_min": 70,
     "bear_score_max": 30,
     "long_exit_score": 40,
@@ -135,17 +135,17 @@ SCENARIO_MATRIX = [
         "id": 2,
         "type": "bull",
         "name": "📈 2. 偏多吸籌／沉澱區",
-        "score_band": "60 ～ 69 分（純做多進場區）",
-        "rule_cond": "<b>總分 60 ～ 69</b>，且未觸發「狀態 4」之任何分歧條件（搭配主力廣度 ≥50% 觸發純做多進場）。",
+        "score_band": "65 ～ 69 分（純做多進場區）",
+        "rule_cond": "<b>總分 65 ～ 69</b>，且未觸發「狀態 4」之任何分歧條件（搭配主力廣度 ≥50% 觸發純做多進場）。",
         "action": "大資金已偏向集中且尚未過熱；持續觀察趨勢與動能是否擴大進階至強多區（≥70）。",
     },
     {
         "id": 3,
         "type": "neutral",
         "name": "⚪ 3. 籌碼中性／換手觀望",
-        "score_band": "31 ～ 59 分",
-        "rule_cond": "<b>總分 31 ～ 59</b>，且未觸發「狀態 4（分歧）」或「狀態 5（趨勢重挫）」條件。",
-        "action": "多空力道互抵、缺乏明確波段方向；細部對照 41~59 中性整理、31~40 多方出場警戒。",
+        "score_band": "31 ～ 64 分",
+        "rule_cond": "<b>總分 31 ～ 64</b>，且未觸發「狀態 4（分歧）」或「狀態 5（趨勢重挫）」條件。",
+        "action": "多空力道互抵、缺乏明確波段方向；細部對照 41~64 中性整理（60~64 偏多觀察）、31~40 多方出場警戒。",
     },
     {
         "id": 4,
@@ -1352,7 +1352,7 @@ def evaluate_chip_scenario(
 def simulate_swing_backtest(
     df_price_full: pd.DataFrame,
     df_health: pd.DataFrame,
-    long_entry: int = 60,
+    long_entry: int = 65,
     long_exit: int = 40,
     short_entry: int = 25,
     short_exit: int = 45,
@@ -1731,11 +1731,11 @@ def simulate_swing_backtest(
     summary_text = ""
     if not light_mode:
         presets = [
-            ("C3 純多主案（≥60·廣度≥50% 進 / <40 出）", 60, 40, 50.0),
-            ("純多不限廣度（≥60 進 / <40 出）", 60, 40, 0.0),
-            ("寬鬆早進（≥55·廣度≥50% 進 / <40 出）", 55, 40, 50.0),
-            ("嚴格做多（≥65·廣度≥50% 進 / <40 出）", 65, 40, 50.0),
-            ("早出保護（≥60·廣度≥50% 進 / <45 出）", 60, 45, 50.0),
+            ("C3 純多主案（≥65·廣度≥50% 進 / <40 出）", 65, 40, 50.0),
+            ("純多不限廣度（≥65 進 / <40 出）", 65, 40, 0.0),
+            ("寬鬆早進（≥60·廣度≥50% 進 / <40 出）", 60, 40, 50.0),
+            ("嚴格做多（≥70·廣度≥50% 進 / <40 出）", 70, 40, 50.0),
+            ("早出保護（≥65·廣度≥50% 進 / <45 出）", 65, 45, 50.0),
         ]
         for idx_p, (p_lbl, p_li, p_lo, p_mb) in enumerate(presets):
             res_p = _run_pure_sim(f"preset_{idx_p}", p_lbl, "long_only", p_li, p_lo, short_entry, eff_short_exit, p_mb)
@@ -1831,7 +1831,7 @@ def extract_swing_status(sim_res: dict | None) -> dict:
 
     params = sim_res.get("params") or {}
     th_sig = (
-        f"L{int(params.get('long_entry', 60))}/{int(params.get('long_exit', 40))}/"
+        f"L{int(params.get('long_entry', 65))}/{int(params.get('long_exit', 40))}/"
         f"B{int(round(float(params.get('long_min_breadth', 50.0))))}/"
         f"C{int(params.get('confirm_days', 1))}"
     )
