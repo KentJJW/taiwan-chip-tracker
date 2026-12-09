@@ -2717,6 +2717,23 @@ def _parse_stock_codes_input(raw_text: str) -> list[str]:
     return out
 
 
+def _extract_sortable_labels(raw_val) -> list[str]:
+    """相容 streamlit-sortables 回傳的字串清單與 session_state 內部容器 dict 結構"""
+    if isinstance(raw_val, dict):
+        return [x for x in (raw_val.get("items") or []) if isinstance(x, str)]
+    if isinstance(raw_val, list):
+        out: list[str] = []
+        for item in raw_val:
+            if isinstance(item, str):
+                out.append(item)
+            elif isinstance(item, dict):
+                for sub in (item.get("items") or []):
+                    if isinstance(sub, str):
+                        out.append(sub)
+        return out
+    return []
+
+
 def _clear_stock_caches() -> None:
     _load_stock_meta_cached.clear()
     _load_stock_data_cached.clear()
@@ -2956,8 +2973,9 @@ with st.sidebar:
                     w_val = st.session_state.get(f"sortable_stocks_{sort_ver_cur}")
                     lbl_map = st.session_state.get("sort_label_to_sid") or {}
                     draft_ord = None
-                    if isinstance(w_val, list) and lbl_map:
-                        mapped = [lbl_map[x] for x in w_val if x in lbl_map]
+                    w_labels = _extract_sortable_labels(w_val)
+                    if w_labels and lbl_map:
+                        mapped = [lbl_map[x] for x in w_labels if x in lbl_map]
                         if len(mapped) == len(saved_list):
                             draft_ord = mapped
                     if not draft_ord:
@@ -3042,8 +3060,9 @@ with st.sidebar:
                     custom_style=drag_style,
                     key=f"sortable_stocks_{sort_ver}",
                 )
-                if isinstance(sorted_labels, list):
-                    draft_ids = [label_to_sid[lbl] for lbl in sorted_labels if lbl in label_to_sid]
+                clean_sorted = _extract_sortable_labels(sorted_labels)
+                if clean_sorted:
+                    draft_ids = [label_to_sid[lbl] for lbl in clean_sorted if lbl in label_to_sid]
                     if len(draft_ids) == len(base_ids):
                         st.session_state["sort_draft_order"] = draft_ids
             else:
