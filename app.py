@@ -668,7 +668,7 @@ def call_gemini_chip_assistant(
         "### 1. 🔍 資金結構與換手對決\n"
         "- （2 條列）對照「近 60 日三大主力（含成本盈虧）」、「近 10 日新崛起買盤」、「歷史贏家分點」與「全體波段合力」，直接指出目前是原主力抱單／倒貨，還是新舊主力／土洋換手；僅在有 `⚡` 隔日沖或投信顯著表態時才順帶點出。\n"
         "### 2. 🎯 關鍵轉折與距離觸發推演\n"
-        "- （2 條列）依目前 C3 純做多波段持倉與分數，**直接算出距離下一個關鍵觸發線還差幾分**（持多看 `<40` 出場；空手看 `≥60 且近5日廣度≥50%` 做多進場；若 `≤30` 則提醒處於極度偏空／嚴禁抄底警戒區），並結合現行分數拆解（趨勢／動能各項目餘裕），點出未來 2～5 日最可能先引爆變盤的 1～2 個具體籌碼條件。\n"
+        f"- （2 條列）依目前 C3 純做多波段持倉與分數，**直接算出距離下一個關鍵觸發線還差幾分**（持多看 `<{STRATEGY_PARAMS['long_exit_score']}` 出場；空手看 `≥{STRATEGY_PARAMS['bull_score_min']} 且近5日廣度≥{int(round(STRATEGY_PARAMS['long_entry_min_breadth']))}%` 做多進場；若 `≤{STRATEGY_PARAMS['bear_score_max']}` 則提醒處於極度偏空／嚴禁抄底警戒區），並結合現行分數拆解（趨勢／動能各項目餘裕），點出未來 2～5 日最可能先引爆變盤的 1～2 個具體籌碼條件。\n"
         "### 3. 🧭 自選股橫向位階\n"
         "- （1 條列）引用【全資料庫已存自選股總覽】，指出本檔目前在所有追蹤個股中的籌碼強弱排位（前段／中段／後段），並點名 1～2 檔目前最強或同向對照標的。\n"
         "- **若使用者直接提出具體問題（包含查詢特定分點、日期、歷史回測或跨檔比較全資料庫自選股）**：請直接針對問題引用資料庫精準回答，無需硬套上述三段總結格式。\n\n"
@@ -1093,17 +1093,17 @@ def show_market_top10_dialog(saved_list: list):
 
         if is_breakout:
             st.caption(
-                "📌 **純籌碼起漲轉折規則（無均線乖離限制）**：嚴格鎖定 `籌碼 60～72`（`65～72` 為黃金起漲帶，`>72` 歸類至強勢鎖碼榜）、`波段合力≥+6`、`中線趨勢≥+10`（趨勢 +8~+9 須搭配近 5/10 日趨勢翻多 ≥+8）、`主力廣度≥50%`；"
-                "依黃金位階 (30) ＋ 中線翻多斜率 (30) ＋ 站穩起漲第 3~10 日新鮮度 (20) ＋ 集中與動能加速 (20) 評分排序。"
+                "📌 **純籌碼起漲轉折規則（無均線乖離限制）**：嚴格鎖定 `籌碼 65～75`（`65～72` 優先起漲、`>75` 歸類至強勢鎖碼榜）、`波段合力≥+6`、`中線趨勢≥+10`（趨勢 +8~+9 須搭配近 5/10 日趨勢翻多 ≥+8）、`主力廣度≥50%`；"
+                "依黃金位階 (30) ＋ 中線翻多斜率 (30) ＋ 站穩 65 分第 3~10 日新鮮度 (20) ＋ 集中與動能加速 (20) 評分排序。"
             )
             if not has_breakout_field:
                 st.info("ℹ️ 此歷史日期為舊版單榜紀錄，尚未包含「起漲轉折 Top 10」；請切換至「🔥 強勢鎖碼 Top 10」檢視，或點擊右上方重新掃描最新交易日。")
                 return
             if not board_items:
-                st.warning(f"⏳ {view_date} 候選池中無個股落於 60～72 分起漲轉折區間，可切換至「🔥 強勢鎖碼 Top 10」觀察。")
+                st.warning(f"⏳ {view_date} 候選池中無個股落於 65～75 分起漲轉折區間，可切換至「🔥 強勢鎖碼 Top 10」觀察。")
                 return
         else:
-            st.caption("📌 **強勢鎖碼風向榜**：不設分數上限，依 100% 純籌碼健康分數由高到低排序，專門承接 73～100 分主升龍頭與主流族群風向。")
+            st.caption("📌 **強勢鎖碼風向榜**：鎖定 `籌碼≥65` 且 `主力廣度≥50%`（排除籌碼分歧、不設上限），依 100% 純籌碼健康分數由高到低排序，承接 76～100 分主升龍頭與主流族群風向。")
             if not board_items:
                 st.warning(f"⏳ {view_date} 無有效上榜個股。")
                 return
@@ -1171,11 +1171,13 @@ def show_market_top10_dialog(saved_list: list):
             code = item["code"]
             name = item.get("name", "")
             score = int(item.get("score", 0))
-            s_col = "#ef5350" if score >= 70 else ("#fb7185" if score >= 60 else ("#26a69a" if score <= 30 else "#cbd5e1"))
+            s_col = "#ef5350" if score >= 70 else ("#fb7185" if score >= 65 else ("#26a69a" if score <= 30 else "#cbd5e1"))
             tr_s = int(item.get("trend_score", 0))
             mo_s = int(item.get("momentum_score", 0))
             dt_s = int(item.get("day_trade_score", 0) or 0)
-            score_tip = html.escape(f"{item.get('sub_type', '')}（中線趨勢 {tr_s:+d} / 短線動能 {mo_s:+d} / 隔日沖 {dt_s:+d}）")
+            br_v = item.get("breadth_5d")
+            br_seg = f" / 廣度 {float(br_v):.0f}%" if br_v is not None else ""
+            score_tip = html.escape(f"{item.get('sub_type', '')}（中線趨勢 {tr_s:+d} / 短線動能 {mo_s:+d} / 隔日沖 {dt_s:+d}{br_seg}）")
 
             c_entry = concept_cache.get(code) or {}
             c_tags = c_entry.get("tags") or item.get("concepts") or []
@@ -1230,11 +1232,16 @@ def show_market_top10_dialog(saved_list: list):
                 c5_v = item.get("score_chg_5d")
                 t10_v = item.get("trend_chg_10d")
                 t5_v = item.get("trend_chg_5d")
-                c60_v = int(item.get("consec_60", 0) or 0)
+                if "consec_65" in item:
+                    c_days_v = int(item.get("consec_65", 0) or 0)
+                    c_th_lbl = "65分"
+                else:
+                    c_days_v = int(item.get("consec_60", 0) or 0)
+                    c_th_lbl = "60分"
                 b_tip = html.escape(
-                    f"10日總分 {c10_v:+d} / 5日總分 {c5_v:+d} ｜ 10日趨勢 {t10_v:+d} / 5日趨勢 {t5_v:+d} ｜ 連站60分 {c60_v}日"
+                    f"10日總分 {c10_v:+d} / 5日總分 {c5_v:+d} ｜ 10日趨勢 {t10_v:+d} / 5日趨勢 {t5_v:+d} ｜ 連站{c_th_lbl} {c_days_v}日"
                     if (c10_v is not None and c5_v is not None and t10_v is not None and t5_v is not None)
-                    else f"連站 60 分第 {c60_v} 日（中線趨勢 {tr_s:+d} / 短線動能 {mo_s:+d}）"
+                    else f"連站 {c_th_lbl}第 {c_days_v} 日（中線趨勢 {tr_s:+d} / 短線動能 {mo_s:+d}）"
                 )
                 delta_v = c10_v if c10_v is not None else c5_v
                 delta_lbl = "10日" if c10_v is not None else "5日"
@@ -1665,7 +1672,7 @@ def _get_sidebar_swing_cached(
 
 def get_stock_sidebar_swing(stock_id: str) -> dict:
     """預設參數時優先讀取 _meta.json 預存 C3 純做多波段狀態（須同時符合現行評分版本與門檻簽章）；否則自動走輕量模式即時重算"""
-    def_l_in = int(STRATEGY_PARAMS.get("bull_score_min", 60))
+    def_l_in = int(STRATEGY_PARAMS.get("bull_score_min", 65))
     def_l_out = int(STRATEGY_PARAMS.get("long_exit_score", 40))
     def_l_breadth = float(STRATEGY_PARAMS.get("long_entry_min_breadth", 50.0))
     def_s_in = int(STRATEGY_PARAMS.get("short_entry_score", 25))
@@ -2114,7 +2121,7 @@ def _render_swing_summary_html(sim_res: dict) -> str:
     order = sim_res["strategy_order"]
     bh = sim_res["bh"]
     params = sim_res.get("params") or {}
-    l_in = int(params.get("long_entry", 60))
+    l_in = int(params.get("long_entry", 65))
     l_out = int(params.get("long_exit", 40))
     l_breadth = float(params.get("long_min_breadth", 50.0))
     s_in = int(params.get("short_entry", 25))
@@ -2554,7 +2561,7 @@ def _render_factor_ic_table_html(df_diag: pd.DataFrame) -> str:
 
 
 def _render_score_bucket_table_html(df_diag: pd.DataFrame) -> str:
-    """渲染「籌碼分數區間報酬分布表」，輔助檢驗 60 / 40 / 25 / 45 門檻切點"""
+    """渲染「籌碼分數區間報酬分布表」，輔助檢驗 65 / 40 / 25 / 45 門檻切點"""
     df_valid = df_diag[pd.to_numeric(df_diag["health_score"], errors="coerce").notna()].copy()
     if df_valid.empty:
         return '<div class="bt-note">尚無有效評分資料。</div>'
@@ -2563,7 +2570,8 @@ def _render_score_bucket_table_html(df_diag: pd.DataFrame) -> str:
     total_n = len(df_valid)
     buckets = [
         ("🔥 70 ～ 100 分（強多共振）", df_valid[s_sc >= 70]),
-        ("📈 60 ～ 69 分（偏多吸籌／進場帶）", df_valid[(s_sc >= 60) & (s_sc < 70)]),
+        ("📈 65 ～ 69 分（偏多吸籌／進場帶）", df_valid[(s_sc >= 65) & (s_sc < 70)]),
+        ("🟡 60 ～ 64 分（偏多觀察／未達進場）", df_valid[(s_sc >= 60) & (s_sc < 65)]),
         ("⚪ 46 ～ 59 分（中性整理）", df_valid[(s_sc > 45) & (s_sc < 60)]),
         ("🟡 41 ～ 45 分（中性偏弱區）", df_valid[(s_sc > 40) & (s_sc <= 45)]),
         ("🟠 31 ～ 40 分（多方出場帶）", df_valid[(s_sc > 30) & (s_sc <= 40)]),
@@ -2614,7 +2622,7 @@ def _render_daily_breakdown_table_html(df_view: pd.DataFrame) -> str:
     if df_view is None or df_view.empty:
         return '<div class="bt-note">目前篩選條件下查無符合交易日。</div>'
 
-    bull_min = int(STRATEGY_PARAMS.get("bull_score_min", 60))
+    bull_min = int(STRATEGY_PARAMS.get("bull_score_min", 65))
     strong_bull_min = int(STRATEGY_PARAMS.get("strong_bull_score_min", 70))
     bear_max = int(STRATEGY_PARAMS.get("bear_score_max", 30))
 
@@ -3290,7 +3298,7 @@ if target_stock:
     winner_brokers = analysis.get("winner_brokers") or []
 
     # --- 提前計算每日籌碼健康分數與波段回測（供主診斷卡、主走勢圖、回測與因子診斷分頁 100% 同步） ---
-    bull_min = int(STRATEGY_PARAMS.get("bull_score_min", 60))
+    bull_min = int(STRATEGY_PARAMS.get("bull_score_min", 65))
     strong_bull_min = int(STRATEGY_PARAMS.get("strong_bull_score_min", 70))
     bear_max = int(STRATEGY_PARAMS.get("bear_score_max", 30))
     long_exit_default = int(STRATEGY_PARAMS.get("long_exit_score", 40))
@@ -4589,7 +4597,7 @@ if target_stock:
 
             df_diag = _build_factor_diag_df(df_price_full, df_health, sim_res)
 
-            with st.expander("🎯 籌碼分數區間報酬分布（驗證多空分數帶與 60 / 40 / 25 / 45 門檻切點）", expanded=True):
+            with st.expander("🎯 籌碼分數區間報酬分布（驗證多空分數帶與 65 / 40 / 25 / 45 門檻切點）", expanded=True):
                 st.markdown(_render_score_bucket_table_html(df_diag), unsafe_allow_html=True)
 
             with st.expander("📊 子因子有效性診斷（各因子分數 vs 未來 5 / 20 日報酬｜自動抓藥）", expanded=True):
