@@ -107,6 +107,7 @@ st.markdown("""
 .res-bull { background-color: rgba(239, 83, 80, 0.16); border-color: rgba(239, 83, 80, 0.4); color: #fca5a5; }
 .res-bear { background-color: rgba(38, 166, 154, 0.16); border-color: rgba(38, 166, 154, 0.4); color: #80cbc4; }
 .res-warn { background-color: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
+.res-orange { background-color: rgba(251, 146, 60, 0.20); border-color: rgba(251, 146, 60, 0.65); color: #fdba74; font-weight: 700; }
 .res-info { background-color: rgba(148, 163, 184, 0.14); border-color: rgba(148, 163, 184, 0.35); color: #cbd5e1; }
 .mf-panel { background-color: #161b26; border: 1px solid #2d364a; border-radius: 10px; padding: 12px 16px; margin-top: 4px; margin-bottom: 8px; overflow: visible; }
 .mf-panel-head { display: grid; grid-template-columns: 1fr 515px; align-items: center; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid #263044; }
@@ -1088,7 +1089,7 @@ def show_market_top10_dialog(saved_list: list):
 
         if is_breakout:
             st.caption(
-                "📌 **純籌碼起漲轉折規則（無均線乖離限制）**：嚴格鎖定 `籌碼 60～72`（`65～72` 為黃金起漲帶，`>72` 歸類至強勢鎖碼榜）、`波段合力≥+6`、`中線趨勢≥+10`（趨勢 +8~+9 須搭配近 5/10 日趨勢翻多 ≥+8）；"
+                "📌 **純籌碼起漲轉折規則（無均線乖離限制）**：嚴格鎖定 `籌碼 60～72`（`65～72` 為黃金起漲帶，`>72` 歸類至強勢鎖碼榜）、`波段合力≥+6`、`中線趨勢≥+10`（趨勢 +8~+9 須搭配近 5/10 日趨勢翻多 ≥+8）、`主力廣度≥50%`；"
                 "依黃金位階 (30) ＋ 中線翻多斜率 (30) ＋ 站穩起漲第 3~10 日新鮮度 (20) ＋ 集中與動能加速 (20) 評分排序。"
             )
             if not has_breakout_field:
@@ -3291,6 +3292,42 @@ if target_stock:
 
         badges_html = ""
         sc_badges = list(scenario.get("badges") or [])
+        if conv_score < 55:
+            s_cl_snap = (
+                pd.to_numeric(df_price_snap["close"], errors="coerce").dropna()
+                if not df_price_snap.empty
+                else pd.Series(dtype=float)
+            )
+            if len(s_cl_snap) >= 20:
+                snap_cl = float(s_cl_snap.iloc[-1])
+                ma20_snap = float(s_cl_snap.tail(20).mean())
+                ma20_fmt = f"{ma20_snap:,.2f}" if ma20_snap < 100 else f"{ma20_snap:,.1f}"
+                ma20_diff_pct = ((snap_cl - ma20_snap) / ma20_snap * 100.0) if ma20_snap > 0 else 0.0
+                if snap_cl < ma20_snap:
+                    sc_badges.insert(0, {
+                        "label": f"🚨 月線失守·籌碼<55 ({ma20_fmt})",
+                        "level": "orange",
+                        "detail": (
+                            f"基準日收盤 {snap_cl:,.2f} 元已跌破月線 20MA（{ma20_snap:,.2f} 元，{ma20_diff_pct:+.2f}%），"
+                            f"且籌碼分數 {conv_score} 分（<55），建議留意減碼或出場風控（僅作視覺提醒，不參與純籌碼評分）。"
+                        ),
+                    })
+                else:
+                    sc_badges.insert(0, {
+                        "label": f"🛡️ 留意月線 ({ma20_fmt})",
+                        "level": "warn",
+                        "detail": (
+                            f"基準日收盤 {snap_cl:,.2f} 元暫守月線 20MA（{ma20_snap:,.2f} 元，距離 {ma20_diff_pct:+.2f}%），"
+                            f"但籌碼分數僅 {conv_score} 分（<55），若跌破月線須留意轉弱風險（僅作視覺提醒，不參與純籌碼評分）。"
+                        ),
+                    })
+            else:
+                sc_badges.insert(0, {
+                    "label": "🛡️ 籌碼<55·留意月線",
+                    "level": "warn",
+                    "detail": f"籌碼分數為 {conv_score} 分（<55），請留意月線支撐（交易日未滿 20 日，僅作視覺提醒，不參與純籌碼評分）。",
+                })
+
         div_alert = analysis.get("divergence_alert")
         if div_alert:
             div_title = str(div_alert.get("title", ""))
@@ -3304,7 +3341,7 @@ if target_stock:
                 })
 
         if sc_badges:
-            cls_map = {"bull": "res-bull", "bear": "res-bear", "warn": "res-warn", "info": "res-info"}
+            cls_map = {"bull": "res-bull", "bear": "res-bear", "warn": "res-warn", "orange": "res-orange", "info": "res-info"}
             pill_list = [
                 f'<span class="res-badge {cls_map.get(b.get("level", "info"), "res-info")}" title="{str(b.get("detail", "")).replace(chr(34), "&quot;")}">{b.get("label", "")}</span>'
                 for b in sc_badges
@@ -3379,7 +3416,7 @@ if target_stock:
     c_opt1, c_opt2, c_opt3, c_opt4, c_opt5 = st.columns([0.95, 2.15, 1.00, 1.02, 1.02])
     b_chart_seg = f"·廣度≥{int(round(active_long_breadth))}%" if active_long_breadth > 0 else ""
     with c_opt1:
-        show_ma = st.checkbox("顯示 10/20MA", value=False, help="均線僅作主圖視覺對照，已完全排除於籌碼評分與回測之外")
+        show_ma = st.checkbox("顯示 10/20MA", value=True, help="均線僅作主圖視覺對照，已完全排除於籌碼評分與回測之外")
     with c_opt2:
         show_health_regime = st.checkbox(
             f"籌碼波段燈號 (C3純多 ≥{active_bull_in}{b_chart_seg} / <{active_bull_out})",
