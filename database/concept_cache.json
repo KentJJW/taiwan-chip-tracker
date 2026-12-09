@@ -9,6 +9,16 @@
     "source": "gemini",
     "updated_at": "2026-12-08"
   },
+  "1316": {
+    "name": "上曜",
+    "tags": [
+      "營建建案",
+      "生技保健"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-09"
+  },
   "1326": {
     "name": "台化",
     "tags": [
@@ -107,6 +117,26 @@
     "industry": "",
     "source": "moneydj",
     "updated_at": "2026-12-04"
+  },
+  "2395": {
+    "name": "研華",
+    "tags": [
+      "工業電腦",
+      "邊緣AI"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-09"
+  },
+  "2412": {
+    "name": "中華電",
+    "tags": [
+      "電信營運",
+      "5G傳輸"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-09"
   },
   "2464": {
     "name": "盟立",
@@ -227,6 +257,16 @@
     "source": "gemini",
     "updated_at": "2026-12-05"
   },
+  "3044": {
+    "name": "健鼎",
+    "tags": [
+      "伺服器PCB",
+      "車用PCB"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-09"
+  },
   "3045": {
     "name": "台灣大",
     "tags": [
@@ -236,6 +276,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-07"
+  },
+  "3056": {
+    "name": "富華新",
+    "tags": [
+      "台中建商",
+      "營建建案"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-09"
   },
   "3105": {
     "name": "穩懋",
@@ -305,6 +355,16 @@
     "industry": "",
     "source": "moneydj",
     "updated_at": "2026-12-04"
+  },
+  "3529": {
+    "name": "力旺",
+    "tags": [
+      "矽智財IP",
+      "先進製程"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-09"
   },
   "3661": {
     "name": "世芯-KY",
@@ -393,6 +453,26 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-05"
+  },
+  "6023": {
+    "name": "元大期",
+    "tags": [
+      "期貨經紀",
+      "金控手續費"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-09"
+  },
+  "6116": {
+    "name": "彩晶",
+    "tags": [
+      "中小尺寸面板",
+      "車載面板"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-09"
   },
   "6140": {
     "name": "訊達",

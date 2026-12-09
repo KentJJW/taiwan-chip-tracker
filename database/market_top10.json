@@ -1,5 +1,5 @@
 {
-  "latest_date": "2026-12-08",
+  "latest_date": "2026-12-09",
   "history": {
     "2026-12-08": {
       "scan_time": "2026-12-09 08:44",
@@ -69,7 +69,21 @@
           "concepts": [
             "預鑄工法",
             "高科技廠房營建"
-          ]
+          ],
+          "post5_high_close": 201.0,
+          "post5_high": 201.0,
+          "post5_high_date": "2026-12-09",
+          "post5_low": 197.0,
+          "post5_last_close": 201.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-09": [
+              201.0,
+              197.0,
+              201.0
+            ]
+          }
         },
         {
           "code": "2609",
@@ -106,7 +120,21 @@
           "concepts": [
             "貨櫃航運",
             "遠洋航運"
-          ]
+          ],
+          "post5_high_close": 58.0,
+          "post5_high": 58.4,
+          "post5_high_date": "2026-12-09",
+          "post5_low": 57.6,
+          "post5_last_close": 58.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-09": [
+              58.4,
+              57.6,
+              58.0
+            ]
+          }
         },
         {
           "code": "3293",
@@ -144,7 +172,21 @@
           "concepts": [
             "遊戲手遊",
             "博弈遊戲"
-          ]
+          ],
+          "post5_high_close": 818.0,
+          "post5_high": 833.0,
+          "post5_high_date": "2026-12-09",
+          "post5_low": 811.0,
+          "post5_last_close": 818.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-09": [
+              833.0,
+              811.0,
+              818.0
+            ]
+          }
         },
         {
           "code": "6245",
@@ -183,7 +225,21 @@
           "concepts": [
             "網路安全",
             "工業電腦"
-          ]
+          ],
+          "post5_high_close": 115.0,
+          "post5_high": 123.5,
+          "post5_high_date": "2026-12-09",
+          "post5_low": 110.0,
+          "post5_last_close": 115.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-09": [
+              123.5,
+              110.0,
+              115.0
+            ]
+          }
         },
         {
           "code": "1309",
@@ -220,7 +276,21 @@
           "concepts": [
             "塑化原料",
             "EPS塑膠"
-          ]
+          ],
+          "post5_high_close": 10.2,
+          "post5_high": 10.4,
+          "post5_high_date": "2026-12-09",
+          "post5_low": 10.1,
+          "post5_last_close": 10.2,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-09": [
+              10.4,
+              10.1,
+              10.2
+            ]
+          }
         },
         {
           "code": "1476",
@@ -257,7 +327,21 @@
           "concepts": [
             "機能服飾",
             "成衣代工"
-          ]
+          ],
+          "post5_high_close": 389.5,
+          "post5_high": 399.0,
+          "post5_high_date": "2026-12-09",
+          "post5_low": 386.5,
+          "post5_last_close": 389.5,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-09": [
+              399.0,
+              386.5,
+              389.5
+            ]
+          }
         },
         {
           "code": "6446",
@@ -295,7 +379,21 @@
           "concepts": [
             "生技新藥",
             "罕病藥物"
-          ]
+          ],
+          "post5_high_close": 1280.0,
+          "post5_high": 1320.0,
+          "post5_high_date": "2026-12-09",
+          "post5_low": 1265.0,
+          "post5_last_close": 1280.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-09": [
+              1320.0,
+              1265.0,
+              1280.0
+            ]
+          }
         },
         {
           "code": "2547",
@@ -332,7 +430,21 @@
           "concepts": [
             "循環經濟",
             "建商營建"
-          ]
+          ],
+          "post5_high_close": 9.15,
+          "post5_high": 9.21,
+          "post5_high_date": "2026-12-09",
+          "post5_low": 9.12,
+          "post5_last_close": 9.15,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-09": [
+              9.21,
+              9.12,
+              9.15
+            ]
+          }
         },
         {
           "code": "8415",
@@ -369,7 +481,21 @@
           "concepts": [
             "扣件螺絲",
             "美國概念股"
-          ]
+          ],
+          "post5_high_close": 50.3,
+          "post5_high": 50.9,
+          "post5_high_date": "2026-12-09",
+          "post5_low": 47.55,
+          "post5_last_close": 50.3,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-09": [
+              50.9,
+              47.55,
+              50.3
+            ]
+          }
         },
         {
           "code": "2542",
@@ -407,7 +533,21 @@
           "concepts": [
             "建商營建",
             "房市概念"
-          ]
+          ],
+          "post5_high_close": 38.9,
+          "post5_high": 39.2,
+          "post5_high_date": "2026-12-09",
+          "post5_low": 38.25,
+          "post5_last_close": 38.9,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-09": [
+              39.2,
+              38.25,
+              38.9
+            ]
+          }
         }
       ],
       "breakout_top10": [
@@ -450,7 +590,21 @@
           "concepts": [
             "網路傳輸線",
             "低軌衛星線材"
-          ]
+          ],
+          "post5_high_close": 66.7,
+          "post5_high": 71.9,
+          "post5_high_date": "2026-12-09",
+          "post5_low": 65.5,
+          "post5_last_close": 66.7,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-09": [
+              71.9,
+              65.5,
+              66.7
+            ]
+          }
         },
         {
           "code": "3661",
@@ -489,7 +643,21 @@
           "concepts": [
             "ASIC設計",
             "矽智財IP"
-          ]
+          ],
+          "post5_high_close": 4050.0,
+          "post5_high": 4230.0,
+          "post5_high_date": "2026-12-09",
+          "post5_low": 3995.0,
+          "post5_last_close": 4050.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-09": [
+              4230.0,
+              3995.0,
+              4050.0
+            ]
+          }
         },
         {
           "code": "6140",
@@ -529,7 +697,21 @@
           "concepts": [
             "資訊整合服務",
             "伺服器通路"
-          ]
+          ],
+          "post5_high_close": 38.1,
+          "post5_high": 44.25,
+          "post5_high_date": "2026-12-09",
+          "post5_low": 37.4,
+          "post5_last_close": 38.1,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-09": [
+              44.25,
+              37.4,
+              38.1
+            ]
+          }
         },
         {
           "code": "1536",
@@ -568,6 +750,822 @@
           "concepts": [
             "汽車傳動組件",
             "特斯拉供應鏈"
+          ],
+          "post5_high_close": 34.0,
+          "post5_high": 34.85,
+          "post5_high_date": "2026-12-09",
+          "post5_low": 33.9,
+          "post5_last_close": 34.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-09": [
+              34.85,
+              33.9,
+              34.0
+            ]
+          }
+        }
+      ]
+    },
+    "2026-12-09": {
+      "scan_time": "2026-12-09 21:33",
+      "market_date": "2026-12-09",
+      "anchor_date": "2026-12-09",
+      "elapsed_sec": 247.6,
+      "channel_stats": {
+        "twse_daily": 1086,
+        "tpex_daily": 859,
+        "ch_a": 40,
+        "ch_a_twse": 25,
+        "ch_a_tpex": 15,
+        "ch_ratio": 30,
+        "ch_ratio_twse": 18,
+        "ch_ratio_tpex": 12,
+        "ch_b": 26,
+        "ch_b_twse": 16,
+        "ch_b_tpex": 10,
+        "ch_c": 20,
+        "ch_c_twse": 12,
+        "ch_c_tpex": 8,
+        "after_filter": 77,
+        "selected": 60
+      },
+      "diagnostics": {
+        "selected": 60,
+        "twse_ok": 38,
+        "tpex_ok": 21,
+        "yf_ok": 57,
+        "strong_qualified": 13,
+        "breakout_qualified": 9,
+        "drops": {
+          "no_today_margin": 1
+        }
+      },
+      "evaluated_count": 59,
+      "top10": [
+        {
+          "code": "3293",
+          "name": "鈊象",
+          "market": ".TWO",
+          "anchor_date": "2026-12-09",
+          "score": 89,
+          "trend_score": 30,
+          "trend_wave": 16,
+          "trend_conc": 10,
+          "momentum_score": 9,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 14.32,
+          "conc_20d": 17.86,
+          "breadth_5d": 52.4,
+          "wave_20d_ctrl": 19.96,
+          "wave_20d_net": 7051,
+          "close": 818.0,
+          "pct_chg": 0.12,
+          "top_buyer": "台灣摩根士丹利",
+          "sources": [
+            "主力5日",
+            "法人佔量",
+            "法人金額"
+          ],
+          "score_chg_5d": 11,
+          "score_chg_10d": 11,
+          "trend_chg_5d": 4,
+          "trend_chg_10d": 4,
+          "consec_65": 50,
+          "breakout_score": 0,
+          "breakout_tags": [],
+          "concepts": [
+            "遊戲手遊",
+            "博弈遊戲"
+          ]
+        },
+        {
+          "code": "2609",
+          "name": "陽明",
+          "market": ".TW",
+          "anchor_date": "2026-12-09",
+          "score": 85,
+          "trend_score": 26,
+          "trend_wave": 16,
+          "trend_conc": 10,
+          "momentum_score": 9,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 18.06,
+          "conc_20d": 8.04,
+          "breadth_5d": 50.0,
+          "wave_20d_ctrl": 6.73,
+          "wave_20d_net": 19915,
+          "close": 58.0,
+          "pct_chg": -0.17,
+          "top_buyer": "台灣摩根士丹利",
+          "sources": [
+            "主力5日"
+          ],
+          "score_chg_5d": 26,
+          "score_chg_10d": 11,
+          "trend_chg_5d": 17,
+          "trend_chg_10d": 0,
+          "consec_65": 4,
+          "breakout_score": 0,
+          "breakout_tags": [],
+          "concepts": [
+            "貨櫃航運",
+            "遠洋航運"
+          ]
+        },
+        {
+          "code": "3056",
+          "name": "富華新",
+          "market": ".TW",
+          "anchor_date": "2026-12-09",
+          "score": 83,
+          "trend_score": 27,
+          "trend_wave": 16,
+          "trend_conc": 10,
+          "momentum_score": 6,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 19.88,
+          "conc_20d": 30.96,
+          "breadth_5d": 58.8,
+          "wave_20d_ctrl": 33.59,
+          "wave_20d_net": 7599,
+          "close": 12.3,
+          "pct_chg": 6.49,
+          "top_buyer": "元大-文心",
+          "sources": [
+            "法人佔量"
+          ],
+          "score_chg_5d": 1,
+          "score_chg_10d": 5,
+          "trend_chg_5d": 1,
+          "trend_chg_10d": 1,
+          "consec_65": 19,
+          "breakout_score": 0,
+          "breakout_tags": [],
+          "concepts": [
+            "台中建商",
+            "營建建案"
+          ]
+        },
+        {
+          "code": "6023",
+          "name": "元大期",
+          "market": ".TWO",
+          "anchor_date": "2026-12-09",
+          "score": 78,
+          "trend_score": 26,
+          "trend_wave": 16,
+          "trend_conc": 10,
+          "momentum_score": 2,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 26.16,
+          "conc_20d": 15.1,
+          "breadth_5d": 52.9,
+          "wave_20d_ctrl": 18.99,
+          "wave_20d_net": 1842,
+          "close": 83.7,
+          "pct_chg": 1.95,
+          "top_buyer": "兆豐-復興",
+          "sources": [
+            "法人佔量"
+          ],
+          "score_chg_5d": 1,
+          "score_chg_10d": 0,
+          "trend_chg_5d": 0,
+          "trend_chg_10d": 0,
+          "consec_65": 14,
+          "breakout_score": 0,
+          "breakout_tags": [],
+          "concepts": [
+            "期貨經紀",
+            "金控手續費"
+          ]
+        },
+        {
+          "code": "3044",
+          "name": "健鼎",
+          "market": ".TW",
+          "anchor_date": "2026-12-09",
+          "score": 75,
+          "trend_score": 17,
+          "trend_wave": 11,
+          "trend_conc": 6,
+          "momentum_score": 8,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 6.68,
+          "conc_20d": 2.55,
+          "breadth_5d": 60.9,
+          "wave_20d_ctrl": 1.85,
+          "wave_20d_net": 2059,
+          "close": 534.0,
+          "pct_chg": 9.99,
+          "top_buyer": "永豐金證券",
+          "sources": [
+            "法人金額",
+            "收紅量值"
+          ],
+          "score_chg_5d": 22,
+          "score_chg_10d": 36,
+          "trend_chg_5d": 15,
+          "trend_chg_10d": 27,
+          "consec_65": 1,
+          "breakout_score": 82,
+          "breakout_tags": [
+            "10日趨勢+27",
+            "剛破65線",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "伺服器PCB",
+            "車用PCB"
+          ]
+        },
+        {
+          "code": "6116",
+          "name": "彩晶",
+          "market": ".TW",
+          "anchor_date": "2026-12-09",
+          "score": 74,
+          "trend_score": 23,
+          "trend_wave": 13,
+          "trend_conc": 7,
+          "momentum_score": 1,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 9.44,
+          "conc_20d": 4.33,
+          "breadth_5d": 60.0,
+          "wave_20d_ctrl": 7.19,
+          "wave_20d_net": 20369,
+          "close": 11.35,
+          "pct_chg": 0.44,
+          "top_buyer": "元大-中崙",
+          "sources": [
+            "主力5日"
+          ],
+          "score_chg_5d": 1,
+          "score_chg_10d": 3,
+          "trend_chg_5d": 2,
+          "trend_chg_10d": 11,
+          "consec_65": 14,
+          "breakout_score": 69,
+          "breakout_tags": [
+            "10日轉強+11",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "中小尺寸面板",
+            "車載面板"
+          ]
+        },
+        {
+          "code": "2412",
+          "name": "中華電",
+          "market": ".TW",
+          "anchor_date": "2026-12-09",
+          "score": 74,
+          "trend_score": 23,
+          "trend_wave": 16,
+          "trend_conc": 7,
+          "momentum_score": 1,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 9.19,
+          "conc_20d": 5.27,
+          "breadth_5d": 56.5,
+          "wave_20d_ctrl": 7.1,
+          "wave_20d_net": 41781,
+          "close": 167.0,
+          "pct_chg": 1.52,
+          "top_buyer": "凱基",
+          "sources": [
+            "主力5日",
+            "法人金額"
+          ],
+          "score_chg_5d": 5,
+          "score_chg_10d": -3,
+          "trend_chg_5d": 2,
+          "trend_chg_10d": -3,
+          "consec_65": 60,
+          "breakout_score": 39,
+          "breakout_tags": [
+            "5D集中加速"
+          ],
+          "concepts": [
+            "電信營運",
+            "5G傳輸"
+          ]
+        },
+        {
+          "code": "6919",
+          "name": "康霈*",
+          "market": ".TW",
+          "anchor_date": "2026-12-09",
+          "score": 74,
+          "trend_score": 22,
+          "trend_wave": 10,
+          "trend_conc": 9,
+          "momentum_score": 2,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 11.92,
+          "conc_20d": 6.19,
+          "breadth_5d": 57.9,
+          "wave_20d_ctrl": 6.76,
+          "wave_20d_net": 11706,
+          "close": 80.1,
+          "pct_chg": 5.53,
+          "top_buyer": "統一",
+          "sources": [
+            "主力5日"
+          ],
+          "score_chg_5d": 24,
+          "score_chg_10d": 17,
+          "trend_chg_5d": 22,
+          "trend_chg_10d": 15,
+          "consec_65": 2,
+          "breakout_score": 78,
+          "breakout_tags": [
+            "5日趨勢+22",
+            "剛破65線",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "生技新藥",
+            "減重商機"
+          ]
+        },
+        {
+          "code": "3529",
+          "name": "力旺",
+          "market": ".TWO",
+          "anchor_date": "2026-12-09",
+          "score": 72,
+          "trend_score": 17,
+          "trend_wave": 8,
+          "trend_conc": 5,
+          "momentum_score": 5,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 7.68,
+          "conc_20d": 1.89,
+          "breadth_5d": 69.6,
+          "wave_20d_ctrl": 2.24,
+          "wave_20d_net": 613,
+          "close": 3115.0,
+          "pct_chg": 5.59,
+          "top_buyer": "摩根大通",
+          "sources": [
+            "主力5日",
+            "法人佔量",
+            "法人金額",
+            "收紅量值"
+          ],
+          "score_chg_5d": 21,
+          "score_chg_10d": 36,
+          "trend_chg_5d": 29,
+          "trend_chg_10d": 29,
+          "consec_65": 1,
+          "breakout_score": 82,
+          "breakout_tags": [
+            "10日趨勢+29",
+            "剛破65線",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "矽智財IP",
+            "先進製程"
+          ]
+        },
+        {
+          "code": "2395",
+          "name": "研華",
+          "market": ".TW",
+          "anchor_date": "2026-12-09",
+          "score": 70,
+          "trend_score": 19,
+          "trend_wave": 16,
+          "trend_conc": 4,
+          "momentum_score": 1,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 3.27,
+          "conc_20d": 3.28,
+          "breadth_5d": 58.3,
+          "wave_20d_ctrl": 4.14,
+          "wave_20d_net": 2115,
+          "close": 673.0,
+          "pct_chg": 2.91,
+          "top_buyer": "台灣摩根士丹利",
+          "sources": [
+            "收紅量值"
+          ],
+          "score_chg_5d": 3,
+          "score_chg_10d": 3,
+          "trend_chg_5d": 2,
+          "trend_chg_10d": 3,
+          "consec_65": 15,
+          "breakout_score": 52,
+          "breakout_tags": [],
+          "concepts": [
+            "工業電腦",
+            "邊緣AI"
+          ]
+        }
+      ],
+      "breakout_top10": [
+        {
+          "code": "3044",
+          "name": "健鼎",
+          "market": ".TW",
+          "anchor_date": "2026-12-09",
+          "score": 75,
+          "trend_score": 17,
+          "trend_wave": 11,
+          "trend_conc": 6,
+          "momentum_score": 8,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 6.68,
+          "conc_20d": 2.55,
+          "breadth_5d": 60.9,
+          "wave_20d_ctrl": 1.85,
+          "wave_20d_net": 2059,
+          "close": 534.0,
+          "pct_chg": 9.99,
+          "top_buyer": "永豐金證券",
+          "sources": [
+            "法人金額",
+            "收紅量值"
+          ],
+          "score_chg_5d": 22,
+          "score_chg_10d": 36,
+          "trend_chg_5d": 15,
+          "trend_chg_10d": 27,
+          "consec_65": 1,
+          "breakout_score": 82,
+          "breakout_tags": [
+            "10日趨勢+27",
+            "剛破65線",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "伺服器PCB",
+            "車用PCB"
+          ]
+        },
+        {
+          "code": "3529",
+          "name": "力旺",
+          "market": ".TWO",
+          "anchor_date": "2026-12-09",
+          "score": 72,
+          "trend_score": 17,
+          "trend_wave": 8,
+          "trend_conc": 5,
+          "momentum_score": 5,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 7.68,
+          "conc_20d": 1.89,
+          "breadth_5d": 69.6,
+          "wave_20d_ctrl": 2.24,
+          "wave_20d_net": 613,
+          "close": 3115.0,
+          "pct_chg": 5.59,
+          "top_buyer": "摩根大通",
+          "sources": [
+            "主力5日",
+            "法人佔量",
+            "法人金額",
+            "收紅量值"
+          ],
+          "score_chg_5d": 21,
+          "score_chg_10d": 36,
+          "trend_chg_5d": 29,
+          "trend_chg_10d": 29,
+          "consec_65": 1,
+          "breakout_score": 82,
+          "breakout_tags": [
+            "10日趨勢+29",
+            "剛破65線",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "矽智財IP",
+            "先進製程"
+          ]
+        },
+        {
+          "code": "6919",
+          "name": "康霈*",
+          "market": ".TW",
+          "anchor_date": "2026-12-09",
+          "score": 74,
+          "trend_score": 22,
+          "trend_wave": 10,
+          "trend_conc": 9,
+          "momentum_score": 2,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 11.92,
+          "conc_20d": 6.19,
+          "breadth_5d": 57.9,
+          "wave_20d_ctrl": 6.76,
+          "wave_20d_net": 11706,
+          "close": 80.1,
+          "pct_chg": 5.53,
+          "top_buyer": "統一",
+          "sources": [
+            "主力5日"
+          ],
+          "score_chg_5d": 24,
+          "score_chg_10d": 17,
+          "trend_chg_5d": 22,
+          "trend_chg_10d": 15,
+          "consec_65": 2,
+          "breakout_score": 78,
+          "breakout_tags": [
+            "5日趨勢+22",
+            "剛破65線",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "生技新藥",
+            "減重商機"
+          ]
+        },
+        {
+          "code": "1316",
+          "name": "上曜",
+          "market": ".TW",
+          "anchor_date": "2026-12-09",
+          "score": 68,
+          "trend_score": 16,
+          "trend_wave": 11,
+          "trend_conc": 5,
+          "momentum_score": 2,
+          "day_trade_score": 0,
+          "scenario_id": 2,
+          "scenario_type": "bull",
+          "sub_type": "偏多吸籌",
+          "conc_5d": 14.22,
+          "conc_20d": 1.35,
+          "breadth_5d": 57.9,
+          "wave_20d_ctrl": 2.11,
+          "wave_20d_net": 425,
+          "close": 8.45,
+          "pct_chg": 0.48,
+          "top_buyer": "美林",
+          "sources": [
+            "法人佔量"
+          ],
+          "score_chg_5d": 12,
+          "score_chg_10d": 26,
+          "trend_chg_5d": 10,
+          "trend_chg_10d": 33,
+          "consec_65": 2,
+          "breakout_score": 78,
+          "breakout_tags": [
+            "10日趨勢+33",
+            "剛破65線",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "營建建案",
+            "生技保健"
+          ]
+        },
+        {
+          "code": "2603",
+          "name": "長榮",
+          "market": ".TW",
+          "anchor_date": "2026-12-09",
+          "score": 69,
+          "trend_score": 10,
+          "trend_wave": 6,
+          "trend_conc": 4,
+          "momentum_score": 9,
+          "day_trade_score": 0,
+          "scenario_id": 2,
+          "scenario_type": "bull",
+          "sub_type": "偏多吸籌",
+          "conc_5d": 17.95,
+          "conc_20d": 1.98,
+          "breadth_5d": 59.1,
+          "wave_20d_ctrl": 0.6,
+          "wave_20d_net": 2323,
+          "close": 263.0,
+          "pct_chg": 1.35,
+          "top_buyer": "摩根大通",
+          "sources": [
+            "主力5日",
+            "法人佔量",
+            "法人金額"
+          ],
+          "score_chg_5d": 34,
+          "score_chg_10d": -1,
+          "trend_chg_5d": 23,
+          "trend_chg_10d": -10,
+          "consec_65": 1,
+          "breakout_score": 72,
+          "breakout_tags": [
+            "5日趨勢+23",
+            "剛破65線",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "貨櫃航運",
+            "遠洋航運"
+          ]
+        },
+        {
+          "code": "6116",
+          "name": "彩晶",
+          "market": ".TW",
+          "anchor_date": "2026-12-09",
+          "score": 74,
+          "trend_score": 23,
+          "trend_wave": 13,
+          "trend_conc": 7,
+          "momentum_score": 1,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 9.44,
+          "conc_20d": 4.33,
+          "breadth_5d": 60.0,
+          "wave_20d_ctrl": 7.19,
+          "wave_20d_net": 20369,
+          "close": 11.35,
+          "pct_chg": 0.44,
+          "top_buyer": "元大-中崙",
+          "sources": [
+            "主力5日"
+          ],
+          "score_chg_5d": 1,
+          "score_chg_10d": 3,
+          "trend_chg_5d": 2,
+          "trend_chg_10d": 11,
+          "consec_65": 14,
+          "breakout_score": 69,
+          "breakout_tags": [
+            "10日轉強+11",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "中小尺寸面板",
+            "車載面板"
+          ]
+        },
+        {
+          "code": "2395",
+          "name": "研華",
+          "market": ".TW",
+          "anchor_date": "2026-12-09",
+          "score": 70,
+          "trend_score": 19,
+          "trend_wave": 16,
+          "trend_conc": 4,
+          "momentum_score": 1,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 3.27,
+          "conc_20d": 3.28,
+          "breadth_5d": 58.3,
+          "wave_20d_ctrl": 4.14,
+          "wave_20d_net": 2115,
+          "close": 673.0,
+          "pct_chg": 2.91,
+          "top_buyer": "台灣摩根士丹利",
+          "sources": [
+            "收紅量值"
+          ],
+          "score_chg_5d": 3,
+          "score_chg_10d": 3,
+          "trend_chg_5d": 2,
+          "trend_chg_10d": 3,
+          "consec_65": 15,
+          "breakout_score": 52,
+          "breakout_tags": [],
+          "concepts": [
+            "工業電腦",
+            "邊緣AI"
+          ]
+        },
+        {
+          "code": "5490",
+          "name": "同亨",
+          "market": ".TWO",
+          "anchor_date": "2026-12-09",
+          "score": 68,
+          "trend_score": 10,
+          "trend_wave": 8,
+          "trend_conc": 2,
+          "momentum_score": 8,
+          "day_trade_score": 0,
+          "scenario_id": 2,
+          "scenario_type": "bull",
+          "sub_type": "偏多吸籌",
+          "conc_5d": 0.25,
+          "conc_20d": 1.1,
+          "breadth_5d": 65.2,
+          "wave_20d_ctrl": 1.48,
+          "wave_20d_net": 1803,
+          "close": 39.3,
+          "pct_chg": 7.97,
+          "top_buyer": "美商高盛",
+          "sources": [
+            "主力5日"
+          ],
+          "score_chg_5d": -3,
+          "score_chg_10d": -2,
+          "trend_chg_5d": -7,
+          "trend_chg_10d": -5,
+          "consec_65": 2,
+          "breakout_score": 42,
+          "breakout_tags": [
+            "剛破65線",
+            "動能點火"
+          ],
+          "concepts": [
+            "電子支付",
+            "刷機終端"
+          ]
+        },
+        {
+          "code": "2412",
+          "name": "中華電",
+          "market": ".TW",
+          "anchor_date": "2026-12-09",
+          "score": 74,
+          "trend_score": 23,
+          "trend_wave": 16,
+          "trend_conc": 7,
+          "momentum_score": 1,
+          "day_trade_score": 0,
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 9.19,
+          "conc_20d": 5.27,
+          "breadth_5d": 56.5,
+          "wave_20d_ctrl": 7.1,
+          "wave_20d_net": 41781,
+          "close": 167.0,
+          "pct_chg": 1.52,
+          "top_buyer": "凱基",
+          "sources": [
+            "主力5日",
+            "法人金額"
+          ],
+          "score_chg_5d": 5,
+          "score_chg_10d": -3,
+          "trend_chg_5d": 2,
+          "trend_chg_10d": -3,
+          "consec_65": 60,
+          "breakout_score": 39,
+          "breakout_tags": [
+            "5D集中加速"
+          ],
+          "concepts": [
+            "電信營運",
+            "5G傳輸"
           ]
         }
       ]
