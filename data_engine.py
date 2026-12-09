@@ -3265,7 +3265,7 @@ def update_stock_database(
         sim_meta = simulate_swing_backtest(
             df_price_full=df_price,
             df_health=df_health_meta,
-            long_entry=int(STRATEGY_PARAMS.get("bull_score_min", 60)),
+            long_entry=int(STRATEGY_PARAMS.get("bull_score_min", 65)),
             long_exit=int(STRATEGY_PARAMS.get("long_exit_score", 40)),
             short_entry=int(STRATEGY_PARAMS.get("short_entry_score", 25)),
             short_exit=int(STRATEGY_PARAMS.get("short_exit_score", 45)),
