@@ -1050,13 +1050,14 @@ def _extract_turnaround_from_health(
     today_score: int,
     today_trend: int,
 ) -> dict:
-    """由歷史每日籌碼評分序列萃取近 5/10 日總分變動、中線趨勢變動與連續站上 60 分天數"""
+    """由歷史每日籌碼評分序列萃取近 5/10 日總分變動、中線趨勢變動與連續站上 65 分天數"""
+    bull_min = int(STRATEGY_PARAMS.get("bull_score_min", 65))
     fallback = {
         "score_chg_5d": None,
         "score_chg_10d": None,
         "trend_chg_5d": None,
         "trend_chg_10d": None,
-        "consec_60": 1 if today_score >= 60 else 0,
+        "consec_65": 1 if today_score >= bull_min else 0,
     }
     try:
         if df_health is None or df_health.empty or "health_score" not in df_health.columns:
@@ -1082,10 +1083,10 @@ def _extract_turnaround_from_health(
         trend_chg_5d = int(round(trends[-1] - trends[-6])) if n >= 6 else None
         trend_chg_10d = int(round(trends[-1] - trends[-11])) if n >= 11 else None
 
-        consec_60 = 0
+        consec_65 = 0
         for sc_v in reversed(scores):
-            if sc_v >= 60.0:
-                consec_60 += 1
+            if sc_v >= float(bull_min):
+                consec_65 += 1
             else:
                 break
 
@@ -1094,7 +1095,7 @@ def _extract_turnaround_from_health(
             "score_chg_10d": score_chg_10d,
             "trend_chg_5d": trend_chg_5d,
             "trend_chg_10d": trend_chg_10d,
-            "consec_60": consec_60,
+            "consec_65": consec_65,
         }
     except Exception:
         return fallback
@@ -1114,17 +1115,18 @@ def _compute_breakout_score_and_tags(
 ) -> tuple[int, list[str]]:
     """
     100% 純籌碼「起漲轉折分數 (0~100)」（對齊 C3 純做多策略，不設均線乖離上限）：
-    - 入榜門檻：籌碼總分嚴格鎖定 60～72（>72 交由強勢鎖碼榜承接）、波段合力 >= +6、
+    - 入榜門檻：籌碼總分嚴格鎖定 65～75（>75 歸類至強勢鎖碼榜承接）、波段合力 >= +6、
       中線趨勢 >= +10（若趨勢 +8~+9 須搭配近 5/10 日趨勢大翻多 >= +8）、
       近 5 日主力分點廣度 >= 50%（濾除少數主力硬撐之假起漲）
-    - 四大計分：黃金起漲位階(30) ＋ 中線翻多斜率(30) ＋ 站穩起漲第 3~10 日新鮮度(20) ＋ 籌碼紮實與短線加速(20)
+    - 四大計分：黃金起漲位階(30) ＋ 中線翻多斜率(30) ＋ 站穩 65 分第 3~10 日新鮮度(20) ＋ 籌碼紮實與短線加速(20)
     """
     ta = turnaround or {}
     t5 = ta.get("trend_chg_5d")
     t10 = ta.get("trend_chg_10d")
     s5 = ta.get("score_chg_5d")
     s10 = ta.get("score_chg_10d")
-    consec_60 = int(ta.get("consec_60", 1 if score >= 60 else 0) or 0)
+    bull_min = int(STRATEGY_PARAMS.get("bull_score_min", 65))
+    consec_65 = int(ta.get("consec_65", 1 if score >= bull_min else 0) or 0)
 
     if t10 is not None and t5 is not None:
         if t10 >= t5:
@@ -1142,10 +1144,10 @@ def _compute_breakout_score_and_tags(
     min_breadth = float(STRATEGY_PARAMS.get("long_entry_min_breadth", 50.0))
     breadth_ok = True if (min_breadth <= 0.0 or breadth_5d is None) else (float(breadth_5d) >= min_breadth)
 
-    # 入榜防呆：嚴格鎖定 60～72 分（>72 交給強勢鎖碼榜）、擋掉 60～64 靠短線動能硬拱與主力廣度 <50% 少數硬撐假突破
+    # 入榜防呆：嚴格鎖定 65～75 分（>75 交給強勢鎖碼榜）、剔除 60～64 雜訊帶與主力廣度 <50% 少數硬撐
     if (
-        score < 60
-        or score > 72
+        score < bull_min
+        or score > 75
         or wave_score < 6
         or trend_score < 8
         or (trend_score < 10 and t_delta < 8)
@@ -1155,8 +1157,8 @@ def _compute_breakout_score_and_tags(
 
     tags: list[str] = []
 
-    # 1. 黃金起漲位階 (30 分)：65~72 為第一波起漲加速甜蜜帶，60~64 須靠下方翻多斜率補分
-    sc = 30 if 65 <= score <= 72 else 14
+    # 1. 黃金起漲位階 (30 分)：65~72 為首波起漲黃金帶 (30)，73~75 為初升擴張帶 (26)
+    sc = 30 if bull_min <= score <= 72 else 26
 
     # 2. 中線趨勢翻多斜率 (30 分)
     if t_delta >= 12:
@@ -1177,15 +1179,15 @@ def _compute_breakout_score_and_tags(
     elif s_delta10 >= 3:
         sc += 3
 
-    # 3. 站穩起漲新鮮度 (20 分)：第 3~10 天站穩 60 分爆發力最強，超過 15 天老多頭扣分讓位
-    if 3 <= consec_60 <= 10:
+    # 3. 站穩起漲新鮮度 (20 分)：第 3~10 天站穩 65 分爆發力最強，超過 15 天老多頭扣分讓位
+    if 3 <= consec_65 <= 10:
         sc += 20
-        tags.append(f"站穩第{consec_60}日")
-    elif 11 <= consec_60 <= 15:
+        tags.append(f"站穩第{consec_65}日")
+    elif 11 <= consec_65 <= 15:
         sc += 10
-    elif 1 <= consec_60 <= 2:
+    elif 1 <= consec_65 <= 2:
         sc += 6
-        tags.append("剛破60線")
+        tags.append("剛破65線")
     else:  # > 15 天
         sc -= 6
 
@@ -1287,7 +1289,7 @@ def _pack_rank_item(
         "score_chg_10d": ta.get("score_chg_10d"),
         "trend_chg_5d": ta.get("trend_chg_5d"),
         "trend_chg_10d": ta.get("trend_chg_10d"),
-        "consec_60": int(ta.get("consec_60", 1 if score >= 60 else 0) or 0),
+        "consec_65": int(ta.get("consec_65", 1 if score >= int(STRATEGY_PARAMS.get("bull_score_min", 65)) else 0) or 0),
         "breakout_score": b_score,
         "breakout_tags": b_tags,
     }
@@ -2010,8 +2012,20 @@ def run_market_top10_scan(
         diag_suffix = f"（診斷：{drop_diag}）" if drop_diag else ""
         return _no_today(f"{target_date} 尚未公布 " + ("、".join(miss_b) if miss_b else "完整籌碼明細") + diag_suffix, target_date)
     # --- 5. 雙榜前 15 名候選聯集補抓 2 週 TDCC 集保大戶週變化，精修最後 ±4 分 ---
+    bull_min_scan = int(STRATEGY_PARAMS.get("bull_score_min", 65))
+    min_breadth_scan = float(STRATEGY_PARAMS.get("long_entry_min_breadth", 50.0))
+
+    def _passes_strong_breadth(it: dict) -> bool:
+        b5 = it.get("breadth_5d")
+        if min_breadth_scan <= 0.0 or b5 is None:
+            return True
+        return float(b5) >= min_breadth_scan
+
     prelim_strong = sorted(
-        scored_items.values(),
+        [
+            x for x in scored_items.values()
+            if _passes_strong_breadth(x) and int(x.get("score", 0) or 0) >= (bull_min_scan - 4)
+        ],
         key=lambda x: (x["score"], x.get("wave_20d_ctrl") or -999, x.get("conc_5d") or -999),
         reverse=True,
     )
@@ -2064,10 +2078,10 @@ def run_market_top10_scan(
             for k_t in ("trend_chg_5d", "trend_chg_10d"):
                 if ta_adj.get(k_t) is not None:
                     ta_adj[k_t] = int(ta_adj[k_t]) + d_tr
-            if new_sc >= 60 and int(ta_adj.get("consec_60", 0) or 0) == 0:
-                ta_adj["consec_60"] = 1
-            elif new_sc < 60:
-                ta_adj["consec_60"] = 0
+            if new_sc >= bull_min_scan and int(ta_adj.get("consec_65", 0) or 0) == 0:
+                ta_adj["consec_65"] = 1
+            elif new_sc < bull_min_scan:
+                ta_adj["consec_65"] = 0
 
             return _pack_rank_item(
                 rp["code"], rp["name"], rp["market"], rp["anchor_dt"],
@@ -2083,9 +2097,14 @@ def run_market_top10_scan(
                 except Exception:
                     continue
 
-    # --- 6. 同時產出「🔥 強勢鎖碼 Top 10」與「🚀 起漲轉折 Top 10」並合併補齊概念股 ---
+    # --- 6. 同時產出「🔥 強勢鎖碼 Top 10（≥65 且 廣度≥50%）」與「🚀 起漲轉折 Top 10（65～75 且 廣度≥50%）」並合併補齊概念股 ---
     final_strong = sorted(
-        scored_items.values(),
+        [
+            x for x in scored_items.values()
+            if int(x.get("score", 0) or 0) >= bull_min_scan
+            and _passes_strong_breadth(x)
+            and int(x.get("scenario_id", 0) or 0) != 4
+        ],
         key=lambda x: (x["score"], x.get("trend_score", 0), x.get("wave_20d_ctrl") or -999, x.get("conc_5d") or -999),
         reverse=True,
     )
@@ -2125,6 +2144,7 @@ def run_market_top10_scan(
             "twse_ok": twse_ok_n,
             "tpex_ok": tpex_ok_n,
             "yf_ok": len(price_dfs),
+            "strong_qualified": len(final_strong),
             "breakout_qualified": len(final_breakout),
             "drops": drop_counts,
         },
