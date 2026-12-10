@@ -1142,7 +1142,8 @@ def show_market_top10_dialog(saved_list: list):
         if is_breakout:
             st.caption(
                 "📌 **純籌碼起漲轉折規則（無均線乖離限制）**：嚴格鎖定 `籌碼 65～75`（`65～72` 優先起漲、`>75` 歸類至強勢鎖碼榜）、`波段合力≥+6`、`中線趨勢≥+10`（趨勢 +8~+9 須搭配近 5/10 日趨勢翻多 ≥+8）、`主力廣度≥50%`；"
-                "依黃金位階 (30) ＋ 中線翻多斜率 (30) ＋ 站穩 65 分第 3~10 日新鮮度 (20) ＋ 集中與動能加速 (20) 評分排序，並對當日隔日沖佔量 `≥5%/8%/12%` 依序扣 `6/12/20` 分（單一本土分點獨掃 `≥15%` 扣 `8` 分）。"
+                "依黃金位階 (30) ＋ 中線翻多斜率 (30) ＋ 站穩 65 分第 3~10 日新鮮度 (20) ＋ 集中與動能加速 (20) 評分排序，"
+                "並依當日漲幅啟動隔日沖分流扣分（隔沖 `≥5%/8%/12%`：漲幅 `+5%~+7.9%` 扣 `3/6/10`、`≥+8%` 扣 `6/12/20`；單一本土分點獨掃 `≥15%` 且漲幅 `≥+8%` 扣 `8` 分；未達漲幅門檻僅亮警示免扣）。"
             )
             if not has_breakout_field:
                 st.info("ℹ️ 此歷史日期為舊版單榜紀錄，尚未包含「起漲轉折 Top 10」；請切換至「🔥 強勢鎖碼 Top 10」檢視，或點擊右上方重新掃描最新交易日。")
@@ -1286,14 +1287,28 @@ def show_market_top10_dialog(saved_list: list):
             sd_pct_v = float(item.get("single_dom_vol_pct", 0.0) or 0.0)
             sd_broker = str(item.get("single_dom_broker", "") or "")
             if dt_pct_v >= 12.0:
-                dt_warn_tip = html.escape(f"當日隔日沖買超佔全天成交量 {dt_pct_v:.1f}%（高度警戒隔日開高倒貨）{dt_who_txt}")
+                if pct >= 8.0:
+                    dt_pen_note = "起漲分 -20｜高度警戒隔日開高倒貨"
+                elif pct >= 5.0:
+                    dt_pen_note = "起漲分 -10｜留意隔日早盤倒貨震盪"
+                else:
+                    dt_pen_note = "漲幅未達 +5%·起漲分免扣｜留意早盤短線震盪"
+                dt_warn_tip = html.escape(f"當日隔日沖買超佔全天成交量 {dt_pct_v:.1f}%（{dt_pen_note}）{dt_who_txt}")
                 dt_mark = (
                     f' <span title="{dt_warn_tip}" style="cursor:help; font-size:0.68rem; font-weight:700; '
                     f'padding:1px 5px; border-radius:4px; background:rgba(239,68,68,0.22); '
                     f'color:#fca5a5; border:1px solid rgba(239,68,68,0.55); white-space:nowrap;">⚡隔沖{dt_pct_v:.0f}%</span>'
                 )
             elif dt_pct_v >= 5.0:
-                dt_warn_tip = html.escape(f"當日隔日沖買超佔全天成交量 {dt_pct_v:.1f}%（留意早盤短線震盪）{dt_who_txt}")
+                pen_hi = 12 if dt_pct_v >= 8.0 else 6
+                pen_lo = 6 if dt_pct_v >= 8.0 else 3
+                if pct >= 8.0:
+                    dt_pen_note = f"起漲分 -{pen_hi}｜留意隔日開高倒貨"
+                elif pct >= 5.0:
+                    dt_pen_note = f"起漲分 -{pen_lo}｜留意早盤短線震盪"
+                else:
+                    dt_pen_note = "漲幅未達 +5%·起漲分免扣｜留意早盤短線震盪"
+                dt_warn_tip = html.escape(f"當日隔日沖買超佔全天成交量 {dt_pct_v:.1f}%（{dt_pen_note}）{dt_who_txt}")
                 dt_mark = (
                     f' <span title="{dt_warn_tip}" style="cursor:help; font-size:0.68rem; font-weight:700; '
                     f'padding:1px 5px; border-radius:4px; background:rgba(251,146,60,0.20); '
@@ -1301,7 +1316,11 @@ def show_market_top10_dialog(saved_list: list):
                 )
             elif sd_pct_v >= 15.0:
                 sd_who = f"（{sd_broker}）" if sd_broker else ""
-                sd_warn_tip = html.escape(f"單一本土分點{sd_who}單日買超佔全天成交量 {sd_pct_v:.1f}%，留意隔日短線獲利倒貨風險")
+                if pct >= 8.0:
+                    sd_pen_note = "起漲分 -8｜留意單日突襲鎖碼隔日倒貨"
+                else:
+                    sd_pen_note = "漲幅未達 +8%·起漲分免扣｜可能為波段大戶／地緣買盤"
+                sd_warn_tip = html.escape(f"單一本土分點{sd_who}單日買超佔全天成交量 {sd_pct_v:.1f}%（{sd_pen_note}）")
                 dt_mark = (
                     f' <span title="{sd_warn_tip}" style="cursor:help; font-size:0.68rem; font-weight:700; '
                     f'padding:1px 5px; border-radius:4px; background:rgba(251,146,60,0.20); '
