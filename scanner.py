@@ -1148,6 +1148,7 @@ def _compute_breakout_score_and_tags(
     breadth_5d: float | None = None,
     dt_vol_pct: float = 0.0,
     single_dom_vol_pct: float = 0.0,
+    pct_chg: float = 0.0,
 ) -> tuple[int, list[str]]:
     """
     100% 純籌碼「起漲轉折分數 (0~100)」（對齊 C3 純做多策略，不設均線乖離上限）：
@@ -1246,16 +1247,28 @@ def _compute_breakout_score_and_tags(
     elif mom_score >= 0:
         sc += 2
 
-    # 5. 隔日沖階梯扣分（起漲榜取消中線偏多豁免）＋ 非黑名單單一本土分點單日獨掃 ≥15% 安全網（不重複扣分）
+    # 5. 方案 B：依當日漲幅啟動隔日沖分流階梯扣分 ＋ 單一非黑名單本土分點獨掃安全網（不重複扣分）
+    #    - 隔日沖 ≥5%/8%/12%：當日漲幅 ≥+8% 全額扣 6/12/20；+5%~+7.9% 輕扣一半 3/6/10；<+5% 免扣
+    #    - 單一非黑名單本土分點 ≥15%：僅當日漲幅 ≥+8% 時扣 8 分
     dt_pct_v = float(dt_vol_pct or 0.0)
     sd_pct_v = float(single_dom_vol_pct or 0.0)
-    if dt_pct_v >= 12.0:
-        sc -= 20
-    elif dt_pct_v >= 8.0:
-        sc -= 12
-    elif dt_pct_v >= 5.0 or day_trade_score < 0:
-        sc -= 6
-    elif sd_pct_v >= 15.0:
+    day_pct_v = float(pct_chg or 0.0)
+    if dt_pct_v >= 5.0:
+        if day_pct_v >= 8.0:
+            if dt_pct_v >= 12.0:
+                sc -= 20
+            elif dt_pct_v >= 8.0:
+                sc -= 12
+            else:
+                sc -= 6
+        elif day_pct_v >= 5.0:
+            if dt_pct_v >= 12.0:
+                sc -= 10
+            elif dt_pct_v >= 8.0:
+                sc -= 6
+            else:
+                sc -= 3
+    elif sd_pct_v >= 15.0 and day_pct_v >= 8.0:
         sc -= 8
 
     return max(0, min(100, int(round(sc)))), tags[:3]
@@ -1313,6 +1326,7 @@ def _pack_rank_item(
         breadth_5d=breadth_5d,
         dt_vol_pct=dt_vol_pct,
         single_dom_vol_pct=single_dom_vol_pct,
+        pct_chg=pct_chg,
     )
 
     return {
