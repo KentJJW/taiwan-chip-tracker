@@ -1651,6 +1651,7 @@ def analyze_main_force(
             "margin_info": None,
             "sbl_info": None,
             "tdcc_info": None,
+            "day_trade_info": None,
             "winner_brokers": [],
             "recent_10d_rising": {},
             "top_buyers": {},
@@ -1900,13 +1901,31 @@ def analyze_main_force(
     recent_10d_rising = dict(sorted(rising_10d.items(), key=lambda x: x[1], reverse=True)[:5])
 
     today_vol = float(full_price.iloc[-1]["volume"]) if "volume" in full_price.columns else 0.0
-    dt_buyers_today = [k for k, v in profiles.items() if v.get("is_day_trader") and v["net_1d"] > 0]
+    dt_buyers_today = sorted(
+        [k for k, v in profiles.items() if v.get("is_day_trader") and v["net_1d"] > 0],
+        key=lambda k: profiles[k]["net_1d"],
+        reverse=True,
+    )
     dt_buy_sum = sum(profiles[k]["net_1d"] for k in dt_buyers_today)
     dt_vol_pct = round((dt_buy_sum / today_vol * 100.0), 1) if today_vol > 0 else 0.0
+
+    dom_non_dt_today = [
+        (k, int(v["net_1d"]))
+        for k, v in profiles.items()
+        if (not v.get("is_day_trader")) and (not v.get("is_foreign")) and v["net_1d"] > 0
+    ]
+    if dom_non_dt_today and today_vol > 0:
+        top_dom_broker, top_dom_net = max(dom_non_dt_today, key=lambda x: x[1])
+        single_dom_vol_pct = round((top_dom_net / today_vol * 100.0), 1)
+    else:
+        top_dom_broker, single_dom_vol_pct = "", 0.0
+
     day_trade_info = {
         "is_heavy_day_trade": dt_vol_pct >= STRATEGY_PARAMS["dt_today_vol_warn_pct"],
         "dt_vol_pct": dt_vol_pct,
         "dt_buyers": dt_buyers_today,
+        "single_dom_vol_pct": single_dom_vol_pct,
+        "single_dom_broker": top_dom_broker,
     }
 
     if not top3_names:
@@ -1965,6 +1984,7 @@ def analyze_main_force(
             "margin_info": margin_info,
             "sbl_info": sbl_info,
             "tdcc_info": tdcc_info,
+            "day_trade_info": day_trade_info,
             "winner_brokers": winner_brokers,
             "recent_10d_rising": recent_10d_rising,
             "top_buyers": {},
@@ -2197,6 +2217,7 @@ def analyze_main_force(
         "margin_info": margin_info,
         "sbl_info": sbl_info,
         "tdcc_info": tdcc_info,
+        "day_trade_info": day_trade_info,
         "winner_brokers": winner_brokers,
         "recent_10d_rising": recent_10d_rising,
         "top_buyers": top_buyers_60d,
