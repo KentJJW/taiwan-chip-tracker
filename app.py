@@ -1109,7 +1109,7 @@ def show_market_top10_dialog(saved_list: list):
         if is_breakout:
             st.caption(
                 "📌 **純籌碼起漲轉折規則（無均線乖離限制）**：嚴格鎖定 `籌碼 65～75`（`65～72` 優先起漲、`>75` 歸類至強勢鎖碼榜）、`波段合力≥+6`、`中線趨勢≥+10`（趨勢 +8~+9 須搭配近 5/10 日趨勢翻多 ≥+8）、`主力廣度≥50%`；"
-                "依黃金位階 (30) ＋ 中線翻多斜率 (30) ＋ 站穩 65 分第 3~10 日新鮮度 (20) ＋ 集中與動能加速 (20) 評分排序。"
+                "依黃金位階 (30) ＋ 中線翻多斜率 (30) ＋ 站穩 65 分第 3~10 日新鮮度 (20) ＋ 集中與動能加速 (20) 評分排序，並對當日隔日沖佔量 `≥5%/8%/12%` 依序扣 `6/12/20` 分（單一本土分點獨掃 `≥15%` 扣 `8` 分）。"
             )
             if not has_breakout_field:
                 st.info("ℹ️ 此歷史日期為舊版單榜紀錄，尚未包含「起漲轉折 Top 10」；請切換至「🔥 強勢鎖碼 Top 10」檢視，或點擊右上方重新掃描最新交易日。")
@@ -1192,7 +1192,9 @@ def show_market_top10_dialog(saved_list: list):
             dt_s = int(item.get("day_trade_score", 0) or 0)
             br_v = item.get("breadth_5d")
             br_seg = f" / 廣度 {float(br_v):.0f}%" if br_v is not None else ""
-            score_tip = html.escape(f"{item.get('sub_type', '')}（中線趨勢 {tr_s:+d} / 短線動能 {mo_s:+d} / 隔日沖 {dt_s:+d}{br_seg}）")
+            dt_pct_v = float(item.get("dt_vol_pct", 0.0) or 0.0)
+            dt_pct_seg = f" / 當日隔沖 {dt_pct_v:.1f}%" if dt_pct_v >= 5.0 else ""
+            score_tip = html.escape(f"{item.get('sub_type', '')}（中線趨勢 {tr_s:+d} / 短線動能 {mo_s:+d} / 隔日沖 {dt_s:+d}{br_seg}{dt_pct_seg}）")
 
             c_entry = concept_cache.get(code) or {}
             c_tags = c_entry.get("tags") or item.get("concepts") or []
@@ -1245,6 +1247,36 @@ def show_market_top10_dialog(saved_list: list):
                 )
             else:
                 dual_mark = ""
+
+            dt_buyers_list = item.get("dt_buyers") or []
+            dt_who_txt = f"：{'、'.join(str(x) for x in dt_buyers_list[:4])}" if dt_buyers_list else ""
+            sd_pct_v = float(item.get("single_dom_vol_pct", 0.0) or 0.0)
+            sd_broker = str(item.get("single_dom_broker", "") or "")
+            if dt_pct_v >= 12.0:
+                dt_warn_tip = html.escape(f"當日隔日沖買超佔全天成交量 {dt_pct_v:.1f}%（高度警戒隔日開高倒貨）{dt_who_txt}")
+                dt_mark = (
+                    f' <span title="{dt_warn_tip}" style="cursor:help; font-size:0.68rem; font-weight:700; '
+                    f'padding:1px 5px; border-radius:4px; background:rgba(239,68,68,0.22); '
+                    f'color:#fca5a5; border:1px solid rgba(239,68,68,0.55); white-space:nowrap;">⚡隔沖{dt_pct_v:.0f}%</span>'
+                )
+            elif dt_pct_v >= 5.0:
+                dt_warn_tip = html.escape(f"當日隔日沖買超佔全天成交量 {dt_pct_v:.1f}%（留意早盤短線震盪）{dt_who_txt}")
+                dt_mark = (
+                    f' <span title="{dt_warn_tip}" style="cursor:help; font-size:0.68rem; font-weight:700; '
+                    f'padding:1px 5px; border-radius:4px; background:rgba(251,146,60,0.20); '
+                    f'color:#fdba74; border:1px solid rgba(251,146,60,0.52); white-space:nowrap;">⚡隔沖{dt_pct_v:.0f}%</span>'
+                )
+            elif sd_pct_v >= 15.0:
+                sd_who = f"（{sd_broker}）" if sd_broker else ""
+                sd_warn_tip = html.escape(f"單一本土分點{sd_who}單日買超佔全天成交量 {sd_pct_v:.1f}%，留意隔日短線獲利倒貨風險")
+                dt_mark = (
+                    f' <span title="{sd_warn_tip}" style="cursor:help; font-size:0.68rem; font-weight:700; '
+                    f'padding:1px 5px; border-radius:4px; background:rgba(251,146,60,0.20); '
+                    f'color:#fdba74; border:1px solid rgba(251,146,60,0.52); white-space:nowrap;">⚡單點{sd_pct_v:.0f}%</span>'
+                )
+            else:
+                dt_mark = ""
+
             saved_mark = ' <span style="font-size:0.68rem; padding:1px 5px; border-radius:4px; background:rgba(56,189,248,0.18); color:#7dd3fc;">已追蹤</span>' if code in saved_set else ""
             wantgoo_url = f"https://www.wantgoo.com/stock/{code}/technical-chart"
             stock_link_html = (
@@ -1287,7 +1319,7 @@ def show_market_top10_dialog(saved_list: list):
                 rows_html.append(
                     f'<tr>'
                     f'  <td style="color:#fbbf24; font-weight:800;">#{idx}</td>'
-                    f'  <td style="text-align:left;">{stock_link_html}{dual_mark}{saved_mark}</td>'
+                    f'  <td style="text-align:left;">{stock_link_html}{dual_mark}{dt_mark}{saved_mark}</td>'
                     f'  <td style="text-align:right; color:{b_col}; font-weight:800; font-size:0.96rem;"><span title="{b_tip}" style="cursor:help; border-bottom:1px dotted rgba(251,191,36,0.5);">{b_sc}</span></td>'
                     f'  <td style="text-align:right; color:{s_col}; font-weight:800;"><span title="{score_tip}" style="cursor:help;">{score}</span>{delta_seg}</td>'
                     f'  <td style="text-align:left;">{b_tag_html}</td>'
@@ -1311,7 +1343,7 @@ def show_market_top10_dialog(saved_list: list):
                 rows_html.append(
                     f'<tr>'
                     f'  <td style="color:#fbbf24; font-weight:800;">#{idx}</td>'
-                    f'  <td style="text-align:left;">{stock_link_html}{dual_mark}{saved_mark}</td>'
+                    f'  <td style="text-align:left;">{stock_link_html}{dual_mark}{dt_mark}{saved_mark}</td>'
                     f'  <td style="text-align:center;">{hit_badge}</td>'
                     f'  <td style="text-align:right; color:{s_col}; font-weight:800; font-size:0.95rem;"><span title="{score_tip}" style="cursor:help; border-bottom:1px dotted rgba(148,163,184,0.45);">{score}</span></td>'
                     f'  <td style="text-align:left;">{concept_html}</td>'
