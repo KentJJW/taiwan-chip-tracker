@@ -839,10 +839,10 @@
       ]
     },
     "2026-12-09": {
-      "scan_time": "2026-12-10 15:22",
+      "scan_time": "2026-12-10 15:54",
       "market_date": "2026-12-09",
       "anchor_date": "2026-12-09",
-      "elapsed_sec": 159.5,
+      "elapsed_sec": 176.0,
       "channel_stats": {
         "twse_daily": 1086,
         "tpex_daily": 859,
@@ -881,8 +881,8 @@
           "name": "鈊象",
           "market": ".TWO",
           "anchor_date": "2026-12-09",
-          "score": 89,
-          "trend_score": 30,
+          "score": 85,
+          "trend_score": 26,
           "trend_wave": 16,
           "trend_conc": 10,
           "momentum_score": 9,
@@ -910,10 +910,10 @@
             "法人佔量",
             "法人金額"
           ],
-          "score_chg_5d": 11,
-          "score_chg_10d": 11,
-          "trend_chg_5d": 4,
-          "trend_chg_10d": 4,
+          "score_chg_5d": 7,
+          "score_chg_10d": 7,
+          "trend_chg_5d": 0,
+          "trend_chg_10d": 0,
           "consec_65": 50,
           "breakout_score": 0,
           "breakout_tags": [],
@@ -1204,7 +1204,7 @@
           "trend_chg_5d": 2,
           "trend_chg_10d": 11,
           "consec_65": 14,
-          "breakout_score": 61,
+          "breakout_score": 69,
           "breakout_tags": [
             "10日轉強+11",
             "5D集中加速"
@@ -1266,7 +1266,7 @@
           "trend_chg_5d": 2,
           "trend_chg_10d": -3,
           "consec_65": 60,
-          "breakout_score": 27,
+          "breakout_score": 39,
           "breakout_tags": [
             "5D集中加速"
           ],
@@ -1758,7 +1758,7 @@
           "trend_chg_5d": 2,
           "trend_chg_10d": 11,
           "consec_65": 14,
-          "breakout_score": 61,
+          "breakout_score": 69,
           "breakout_tags": [
             "10日轉強+11",
             "5D集中加速"
@@ -1935,7 +1935,7 @@
           "trend_chg_5d": 2,
           "trend_chg_10d": -3,
           "consec_65": 60,
-          "breakout_score": 27,
+          "breakout_score": 39,
           "breakout_tags": [
             "5D集中加速"
           ],
