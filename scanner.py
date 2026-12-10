@@ -373,66 +373,72 @@ def _calc_pct_change(close_v: float, raw_chg: str) -> float:
 # =====================================================================
 # 第一關：全市場整批資料抓取（各子執行緒獨立取得 Thread-Local Session）
 # =====================================================================
-def _fetch_twse_daily_all(target_today: str) -> tuple[str, dict[str, dict]]:
-    """抓取上市全市場每日盤後報價（exchangeReport → rwd/MI_INDEX → OpenAPI 三重備援）"""
+def _fetch_twse_daily_all(target_today: str, exact_date: str | None = None) -> tuple[str, dict[str, dict]]:
+    """抓取上市全市場每日盤後報價（exchangeReport → rwd/MI_INDEX → OpenAPI；指定 exact_date 時僅精準回傳該日）"""
     session = _get_thread_session()
     market_date = ""
     out: dict[str, dict] = {}
 
-    # 1. 優先：證交所經典 STOCK_DAY_ALL JSON
-    try:
-        url = "https://www.twse.com.tw/exchangeReport/STOCK_DAY_ALL?response=json"
-        resp = session.get(url, timeout=15, verify=False)
-        if resp.status_code == 200:
-            payload = resp.json()
-            if payload.get("stat") == "OK" and payload.get("data"):
-                market_date = _parse_roc_compact_date(payload.get("date", ""))
-                for row in payload["data"]:
-                    if len(row) < 9:
-                        continue
-                    code = str(row[0]).strip()
-                    if not VALID_STOCK_RE.match(code):
-                        continue
-                    cl = _to_clean_float(row[7])
-                    if cl is None or cl <= 0:
-                        continue
-                    op = _to_clean_float(row[4]) or cl
-                    hi = _to_clean_float(row[5]) or cl
-                    lo = _to_clean_float(row[6]) or cl
-                    vol_sh = _to_clean_float(row[2]) or 0.0
-                    val_ntd = _to_clean_float(row[3]) or 0.0
-                    vwap = round(val_ntd / vol_sh, 2) if vol_sh > 0 else round((op + hi + lo + cl) / 4.0, 2)
-                    if not (lo * 0.99 <= vwap <= hi * 1.01):
-                        vwap = round((op + hi + lo + cl) / 4.0, 2)
-                    out[code] = {
-                        "code": code,
-                        "name": str(row[1]).strip(),
-                        "market": ".TW",
-                        "open": op,
-                        "high": hi,
-                        "low": lo,
-                        "close": cl,
-                        "volume": round(vol_sh / 1000.0),
-                        "turnover": val_ntd,
-                        "vwap": vwap,
-                        "pct_chg": _calc_pct_change(cl, row[8]),
-                    }
-    except Exception:
-        pass
+    def _query_stock_day_all() -> tuple[str, dict[str, dict]]:
+        dt_s = ""
+        res_s: dict[str, dict] = {}
+        try:
+            url = "https://www.twse.com.tw/exchangeReport/STOCK_DAY_ALL?response=json"
+            resp = session.get(url, timeout=15, verify=False)
+            if resp.status_code == 200:
+                payload = resp.json()
+                if payload.get("stat") == "OK" and payload.get("data"):
+                    dt_s = _parse_roc_compact_date(payload.get("date", ""))
+                    for row in payload["data"]:
+                        if len(row) < 9:
+                            continue
+                        code = str(row[0]).strip()
+                        if not VALID_STOCK_RE.match(code):
+                            continue
+                        cl = _to_clean_float(row[7])
+                        if cl is None or cl <= 0:
+                            continue
+                        op = _to_clean_float(row[4]) or cl
+                        hi = _to_clean_float(row[5]) or cl
+                        lo = _to_clean_float(row[6]) or cl
+                        vol_sh = _to_clean_float(row[2]) or 0.0
+                        val_ntd = _to_clean_float(row[3]) or 0.0
+                        vwap = round(val_ntd / vol_sh, 2) if vol_sh > 0 else round((op + hi + lo + cl) / 4.0, 2)
+                        if not (lo * 0.99 <= vwap <= hi * 1.01):
+                            vwap = round((op + hi + lo + cl) / 4.0, 2)
+                        res_s[code] = {
+                            "code": code,
+                            "name": str(row[1]).strip(),
+                            "market": ".TW",
+                            "open": op,
+                            "high": hi,
+                            "low": lo,
+                            "close": cl,
+                            "volume": round(vol_sh / 1000.0),
+                            "turnover": val_ntd,
+                            "vwap": vwap,
+                            "pct_chg": _calc_pct_change(cl, row[8]),
+                        }
+        except Exception:
+            pass
+        return dt_s, res_s
 
-    if out and market_date == target_today:
-        return market_date, out
+    # 1. 非指定歷史日時優先使用 STOCK_DAY_ALL
+    if not exact_date:
+        market_date, out = _query_stock_day_all()
+        if out and market_date == target_today:
+            return market_date, out
 
-    # 2. 備援：證交所 RWD MI_INDEX（依日期精準查詢，動態定位欄位）
-    base_dt = datetime.strptime(target_today, "%Y-%m-%d")
-    for d_back in range(0, 5):
+    # 2. 證交所 RWD MI_INDEX（依日期精準查詢，動態定位欄位）
+    base_dt = datetime.strptime(exact_date or target_today, "%Y-%m-%d")
+    day_offsets = [0] if exact_date else list(range(0, 5))
+    for d_back in day_offsets:
         dt_obj = base_dt - timedelta(days=d_back)
         if dt_obj.weekday() >= 5:
             continue
         ymd = dt_obj.strftime("%Y%m%d")
         ad_dt = dt_obj.strftime("%Y-%m-%d")
-        # STOCK_DAY_ALL 若已取得不舊於此交易日的有效報價，直接沿用，避免週末或補掃多打 MI_INDEX 覆蓋
-        if out and market_date and ad_dt <= market_date:
+        if (not exact_date) and out and market_date and ad_dt <= market_date:
             return market_date, out
         try:
             url_mi = f"https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date={ymd}&type=ALLBUT0999&response=json"
@@ -508,9 +514,18 @@ def _fetch_twse_daily_all(target_today: str) -> tuple[str, dict[str, dict]]:
                     "pct_chg": pct_v,
                 }
             if mi_out:
-                return _parse_roc_compact_date(payload.get("date", ad_dt)) or ad_dt, mi_out
+                ret_dt = _parse_roc_compact_date(payload.get("date", ad_dt)) or ad_dt
+                if (not exact_date) or (ret_dt == exact_date):
+                    return ret_dt, mi_out
         except Exception:
             continue
+
+    if exact_date:
+        # 指定日期備援：僅在 STOCK_DAY_ALL 日期精準相符時才採用
+        fb_dt, fb_out = _query_stock_day_all()
+        if fb_out and fb_dt == exact_date:
+            return fb_dt, fb_out
+        return "", {}
 
     if out:
         return market_date, out
@@ -561,62 +576,68 @@ def _fetch_twse_daily_all(target_today: str) -> tuple[str, dict[str, dict]]:
     return market_date, out
 
 
-def _fetch_tpex_daily_all(target_today: str) -> tuple[str, dict[str, dict]]:
-    """抓取上櫃全市場每日盤後報價（OpenAPI 為主；僅無資料或有更新日期時才走 dailyQuotes 動態欄位備援）"""
+def _fetch_tpex_daily_all(target_today: str, exact_date: str | None = None) -> tuple[str, dict[str, dict]]:
+    """抓取上櫃全市場每日盤後報價（指定 exact_date 時直接查 dailyQuotes 精準回傳該日）"""
     session = _get_thread_session()
     market_date = ""
     out: dict[str, dict] = {}
 
-    try:
-        url = "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes"
-        resp = session.get(url, timeout=15, verify=False)
-        if resp.status_code == 200:
-            rows = resp.json()
-            if isinstance(rows, list) and rows:
-                for item in rows:
-                    code = str(item.get("SecuritiesCompanyCode", "")).strip()
-                    if not VALID_STOCK_RE.match(code):
-                        continue
-                    cl = _to_clean_float(item.get("Close"))
-                    if cl is None or cl <= 0:
-                        continue
-                    if not market_date and item.get("Date"):
-                        market_date = _parse_roc_compact_date(item.get("Date"))
-                    op = _to_clean_float(item.get("Open")) or cl
-                    hi = _to_clean_float(item.get("High")) or cl
-                    lo = _to_clean_float(item.get("Low")) or cl
-                    vol_sh = _to_clean_float(item.get("TradingShares")) or 0.0
-                    val_ntd = _to_clean_float(item.get("TransactionAmount")) or 0.0
-                    vwap = round(val_ntd / vol_sh, 2) if vol_sh > 0 else round((op + hi + lo + cl) / 4.0, 2)
-                    if not (lo * 0.99 <= vwap <= hi * 1.01):
-                        vwap = round((op + hi + lo + cl) / 4.0, 2)
-                    out[code] = {
-                        "code": code,
-                        "name": str(item.get("CompanyName", "")).strip(),
-                        "market": ".TWO",
-                        "open": op,
-                        "high": hi,
-                        "low": lo,
-                        "close": cl,
-                        "volume": round(vol_sh / 1000.0),
-                        "turnover": val_ntd,
-                        "vwap": vwap,
-                        "pct_chg": _calc_pct_change(cl, item.get("Change", "")),
-                    }
-    except Exception:
-        pass
+    def _query_tpex_openapi() -> tuple[str, dict[str, dict]]:
+        dt_o = ""
+        res_o: dict[str, dict] = {}
+        try:
+            url = "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes"
+            resp = session.get(url, timeout=15, verify=False)
+            if resp.status_code == 200:
+                rows = resp.json()
+                if isinstance(rows, list) and rows:
+                    for item in rows:
+                        code = str(item.get("SecuritiesCompanyCode", "")).strip()
+                        if not VALID_STOCK_RE.match(code):
+                            continue
+                        cl = _to_clean_float(item.get("Close"))
+                        if cl is None or cl <= 0:
+                            continue
+                        if not dt_o and item.get("Date"):
+                            dt_o = _parse_roc_compact_date(item.get("Date"))
+                        op = _to_clean_float(item.get("Open")) or cl
+                        hi = _to_clean_float(item.get("High")) or cl
+                        lo = _to_clean_float(item.get("Low")) or cl
+                        vol_sh = _to_clean_float(item.get("TradingShares")) or 0.0
+                        val_ntd = _to_clean_float(item.get("TransactionAmount")) or 0.0
+                        vwap = round(val_ntd / vol_sh, 2) if vol_sh > 0 else round((op + hi + lo + cl) / 4.0, 2)
+                        if not (lo * 0.99 <= vwap <= hi * 1.01):
+                            vwap = round((op + hi + lo + cl) / 4.0, 2)
+                        res_o[code] = {
+                            "code": code,
+                            "name": str(item.get("CompanyName", "")).strip(),
+                            "market": ".TWO",
+                            "open": op,
+                            "high": hi,
+                            "low": lo,
+                            "close": cl,
+                            "volume": round(vol_sh / 1000.0),
+                            "turnover": val_ntd,
+                            "vwap": vwap,
+                            "pct_chg": _calc_pct_change(cl, item.get("Change", "")),
+                        }
+        except Exception:
+            pass
+        return dt_o, res_o
 
-    if out and market_date == target_today:
-        return market_date, out
+    if not exact_date:
+        market_date, out = _query_tpex_openapi()
+        if out and market_date == target_today:
+            return market_date, out
 
-    base_dt = datetime.strptime(target_today, "%Y-%m-%d")
-    for d_back in range(0, 5):
+    base_dt = datetime.strptime(exact_date or target_today, "%Y-%m-%d")
+    day_offsets = [0] if exact_date else list(range(0, 5))
+    for d_back in day_offsets:
         dt_obj = base_dt - timedelta(days=d_back)
         if dt_obj.weekday() >= 5:
             continue
         ad_dt = dt_obj.strftime("%Y-%m-%d")
-        # OpenAPI 若已取得不舊於此交易日的有效報價，直接沿用，避免多餘請求與覆蓋
-        if out and market_date and ad_dt <= market_date:
+        if (not exact_date) and out and market_date and ad_dt <= market_date:
             return market_date, out
         y_slash = dt_obj.strftime("%Y/%m/%d")
         try:
@@ -631,6 +652,11 @@ def _fetch_tpex_daily_all(target_today: str) -> tuple[str, dict[str, dict]]:
             rows = tables[0].get("data") or []
             if not rows:
                 continue
+            raw_pdt = payload.get("date")
+            if raw_pdt and exact_date:
+                parsed_pdt = _parse_roc_compact_date(str(raw_pdt))
+                if parsed_pdt and parsed_pdt != exact_date:
+                    continue
 
             flds = [str(x).replace(" ", "") for x in (tables[0].get("fields") or [])]
             idx_code = next((i for i, f in enumerate(flds) if "代號" in f), 0)
@@ -680,14 +706,21 @@ def _fetch_tpex_daily_all(target_today: str) -> tuple[str, dict[str, dict]]:
         except Exception:
             continue
 
+    if exact_date:
+        fb_dt, fb_out = _query_tpex_openapi()
+        if fb_out and fb_dt == exact_date:
+            return fb_dt, fb_out
+        return "", {}
+
     return market_date, out
 
 
-def _fetch_twse_insti_net(target_today: str) -> tuple[str, dict[str, float]]:
+def _fetch_twse_insti_net(target_today: str, exact_date: str | None = None) -> tuple[str, dict[str, float]]:
     """抓取上市三大法人買賣超股數，回傳 (資料日期, {代號: 買賣超股數})"""
     session = _get_thread_session()
-    base_dt = datetime.strptime(target_today, "%Y-%m-%d")
-    for d_back in range(0, 5):
+    base_dt = datetime.strptime(exact_date or target_today, "%Y-%m-%d")
+    day_offsets = [0] if exact_date else list(range(0, 5))
+    for d_back in day_offsets:
         dt_obj = base_dt - timedelta(days=d_back)
         if dt_obj.weekday() >= 5:
             continue
@@ -724,11 +757,12 @@ def _fetch_twse_insti_net(target_today: str) -> tuple[str, dict[str, float]]:
     return "", {}
 
 
-def _fetch_tpex_insti_net(target_today: str) -> tuple[str, dict[str, float]]:
+def _fetch_tpex_insti_net(target_today: str, exact_date: str | None = None) -> tuple[str, dict[str, float]]:
     """抓取上櫃三大法人買賣超股數，回傳 (資料日期, {代號: 買賣超股數})"""
     session = _get_thread_session()
-    base_dt = datetime.strptime(target_today, "%Y-%m-%d")
-    for d_back in range(0, 5):
+    base_dt = datetime.strptime(exact_date or target_today, "%Y-%m-%d")
+    day_offsets = [0] if exact_date else list(range(0, 5))
+    for d_back in day_offsets:
         dt_obj = base_dt - timedelta(days=d_back)
         if dt_obj.weekday() >= 5:
             continue
@@ -1746,16 +1780,21 @@ def run_market_top10_scan(
     top_n: int = 10,
     sync_github: bool = True,
     progress_cb=None,
+    target_date_override: str | None = None,
 ) -> dict:
     """
     純市場兩階段漏斗雙榜掃描（保留最近 60 個交易日歷史）：
     - 一次掃描同時產出「🚀 起漲轉折 Top 10（breakout_top10）」與「🔥 強勢鎖碼 Top 10（top10）」
-    - 自動鎖定上市與上櫃最新共同交易日 (target_date)，支援週末／隔日補掃前一交易日
+    - 自動鎖定上市與上櫃最新共同交易日 (target_date)，亦支援 target_date_override 精準重掃指定歷史日期
     - 若上市與上櫃最新日期尚未同步，或該交易日籌碼尚未完整公布，回傳 status='no_today_data' 不覆蓋歷史
     """
     t0 = time.time()
     now_tw = _get_tw_now()
     tw_today = now_tw.strftime("%Y-%m-%d")
+
+    override_dt = str(target_date_override or "").strip()
+    if override_dt and not re.match(r"^\d{4}-\d{2}-\d{2}$", override_dt):
+        override_dt = ""
 
     def _emit(pct: float, msg: str):
         if callable(progress_cb):
@@ -1765,47 +1804,68 @@ def run_market_top10_scan(
         _emit(1.0, f"暫無法掃描（{reason}）")
         return {
             "status": "no_today_data",
-            "today": target_dt or tw_today,
+            "today": target_dt or override_dt or tw_today,
             "reason": reason,
             "store": load_market_top10(),
         }
 
-    # --- 1. 取得上市與上櫃最新盤後報價，並鎖定共同最新交易日 target_date ---
-    _emit(0.05, "第一關：檢查上市／上櫃最新盤後報價日期...")
-    with ThreadPoolExecutor(max_workers=2) as ex:
-        f_twse = ex.submit(_fetch_twse_daily_all, tw_today)
-        f_tpex = ex.submit(_fetch_tpex_daily_all, tw_today)
-        twse_dt, twse_map = f_twse.result()
-        tpex_dt, tpex_map = f_tpex.result()
+    # --- 1. 取得上市與上櫃盤後報價，並鎖定目標交易日 target_date ---
+    if override_dt:
+        _emit(0.05, f"第一關：抓取指定重掃日期 {override_dt} 之上市／上櫃盤後報價...")
+        with ThreadPoolExecutor(max_workers=2) as ex:
+            f_twse = ex.submit(_fetch_twse_daily_all, override_dt, override_dt)
+            f_tpex = ex.submit(_fetch_tpex_daily_all, override_dt, override_dt)
+            twse_dt, twse_map = f_twse.result()
+            tpex_dt, tpex_map = f_tpex.result()
 
-    if not twse_map or not tpex_map or not twse_dt or not tpex_dt:
-        miss = []
-        if not twse_map or not twse_dt:
-            miss.append(f"上市盤後報價（最新：{twse_dt or '無'}）")
-        if not tpex_map or not tpex_dt:
-            miss.append(f"上櫃盤後報價（最新：{tpex_dt or '無'}）")
-        return _no_today("缺少 " + "、".join(miss))
+        if not twse_map or not tpex_map or twse_dt != override_dt or tpex_dt != override_dt:
+            miss = []
+            if not twse_map or twse_dt != override_dt:
+                miss.append(f"上市 {override_dt} 盤後報價")
+            if not tpex_map or tpex_dt != override_dt:
+                miss.append(f"上櫃 {override_dt} 盤後報價")
+            return _no_today("查無 " + "、".join(miss) + "（可能為休市日或資料尚未公布）", override_dt)
 
-    if twse_dt != tpex_dt:
-        return _no_today(f"上市（{twse_dt}）與上櫃（{tpex_dt}）最新盤後報價日期尚未同步")
+        target_date = override_dt
+        existing_store = load_market_top10()
+        existing_hist = existing_store.get("history") or {}
+    else:
+        _emit(0.05, "第一關：檢查上市／上櫃最新盤後報價日期...")
+        with ThreadPoolExecutor(max_workers=2) as ex:
+            f_twse = ex.submit(_fetch_twse_daily_all, tw_today)
+            f_tpex = ex.submit(_fetch_tpex_daily_all, tw_today)
+            twse_dt, twse_map = f_twse.result()
+            tpex_dt, tpex_map = f_tpex.result()
 
-    target_date = twse_dt
-    existing_store = load_market_top10()
-    existing_hist = existing_store.get("history") or {}
+        if not twse_map or not tpex_map or not twse_dt or not tpex_dt:
+            miss = []
+            if not twse_map or not twse_dt:
+                miss.append(f"上市盤後報價（最新：{twse_dt or '無'}）")
+            if not tpex_map or not tpex_dt:
+                miss.append(f"上櫃盤後報價（最新：{tpex_dt or '無'}）")
+            return _no_today("缺少 " + "、".join(miss))
 
-    if (
-        target_date != tw_today
-        and target_date in existing_hist
-        and now_tw.weekday() < 5
-        and now_tw.hour >= 14
-    ):
-        return _no_today(f"今日（{tw_today}）盤後報價尚未公布，最新交易日 {target_date} 已留存", tw_today)
+        if twse_dt != tpex_dt:
+            return _no_today(f"上市（{twse_dt}）與上櫃（{tpex_dt}）最新盤後報價日期尚未同步")
+
+        target_date = twse_dt
+        existing_store = load_market_top10()
+        existing_hist = existing_store.get("history") or {}
+
+        if (
+            target_date != tw_today
+            and target_date in existing_hist
+            and now_tw.weekday() < 5
+            and now_tw.hour >= 14
+        ):
+            return _no_today(f"今日（{tw_today}）盤後報價尚未公布，最新交易日 {target_date} 已留存", tw_today)
 
     # --- 2. 檢核 target_date 的上市櫃三大法人及官方借券，並同步抓 MoneyDJ 5 日主力 ---
     _emit(0.12, f"第一關：抓取 {target_date} 法人買超、近 16 日官方借券與 MoneyDJ 5 日主力排行...")
+    exact_arg = override_dt or None
     with ThreadPoolExecutor(max_workers=5) as ex:
-        f_twse_insti = ex.submit(_fetch_twse_insti_net, target_date)
-        f_tpex_insti = ex.submit(_fetch_tpex_insti_net, target_date)
+        f_twse_insti = ex.submit(_fetch_twse_insti_net, target_date, exact_arg)
+        f_tpex_insti = ex.submit(_fetch_tpex_insti_net, target_date, exact_arg)
         f_dj_twse = ex.submit(_fetch_moneydj_5d_main_buy, "0", 25, DJ_MIRRORS[0])
         f_dj_tpex = ex.submit(_fetch_moneydj_5d_main_buy, "1", 15, DJ_MIRRORS[1])
         f_sbl = ex.submit(_fetch_recent_official_sbl_maps, target_date, 16)
@@ -1913,17 +1973,36 @@ def run_market_top10_scan(
     _register(ch_c_twse, "收紅量值")
     _register(ch_c_tpex, "收紅量值")
 
+    # 重掃指定歷史日期時，將該日原本雙榜上榜個股強制併入候選池優先複驗（彌補 MoneyDJ 5日排行無法指定歷史日期的限制）
+    prior_board_codes: list[str] = []
+    if override_dt and isinstance(existing_hist.get(override_dt), dict):
+        prev_rec = existing_hist[override_dt]
+        seen_prev: set[str] = set()
+        for b_key in ("breakout_top10", "top10"):
+            for it_p in (prev_rec.get(b_key) or []):
+                c_p = str((it_p or {}).get("code", "")).strip()
+                if c_p and c_p in market_map and c_p not in seen_prev:
+                    seen_prev.add(c_p)
+                    prior_board_codes.append(c_p)
+                    if c_p not in cand_sources:
+                        orig_srcs = [str(s) for s in ((it_p or {}).get("sources") or []) if str(s).strip()]
+                        cand_sources[c_p] = orig_srcs or ["原榜複驗"]
+                        cand_best_rank[c_p] = 0
+    prior_board_set = set(prior_board_codes)
+
     filtered: list[dict] = []
     for code, tags in cand_sources.items():
         info = market_map[code]
-        liq_ok = (info["volume"] >= 500) or (info["turnover"] >= 50_000_000)
-        if not liq_ok:
-            continue
-        if info["pct_chg"] <= -3.0:
-            continue
-        body_pct = ((info["close"] - info["open"]) / info["open"] * 100.0) if info["open"] > 0 else 0.0
-        if body_pct <= -4.0 and info["pct_chg"] < 0:
-            continue
+        is_prior = code in prior_board_set
+        if not is_prior:
+            liq_ok = (info["volume"] >= 500) or (info["turnover"] >= 50_000_000)
+            if not liq_ok:
+                continue
+            if info["pct_chg"] <= -3.0:
+                continue
+            body_pct = ((info["close"] - info["open"]) / info["open"] * 100.0) if info["open"] > 0 else 0.0
+            if body_pct <= -4.0 and info["pct_chg"] < 0:
+                continue
         filtered.append({
             "code": code,
             "name": info["name"],
@@ -1931,9 +2010,10 @@ def run_market_top10_scan(
             "sources": tags,
             "channel_hits": len(tags),
             "best_rank": cand_best_rank.get(code, 999),
+            "is_prior": is_prior,
         })
 
-    filtered.sort(key=lambda x: (-x["channel_hits"], x["best_rank"]))
+    filtered.sort(key=lambda x: (0 if x["is_prior"] else 1, -x["channel_hits"], x["best_rank"]))
     selected_cands = filtered[:max_candidates]
 
     ch_stats = {
@@ -2069,7 +2149,8 @@ def run_market_top10_scan(
         def _refine_one(c_code: str):
             rp = refine_map[c_code]
             sess = _get_thread_session()
-            hist_2w = _fetch_tdcc_from_qry_stock(sess, c_code, max_weeks=2)
+            tdcc_wks = 4 if (override_dt and override_dt < tw_today) else 2
+            hist_2w = _fetch_tdcc_from_qry_stock(sess, c_code, max_weeks=tdcc_wks)
             by_d = {h["date"]: h for h in (rp["tdcc_init"] + hist_2w) if isinstance(h, dict) and h.get("date")}
             tdcc_hist = sorted(by_d.values(), key=lambda x: x["date"])
             if len(tdcc_hist) < 2:
@@ -2170,6 +2251,8 @@ def run_market_top10_scan(
             "strong_qualified": len(final_strong),
             "breakout_qualified": len(final_breakout),
             "drops": drop_counts,
+            "rescanned": bool(override_dt),
+            "prior_injected": len(prior_board_codes),
         },
         "evaluated_count": len(scored_items),
         "top10": top_list,
@@ -2184,7 +2267,17 @@ def run_market_top10_scan(
     pruned_history = {d: history[d] for d in keep_dates}
 
     _emit(0.95, "正在更新歷史榜單後 5 日最高價追蹤紀錄（滿 5 日自動鎖定）...")
-    pruned_history = _update_history_post5_highs(pruned_history, target_date, market_map)
+    if override_dt and target_date < tw_today:
+        if now_tw.weekday() >= 5 or now_tw.hour >= 14:
+            post5_ref_date = max(keep_dates[-1], tw_today)
+        else:
+            prev_cal_dt = (now_tw - timedelta(days=1)).strftime("%Y-%m-%d")
+            post5_ref_date = max(keep_dates[-1], prev_cal_dt)
+        post5_mkt_map = market_map if (post5_ref_date == target_date) else {}
+    else:
+        post5_ref_date = keep_dates[-1]
+        post5_mkt_map = market_map if (post5_ref_date == target_date) else {}
+    pruned_history = _update_history_post5_highs(pruned_history, post5_ref_date, post5_mkt_map)
 
     full_store = {
         "latest_date": keep_dates[-1],
