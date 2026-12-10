@@ -1112,6 +1112,8 @@ def _compute_breakout_score_and_tags(
     conc_20d: float | None,
     turnaround: dict | None,
     breadth_5d: float | None = None,
+    dt_vol_pct: float = 0.0,
+    single_dom_vol_pct: float = 0.0,
 ) -> tuple[int, list[str]]:
     """
     100% 純籌碼「起漲轉折分數 (0~100)」（對齊 C3 純做多策略，不設均線乖離上限）：
@@ -1210,8 +1212,17 @@ def _compute_breakout_score_and_tags(
     elif mom_score >= 0:
         sc += 2
 
-    if day_trade_score < 0:
-        sc -= 10
+    # 5. 隔日沖階梯扣分（起漲榜取消中線偏多豁免）＋ 非黑名單單一本土分點單日獨掃 ≥15% 安全網（不重複扣分）
+    dt_pct_v = float(dt_vol_pct or 0.0)
+    sd_pct_v = float(single_dom_vol_pct or 0.0)
+    if dt_pct_v >= 12.0:
+        sc -= 20
+    elif dt_pct_v >= 8.0:
+        sc -= 12
+    elif dt_pct_v >= 5.0 or day_trade_score < 0:
+        sc -= 6
+    elif sd_pct_v >= 15.0:
+        sc -= 8
 
     return max(0, min(100, int(round(sc)))), tags[:3]
 
@@ -1248,6 +1259,12 @@ def _pack_rank_item(
     raw_b5 = breadth.get("breadth_5d")
     breadth_5d = round(float(raw_b5), 1) if raw_b5 is not None else None
 
+    dt_info = analysis.get("day_trade_info") or {}
+    dt_vol_pct = round(float(dt_info.get("dt_vol_pct", 0.0) or 0.0), 1)
+    dt_buyers = [str(x) for x in (dt_info.get("dt_buyers") or [])[:4]]
+    single_dom_vol_pct = round(float(dt_info.get("single_dom_vol_pct", 0.0) or 0.0), 1)
+    single_dom_broker = str(dt_info.get("single_dom_broker", "") or "")
+
     ta = turnaround or {}
     b_score, b_tags = _compute_breakout_score_and_tags(
         score=score,
@@ -1260,6 +1277,8 @@ def _pack_rank_item(
         conc_20d=c20_pct,
         turnaround=ta,
         breadth_5d=breadth_5d,
+        dt_vol_pct=dt_vol_pct,
+        single_dom_vol_pct=single_dom_vol_pct,
     )
 
     return {
@@ -1273,6 +1292,10 @@ def _pack_rank_item(
         "trend_conc": conc_1020_sc,
         "momentum_score": mom_sc,
         "day_trade_score": dt_sc,
+        "dt_vol_pct": dt_vol_pct,
+        "dt_buyers": dt_buyers,
+        "single_dom_vol_pct": single_dom_vol_pct,
+        "single_dom_broker": single_dom_broker,
         "scenario_id": int(sc.get("id", 0) or 0),
         "scenario_type": sc.get("type", "neutral"),
         "sub_type": sc.get("sub_type", ""),
