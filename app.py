@@ -918,32 +918,64 @@ def show_market_top10_dialog(saved_list: list):
         except Exception:
             return str(d_str)
 
-    ctl_l, ctl_mid, ctl_r = st.columns([0.85, 1.95, 1.35], vertical_alignment="center")
-    with ctl_r:
+    pre_history = store.get("history") or {}
+    pre_dates = sorted(pre_history.keys(), reverse=True)
+    cur_sel_date = st.session_state.get("top10_view_date")
+    if cur_sel_date not in pre_dates:
+        cur_sel_date = pre_dates[0] if pre_dates else ""
+
+    ctl_l, ctl_mid, ctl_r1, ctl_r2 = st.columns([0.78, 1.62, 1.18, 1.07], vertical_alignment="center")
+    with ctl_r1:
         run_now = st.button("🔍 立即手動掃描", key="btn_run_top10_scan_now", type="primary", width="stretch")
+    with ctl_r2:
+        rescan_cur = st.button(
+            "🔁 重掃此日期",
+            key="btn_rescan_top10_view_date",
+            type="secondary",
+            disabled=not bool(cur_sel_date),
+            help=(
+                f"以現行新規則（含隔日沖階梯扣分與警示標籤）重新掃描 {cur_sel_date}，"
+                f"並保留該日原榜個股優先複驗及自動補算後 5 日最高收盤"
+                if cur_sel_date
+                else "尚無可重掃的留存日期"
+            ),
+            width="stretch",
+        )
 
     scan_feedback = None
-    if run_now:
-        prog_bar = st.progress(0.0, text="準備啟動全市場兩階段雙榜掃描...")
+    if run_now or (rescan_cur and cur_sel_date):
+        is_rescan_mode = bool(rescan_cur and cur_sel_date and not run_now)
+        override_arg = cur_sel_date if is_rescan_mode else None
+        init_txt = (
+            f"準備以最新規則重掃 {cur_sel_date} 雙榜..."
+            if is_rescan_mode
+            else "準備啟動全市場兩階段雙榜掃描..."
+        )
+        prog_bar = st.progress(0.0, text=init_txt)
         try:
             scan_res = run_market_top10_scan(
                 max_candidates=60,
                 top_n=10,
                 sync_github=True,
                 progress_cb=lambda pct, msg: prog_bar.progress(pct, text=msg),
+                target_date_override=override_arg,
             )
             prog_bar.empty()
             if scan_res.get("status") == "no_today_data":
-                scan_feedback = ("warn", f"⏳ 尚無今日（{scan_res.get('today', tw_today_str)}）資料：{scan_res.get('reason', '上市或上櫃盤後資料尚未完整公布')}")
+                if is_rescan_mode:
+                    scan_feedback = ("warn", f"⏳ 無法重掃 {cur_sel_date}：{scan_res.get('reason', '該日盤後資料尚未齊全')}")
+                else:
+                    scan_feedback = ("warn", f"⏳ 尚無今日（{scan_res.get('today', tw_today_str)}）資料：{scan_res.get('reason', '上市或上櫃盤後資料尚未完整公布')}")
                 store = scan_res.get("store") or store
             else:
                 store = scan_res.get("store") or load_market_top10()
                 rec = scan_res.get("record") or {}
-                st.session_state["top10_view_date"] = rec.get("anchor_date", tw_today_str)
+                st.session_state["top10_view_date"] = rec.get("anchor_date", override_arg or tw_today_str)
                 b_cnt = len(rec.get("breakout_top10") or [])
+                act_verb = "已以新規則重掃完成" if is_rescan_mode else "雙榜掃描完成"
                 scan_feedback = (
                     "ok",
-                    f"雙榜掃描完成！基準日 {_fmt_date_wd(rec.get('anchor_date', ''))}，共評估 {rec.get('evaluated_count')} 檔純市場候選股"
+                    f"{act_verb}！基準日 {_fmt_date_wd(rec.get('anchor_date', ''))}，共評估 {rec.get('evaluated_count')} 檔純市場候選股"
                     f"（起漲轉折上榜 {b_cnt} 檔），耗時 {rec.get('elapsed_sec')} 秒。",
                 )
         except Exception as e:
@@ -1002,8 +1034,9 @@ def show_market_top10_dialog(saved_list: list):
     data = history[view_date]
     ch = data.get("channel_stats") or {}
     diag = data.get("diagnostics") or {}
+    rescan_tag = "（已重掃）" if diag.get("rescanned") else ""
     st.caption(
-        f"掃描時間：**{data.get('scan_time', '-')}** ｜ 基準日：**{_fmt_date_wd(data.get('anchor_date', view_date))}** ｜ "
+        f"掃描時間：**{data.get('scan_time', '-')}{rescan_tag}** ｜ 基準日：**{_fmt_date_wd(data.get('anchor_date', view_date))}** ｜ "
         f"純市場評估 **{data.get('evaluated_count', 0)}/{diag.get('selected', ch.get('selected', '?'))}** 檔"
         f"（上市 {diag.get('twse_ok', '?')} ＋ 上櫃 {diag.get('tpex_ok', '?')}）｜ 已保存 **{len(avail_dates)}/60** 日"
     )
