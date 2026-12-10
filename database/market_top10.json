@@ -70,18 +70,23 @@
             "預鑄工法",
             "高科技廠房營建"
           ],
-          "post5_high_close": 201.0,
-          "post5_high": 201.0,
-          "post5_high_date": "2026-12-09",
+          "post5_high_close": 207.5,
+          "post5_high": 207.5,
+          "post5_high_date": "2026-12-10",
           "post5_low": 197.0,
-          "post5_last_close": 201.0,
-          "post5_days": 1,
+          "post5_last_close": 207.5,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
               201.0,
               197.0,
               201.0
+            ],
+            "2026-12-10": [
+              207.5,
+              200.0,
+              207.5
             ]
           }
         },
@@ -122,17 +127,22 @@
             "遠洋航運"
           ],
           "post5_high_close": 58.0,
-          "post5_high": 58.4,
-          "post5_high_date": "2026-12-09",
-          "post5_low": 57.6,
-          "post5_last_close": 58.0,
-          "post5_days": 1,
+          "post5_high": 58.9,
+          "post5_high_date": "2026-12-10",
+          "post5_low": 57.0,
+          "post5_last_close": 57.3,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
               58.4,
               57.6,
               58.0
+            ],
+            "2026-12-10": [
+              58.9,
+              57.0,
+              57.3
             ]
           }
         },
@@ -174,16 +184,21 @@
             "博弈遊戲"
           ],
           "post5_high_close": 818.0,
-          "post5_high": 833.0,
-          "post5_high_date": "2026-12-09",
+          "post5_high": 843.0,
+          "post5_high_date": "2026-12-10",
           "post5_low": 811.0,
           "post5_last_close": 818.0,
-          "post5_days": 1,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
               833.0,
               811.0,
+              818.0
+            ],
+            "2026-12-10": [
+              843.0,
+              816.0,
               818.0
             ]
           }
@@ -226,18 +241,23 @@
             "網路安全",
             "工業電腦"
           ],
-          "post5_high_close": 115.0,
+          "post5_high_close": 118.5,
           "post5_high": 123.5,
           "post5_high_date": "2026-12-09",
           "post5_low": 110.0,
-          "post5_last_close": 115.0,
-          "post5_days": 1,
+          "post5_last_close": 118.5,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
               123.5,
               110.0,
               115.0
+            ],
+            "2026-12-10": [
+              119.0,
+              110.5,
+              118.5
             ]
           }
         },
@@ -277,18 +297,23 @@
             "塑化原料",
             "EPS塑膠"
           ],
-          "post5_high_close": 10.2,
+          "post5_high_close": 10.35,
           "post5_high": 10.4,
           "post5_high_date": "2026-12-09",
           "post5_low": 10.1,
-          "post5_last_close": 10.2,
-          "post5_days": 1,
+          "post5_last_close": 10.35,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
               10.4,
               10.1,
               10.2
+            ],
+            "2026-12-10": [
+              10.4,
+              10.25,
+              10.35
             ]
           }
         },
@@ -331,15 +356,20 @@
           "post5_high_close": 389.5,
           "post5_high": 399.0,
           "post5_high_date": "2026-12-09",
-          "post5_low": 386.5,
-          "post5_last_close": 389.5,
-          "post5_days": 1,
+          "post5_low": 384.5,
+          "post5_last_close": 389.0,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
               399.0,
               386.5,
               389.5
+            ],
+            "2026-12-10": [
+              395.0,
+              384.5,
+              389.0
             ]
           }
         },
@@ -380,18 +410,23 @@
             "生技新藥",
             "罕病藥物"
           ],
-          "post5_high_close": 1280.0,
-          "post5_high": 1320.0,
-          "post5_high_date": "2026-12-09",
+          "post5_high_close": 1325.0,
+          "post5_high": 1350.0,
+          "post5_high_date": "2026-12-10",
           "post5_low": 1265.0,
-          "post5_last_close": 1280.0,
-          "post5_days": 1,
+          "post5_last_close": 1325.0,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
               1320.0,
               1265.0,
               1280.0
+            ],
+            "2026-12-10": [
+              1350.0,
+              1285.0,
+              1325.0
             ]
           }
         },
@@ -431,18 +466,23 @@
             "循環經濟",
             "建商營建"
           ],
-          "post5_high_close": 9.15,
-          "post5_high": 9.21,
-          "post5_high_date": "2026-12-09",
-          "post5_low": 9.12,
-          "post5_last_close": 9.15,
-          "post5_days": 1,
+          "post5_high_close": 9.21,
+          "post5_high": 9.25,
+          "post5_high_date": "2026-12-10",
+          "post5_low": 9.05,
+          "post5_last_close": 9.21,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
               9.21,
               9.12,
               9.15
+            ],
+            "2026-12-10": [
+              9.25,
+              9.05,
+              9.21
             ]
           }
         },
@@ -482,18 +522,23 @@
             "扣件螺絲",
             "美國概念股"
           ],
-          "post5_high_close": 50.3,
-          "post5_high": 50.9,
-          "post5_high_date": "2026-12-09",
+          "post5_high_close": 50.7,
+          "post5_high": 51.9,
+          "post5_high_date": "2026-12-10",
           "post5_low": 47.55,
-          "post5_last_close": 50.3,
-          "post5_days": 1,
+          "post5_last_close": 50.7,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
               50.9,
               47.55,
               50.3
+            ],
+            "2026-12-10": [
+              51.9,
+              49.25,
+              50.7
             ]
           }
         },
@@ -534,18 +579,23 @@
             "建商營建",
             "房市概念"
           ],
-          "post5_high_close": 38.9,
-          "post5_high": 39.2,
-          "post5_high_date": "2026-12-09",
+          "post5_high_close": 39.3,
+          "post5_high": 39.6,
+          "post5_high_date": "2026-12-10",
           "post5_low": 38.25,
-          "post5_last_close": 38.9,
-          "post5_days": 1,
+          "post5_last_close": 39.3,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
               39.2,
               38.25,
               38.9
+            ],
+            "2026-12-10": [
+              39.6,
+              38.6,
+              39.3
             ]
           }
         }
@@ -591,18 +641,23 @@
             "網路傳輸線",
             "低軌衛星線材"
           ],
-          "post5_high_close": 66.7,
+          "post5_high_close": 66.8,
           "post5_high": 71.9,
           "post5_high_date": "2026-12-09",
           "post5_low": 65.5,
-          "post5_last_close": 66.7,
-          "post5_days": 1,
+          "post5_last_close": 66.8,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
               71.9,
               65.5,
               66.7
+            ],
+            "2026-12-10": [
+              69.9,
+              66.3,
+              66.8
             ]
           }
         },
@@ -644,18 +699,23 @@
             "ASIC設計",
             "矽智財IP"
           ],
-          "post5_high_close": 4050.0,
-          "post5_high": 4230.0,
-          "post5_high_date": "2026-12-09",
+          "post5_high_close": 4160.0,
+          "post5_high": 4305.0,
+          "post5_high_date": "2026-12-10",
           "post5_low": 3995.0,
-          "post5_last_close": 4050.0,
-          "post5_days": 1,
+          "post5_last_close": 4160.0,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
               4230.0,
               3995.0,
               4050.0
+            ],
+            "2026-12-10": [
+              4305.0,
+              4085.0,
+              4160.0
             ]
           }
         },
@@ -698,18 +758,23 @@
             "資訊整合服務",
             "伺服器通路"
           ],
-          "post5_high_close": 38.1,
+          "post5_high_close": 39.95,
           "post5_high": 44.25,
           "post5_high_date": "2026-12-09",
           "post5_low": 37.4,
-          "post5_last_close": 38.1,
-          "post5_days": 1,
+          "post5_last_close": 39.95,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
               44.25,
               37.4,
               38.1
+            ],
+            "2026-12-10": [
+              39.95,
+              37.7,
+              39.95
             ]
           }
         },
@@ -751,28 +816,33 @@
             "汽車傳動組件",
             "特斯拉供應鏈"
           ],
-          "post5_high_close": 34.0,
-          "post5_high": 34.85,
-          "post5_high_date": "2026-12-09",
+          "post5_high_close": 36.5,
+          "post5_high": 37.4,
+          "post5_high_date": "2026-12-10",
           "post5_low": 33.9,
-          "post5_last_close": 34.0,
-          "post5_days": 1,
+          "post5_last_close": 36.5,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
               34.85,
               33.9,
               34.0
+            ],
+            "2026-12-10": [
+              37.4,
+              34.85,
+              36.5
             ]
           }
         }
       ]
     },
     "2026-12-09": {
-      "scan_time": "2026-12-10 13:05",
+      "scan_time": "2026-12-10 15:22",
       "market_date": "2026-12-09",
       "anchor_date": "2026-12-09",
-      "elapsed_sec": 132.5,
+      "elapsed_sec": 159.5,
       "channel_stats": {
         "twse_daily": 1086,
         "tpex_daily": 859,
@@ -796,11 +866,13 @@
         "twse_ok": 38,
         "tpex_ok": 21,
         "yf_ok": 57,
-        "strong_qualified": 13,
-        "breakout_qualified": 9,
+        "strong_qualified": 14,
+        "breakout_qualified": 8,
         "drops": {
           "no_today_margin": 1
-        }
+        },
+        "rescanned": true,
+        "prior_injected": 13
       },
       "evaluated_count": 59,
       "top10": [
@@ -815,6 +887,13 @@
           "trend_conc": 10,
           "momentum_score": 9,
           "day_trade_score": 0,
+          "dt_vol_pct": 11.6,
+          "dt_buyers": [
+            "永豐金證券",
+            "凱基-台北"
+          ],
+          "single_dom_vol_pct": 3.6,
+          "single_dom_broker": "富邦證券",
           "scenario_id": 1,
           "scenario_type": "bull",
           "sub_type": "波段強多共振",
@@ -841,7 +920,21 @@
           "concepts": [
             "遊戲手遊",
             "博弈遊戲"
-          ]
+          ],
+          "post5_high_close": 818.0,
+          "post5_high": 843.0,
+          "post5_high_date": "2026-12-10",
+          "post5_low": 816.0,
+          "post5_last_close": 818.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-10": [
+              843.0,
+              816.0,
+              818.0
+            ]
+          }
         },
         {
           "code": "2609",
@@ -854,6 +947,14 @@
           "trend_conc": 10,
           "momentum_score": 9,
           "day_trade_score": 0,
+          "dt_vol_pct": 2.9,
+          "dt_buyers": [
+            "凱基-台北",
+            "永豐金證券",
+            "富邦-建國"
+          ],
+          "single_dom_vol_pct": 4.6,
+          "single_dom_broker": "元大證券",
           "scenario_id": 1,
           "scenario_type": "bull",
           "sub_type": "波段強多共振",
@@ -878,7 +979,21 @@
           "concepts": [
             "貨櫃航運",
             "遠洋航運"
-          ]
+          ],
+          "post5_high_close": 57.3,
+          "post5_high": 58.9,
+          "post5_high_date": "2026-12-10",
+          "post5_low": 57.0,
+          "post5_last_close": 57.3,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-10": [
+              58.9,
+              57.0,
+              57.3
+            ]
+          }
         },
         {
           "code": "3056",
@@ -891,6 +1006,12 @@
           "trend_conc": 10,
           "momentum_score": 6,
           "day_trade_score": 0,
+          "dt_vol_pct": 10.6,
+          "dt_buyers": [
+            "凱基-台北"
+          ],
+          "single_dom_vol_pct": 15.5,
+          "single_dom_broker": "元大-文心",
           "scenario_id": 1,
           "scenario_type": "bull",
           "sub_type": "波段強多共振",
@@ -915,7 +1036,80 @@
           "concepts": [
             "台中建商",
             "營建建案"
-          ]
+          ],
+          "post5_high_close": 13.0,
+          "post5_high": 13.3,
+          "post5_high_date": "2026-12-10",
+          "post5_low": 12.25,
+          "post5_last_close": 13.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-10": [
+              13.3,
+              12.25,
+              13.0
+            ]
+          }
+        },
+        {
+          "code": "6245",
+          "name": "立端",
+          "market": ".TWO",
+          "anchor_date": "2026-12-09",
+          "score": 80,
+          "trend_score": 25,
+          "trend_wave": 16,
+          "trend_conc": 8,
+          "momentum_score": 5,
+          "day_trade_score": 0,
+          "dt_vol_pct": 1.7,
+          "dt_buyers": [
+            "凱基-台北",
+            "兆豐-大安"
+          ],
+          "single_dom_vol_pct": 3.1,
+          "single_dom_broker": "富邦證券",
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 5.51,
+          "conc_20d": 4.86,
+          "breadth_5d": 50.0,
+          "wave_20d_ctrl": 5.57,
+          "wave_20d_net": 6619,
+          "close": 115.0,
+          "pct_chg": 1.77,
+          "top_buyer": "富邦證券",
+          "sources": [
+            "主力5日",
+            "收紅量值"
+          ],
+          "score_chg_5d": 25,
+          "score_chg_10d": 43,
+          "trend_chg_5d": 25,
+          "trend_chg_10d": 43,
+          "consec_65": 4,
+          "breakout_score": 0,
+          "breakout_tags": [],
+          "concepts": [
+            "網路安全",
+            "工業電腦"
+          ],
+          "post5_high_close": 118.5,
+          "post5_high": 119.0,
+          "post5_high_date": "2026-12-10",
+          "post5_low": 110.5,
+          "post5_last_close": 118.5,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-10": [
+              119.0,
+              110.5,
+              118.5
+            ]
+          }
         },
         {
           "code": "6023",
@@ -928,6 +1122,12 @@
           "trend_conc": 10,
           "momentum_score": 2,
           "day_trade_score": 0,
+          "dt_vol_pct": 2.5,
+          "dt_buyers": [
+            "凱基-台北"
+          ],
+          "single_dom_vol_pct": 18.7,
+          "single_dom_broker": "兆豐-復興",
           "scenario_id": 1,
           "scenario_type": "bull",
           "sub_type": "波段強多共振",
@@ -952,49 +1152,21 @@
           "concepts": [
             "期貨經紀",
             "金控手續費"
-          ]
-        },
-        {
-          "code": "3044",
-          "name": "健鼎",
-          "market": ".TW",
-          "anchor_date": "2026-12-09",
-          "score": 75,
-          "trend_score": 17,
-          "trend_wave": 11,
-          "trend_conc": 6,
-          "momentum_score": 8,
-          "day_trade_score": 0,
-          "scenario_id": 1,
-          "scenario_type": "bull",
-          "sub_type": "波段強多共振",
-          "conc_5d": 6.68,
-          "conc_20d": 2.55,
-          "breadth_5d": 60.9,
-          "wave_20d_ctrl": 1.85,
-          "wave_20d_net": 2059,
-          "close": 534.0,
-          "pct_chg": 9.99,
-          "top_buyer": "永豐金證券",
-          "sources": [
-            "法人金額",
-            "收紅量值"
           ],
-          "score_chg_5d": 22,
-          "score_chg_10d": 36,
-          "trend_chg_5d": 15,
-          "trend_chg_10d": 27,
-          "consec_65": 1,
-          "breakout_score": 82,
-          "breakout_tags": [
-            "10日趨勢+27",
-            "剛破65線",
-            "5D集中加速"
-          ],
-          "concepts": [
-            "伺服器PCB",
-            "車用PCB"
-          ]
+          "post5_high_close": 84.4,
+          "post5_high": 84.8,
+          "post5_high_date": "2026-12-10",
+          "post5_low": 83.5,
+          "post5_last_close": 84.4,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-10": [
+              84.8,
+              83.5,
+              84.4
+            ]
+          }
         },
         {
           "code": "6116",
@@ -1007,6 +1179,12 @@
           "trend_conc": 7,
           "momentum_score": 1,
           "day_trade_score": 0,
+          "dt_vol_pct": 0.0,
+          "dt_buyers": [
+            "富邦-台北"
+          ],
+          "single_dom_vol_pct": 24.2,
+          "single_dom_broker": "元大-館前",
           "scenario_id": 1,
           "scenario_type": "bull",
           "sub_type": "波段強多共振",
@@ -1026,7 +1204,7 @@
           "trend_chg_5d": 2,
           "trend_chg_10d": 11,
           "consec_65": 14,
-          "breakout_score": 69,
+          "breakout_score": 61,
           "breakout_tags": [
             "10日轉強+11",
             "5D集中加速"
@@ -1034,7 +1212,21 @@
           "concepts": [
             "中小尺寸面板",
             "車載面板"
-          ]
+          ],
+          "post5_high_close": 11.7,
+          "post5_high": 11.95,
+          "post5_high_date": "2026-12-10",
+          "post5_low": 11.6,
+          "post5_last_close": 11.7,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-10": [
+              11.95,
+              11.6,
+              11.7
+            ]
+          }
         },
         {
           "code": "2412",
@@ -1047,6 +1239,13 @@
           "trend_conc": 7,
           "momentum_score": 1,
           "day_trade_score": 0,
+          "dt_vol_pct": 10.1,
+          "dt_buyers": [
+            "元大證券",
+            "凱基-台北"
+          ],
+          "single_dom_vol_pct": 4.7,
+          "single_dom_broker": "玉山證券",
           "scenario_id": 1,
           "scenario_type": "bull",
           "sub_type": "波段強多共振",
@@ -1067,14 +1266,28 @@
           "trend_chg_5d": 2,
           "trend_chg_10d": -3,
           "consec_65": 60,
-          "breakout_score": 39,
+          "breakout_score": 27,
           "breakout_tags": [
             "5D集中加速"
           ],
           "concepts": [
             "電信營運",
             "5G傳輸"
-          ]
+          ],
+          "post5_high_close": 169.0,
+          "post5_high": 169.0,
+          "post5_high_date": "2026-12-10",
+          "post5_low": 166.0,
+          "post5_last_close": 169.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-10": [
+              169.0,
+              166.0,
+              169.0
+            ]
+          }
         },
         {
           "code": "6919",
@@ -1087,6 +1300,13 @@
           "trend_conc": 9,
           "momentum_score": 2,
           "day_trade_score": 0,
+          "dt_vol_pct": 2.2,
+          "dt_buyers": [
+            "富邦-仁愛",
+            "國泰-敦南"
+          ],
+          "single_dom_vol_pct": 4.4,
+          "single_dom_broker": "統一-南京",
           "scenario_id": 1,
           "scenario_type": "bull",
           "sub_type": "波段強多共振",
@@ -1115,7 +1335,21 @@
           "concepts": [
             "生技新藥",
             "減重商機"
-          ]
+          ],
+          "post5_high_close": 83.9,
+          "post5_high": 85.5,
+          "post5_high_date": "2026-12-10",
+          "post5_low": 79.5,
+          "post5_last_close": 83.9,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-10": [
+              85.5,
+              79.5,
+              83.9
+            ]
+          }
         },
         {
           "code": "3529",
@@ -1128,6 +1362,12 @@
           "trend_conc": 5,
           "momentum_score": 5,
           "day_trade_score": 0,
+          "dt_vol_pct": 0.7,
+          "dt_buyers": [
+            "凱基-站前"
+          ],
+          "single_dom_vol_pct": 3.2,
+          "single_dom_broker": "台新-台北",
           "scenario_id": 1,
           "scenario_type": "bull",
           "sub_type": "波段強多共振",
@@ -1159,7 +1399,21 @@
           "concepts": [
             "矽智財IP",
             "先進製程"
-          ]
+          ],
+          "post5_high_close": 3220.0,
+          "post5_high": 3250.0,
+          "post5_high_date": "2026-12-10",
+          "post5_low": 3080.0,
+          "post5_last_close": 3220.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-10": [
+              3250.0,
+              3080.0,
+              3220.0
+            ]
+          }
         },
         {
           "code": "2395",
@@ -1172,6 +1426,10 @@
           "trend_conc": 4,
           "momentum_score": 1,
           "day_trade_score": 0,
+          "dt_vol_pct": 0.0,
+          "dt_buyers": [],
+          "single_dom_vol_pct": 8.5,
+          "single_dom_broker": "中國信託",
           "scenario_id": 1,
           "scenario_type": "bull",
           "sub_type": "波段強多共振",
@@ -1196,52 +1454,24 @@
           "concepts": [
             "工業電腦",
             "邊緣AI"
-          ]
+          ],
+          "post5_high_close": 674.0,
+          "post5_high": 698.0,
+          "post5_high_date": "2026-12-10",
+          "post5_low": 659.0,
+          "post5_last_close": 674.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-10": [
+              698.0,
+              659.0,
+              674.0
+            ]
+          }
         }
       ],
       "breakout_top10": [
-        {
-          "code": "3044",
-          "name": "健鼎",
-          "market": ".TW",
-          "anchor_date": "2026-12-09",
-          "score": 75,
-          "trend_score": 17,
-          "trend_wave": 11,
-          "trend_conc": 6,
-          "momentum_score": 8,
-          "day_trade_score": 0,
-          "scenario_id": 1,
-          "scenario_type": "bull",
-          "sub_type": "波段強多共振",
-          "conc_5d": 6.68,
-          "conc_20d": 2.55,
-          "breadth_5d": 60.9,
-          "wave_20d_ctrl": 1.85,
-          "wave_20d_net": 2059,
-          "close": 534.0,
-          "pct_chg": 9.99,
-          "top_buyer": "永豐金證券",
-          "sources": [
-            "法人金額",
-            "收紅量值"
-          ],
-          "score_chg_5d": 22,
-          "score_chg_10d": 36,
-          "trend_chg_5d": 15,
-          "trend_chg_10d": 27,
-          "consec_65": 1,
-          "breakout_score": 82,
-          "breakout_tags": [
-            "10日趨勢+27",
-            "剛破65線",
-            "5D集中加速"
-          ],
-          "concepts": [
-            "伺服器PCB",
-            "車用PCB"
-          ]
-        },
         {
           "code": "3529",
           "name": "力旺",
@@ -1253,6 +1483,12 @@
           "trend_conc": 5,
           "momentum_score": 5,
           "day_trade_score": 0,
+          "dt_vol_pct": 0.7,
+          "dt_buyers": [
+            "凱基-站前"
+          ],
+          "single_dom_vol_pct": 3.2,
+          "single_dom_broker": "台新-台北",
           "scenario_id": 1,
           "scenario_type": "bull",
           "sub_type": "波段強多共振",
@@ -1284,7 +1520,21 @@
           "concepts": [
             "矽智財IP",
             "先進製程"
-          ]
+          ],
+          "post5_high_close": 3220.0,
+          "post5_high": 3250.0,
+          "post5_high_date": "2026-12-10",
+          "post5_low": 3080.0,
+          "post5_last_close": 3220.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-10": [
+              3250.0,
+              3080.0,
+              3220.0
+            ]
+          }
         },
         {
           "code": "6919",
@@ -1297,6 +1547,13 @@
           "trend_conc": 9,
           "momentum_score": 2,
           "day_trade_score": 0,
+          "dt_vol_pct": 2.2,
+          "dt_buyers": [
+            "富邦-仁愛",
+            "國泰-敦南"
+          ],
+          "single_dom_vol_pct": 4.4,
+          "single_dom_broker": "統一-南京",
           "scenario_id": 1,
           "scenario_type": "bull",
           "sub_type": "波段強多共振",
@@ -1325,7 +1582,21 @@
           "concepts": [
             "生技新藥",
             "減重商機"
-          ]
+          ],
+          "post5_high_close": 83.9,
+          "post5_high": 85.5,
+          "post5_high_date": "2026-12-10",
+          "post5_low": 79.5,
+          "post5_last_close": 83.9,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-10": [
+              85.5,
+              79.5,
+              83.9
+            ]
+          }
         },
         {
           "code": "1316",
@@ -1338,6 +1609,12 @@
           "trend_conc": 5,
           "momentum_score": 2,
           "day_trade_score": 0,
+          "dt_vol_pct": 4.5,
+          "dt_buyers": [
+            "凱基-台北"
+          ],
+          "single_dom_vol_pct": 3.4,
+          "single_dom_broker": "台新-新營",
           "scenario_id": 2,
           "scenario_type": "bull",
           "sub_type": "偏多吸籌",
@@ -1366,7 +1643,21 @@
           "concepts": [
             "營建建案",
             "生技保健"
-          ]
+          ],
+          "post5_high_close": 8.78,
+          "post5_high": 8.91,
+          "post5_high_date": "2026-12-10",
+          "post5_low": 8.45,
+          "post5_last_close": 8.78,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-10": [
+              8.91,
+              8.45,
+              8.78
+            ]
+          }
         },
         {
           "code": "2603",
@@ -1379,6 +1670,12 @@
           "trend_conc": 4,
           "momentum_score": 9,
           "day_trade_score": 0,
+          "dt_vol_pct": 4.0,
+          "dt_buyers": [
+            "國票-敦北法人"
+          ],
+          "single_dom_vol_pct": 6.2,
+          "single_dom_broker": "國泰證券",
           "scenario_id": 2,
           "scenario_type": "bull",
           "sub_type": "偏多吸籌",
@@ -1409,7 +1706,21 @@
           "concepts": [
             "貨櫃航運",
             "遠洋航運"
-          ]
+          ],
+          "post5_high_close": 259.5,
+          "post5_high": 266.0,
+          "post5_high_date": "2026-12-10",
+          "post5_low": 259.0,
+          "post5_last_close": 259.5,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-10": [
+              266.0,
+              259.0,
+              259.5
+            ]
+          }
         },
         {
           "code": "6116",
@@ -1422,6 +1733,12 @@
           "trend_conc": 7,
           "momentum_score": 1,
           "day_trade_score": 0,
+          "dt_vol_pct": 0.0,
+          "dt_buyers": [
+            "富邦-台北"
+          ],
+          "single_dom_vol_pct": 24.2,
+          "single_dom_broker": "元大-館前",
           "scenario_id": 1,
           "scenario_type": "bull",
           "sub_type": "波段強多共振",
@@ -1441,7 +1758,7 @@
           "trend_chg_5d": 2,
           "trend_chg_10d": 11,
           "consec_65": 14,
-          "breakout_score": 69,
+          "breakout_score": 61,
           "breakout_tags": [
             "10日轉強+11",
             "5D集中加速"
@@ -1449,7 +1766,21 @@
           "concepts": [
             "中小尺寸面板",
             "車載面板"
-          ]
+          ],
+          "post5_high_close": 11.7,
+          "post5_high": 11.95,
+          "post5_high_date": "2026-12-10",
+          "post5_low": 11.6,
+          "post5_last_close": 11.7,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-10": [
+              11.95,
+              11.6,
+              11.7
+            ]
+          }
         },
         {
           "code": "2395",
@@ -1462,6 +1793,10 @@
           "trend_conc": 4,
           "momentum_score": 1,
           "day_trade_score": 0,
+          "dt_vol_pct": 0.0,
+          "dt_buyers": [],
+          "single_dom_vol_pct": 8.5,
+          "single_dom_broker": "中國信託",
           "scenario_id": 1,
           "scenario_type": "bull",
           "sub_type": "波段強多共振",
@@ -1486,7 +1821,21 @@
           "concepts": [
             "工業電腦",
             "邊緣AI"
-          ]
+          ],
+          "post5_high_close": 674.0,
+          "post5_high": 698.0,
+          "post5_high_date": "2026-12-10",
+          "post5_low": 659.0,
+          "post5_last_close": 674.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-10": [
+              698.0,
+              659.0,
+              674.0
+            ]
+          }
         },
         {
           "code": "5490",
@@ -1499,6 +1848,12 @@
           "trend_conc": 2,
           "momentum_score": 8,
           "day_trade_score": 0,
+          "dt_vol_pct": 2.0,
+          "dt_buyers": [
+            "富邦-嘉義"
+          ],
+          "single_dom_vol_pct": 1.3,
+          "single_dom_broker": "兆豐-鹿港",
           "scenario_id": 2,
           "scenario_type": "bull",
           "sub_type": "偏多吸籌",
@@ -1526,7 +1881,21 @@
           "concepts": [
             "電子支付",
             "刷機終端"
-          ]
+          ],
+          "post5_high_close": 41.55,
+          "post5_high": 42.7,
+          "post5_high_date": "2026-12-10",
+          "post5_low": 38.15,
+          "post5_last_close": 41.55,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-10": [
+              42.7,
+              38.15,
+              41.55
+            ]
+          }
         },
         {
           "code": "2412",
@@ -1539,6 +1908,13 @@
           "trend_conc": 7,
           "momentum_score": 1,
           "day_trade_score": 0,
+          "dt_vol_pct": 10.1,
+          "dt_buyers": [
+            "元大證券",
+            "凱基-台北"
+          ],
+          "single_dom_vol_pct": 4.7,
+          "single_dom_broker": "玉山證券",
           "scenario_id": 1,
           "scenario_type": "bull",
           "sub_type": "波段強多共振",
@@ -1559,14 +1935,28 @@
           "trend_chg_5d": 2,
           "trend_chg_10d": -3,
           "consec_65": 60,
-          "breakout_score": 39,
+          "breakout_score": 27,
           "breakout_tags": [
             "5D集中加速"
           ],
           "concepts": [
             "電信營運",
             "5G傳輸"
-          ]
+          ],
+          "post5_high_close": 169.0,
+          "post5_high": 169.0,
+          "post5_high_date": "2026-12-10",
+          "post5_low": 166.0,
+          "post5_last_close": 169.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-10": [
+              169.0,
+              166.0,
+              169.0
+            ]
+          }
         }
       ]
     }
