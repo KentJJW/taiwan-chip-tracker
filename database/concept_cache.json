@@ -79,6 +79,16 @@
     "source": "gemini",
     "updated_at": "2026-12-07"
   },
+  "2207": {
+    "name": "和泰車",
+    "tags": [
+      "汽車代理",
+      "租賃車服務"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-10"
+  },
   "2312": {
     "name": "金寶",
     "tags": [
@@ -287,6 +297,16 @@
     "source": "gemini",
     "updated_at": "2026-12-09"
   },
+  "3062": {
+    "name": "建漢",
+    "tags": [
+      "低軌衛星",
+      "無線寬頻"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-10"
+  },
   "3105": {
     "name": "穩懋",
     "tags": [
@@ -494,6 +514,16 @@
     "source": "gemini",
     "updated_at": "2026-12-05"
   },
+  "6147": {
+    "name": "頎邦",
+    "tags": [
+      "驅動IC封測",
+      "COF基板"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-10"
+  },
   "6148": {
     "name": "驊宏資",
     "tags": [
@@ -513,6 +543,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-05"
+  },
+  "6186": {
+    "name": "新潤",
+    "tags": [
+      "營建住宅",
+      "住宅開發"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-10"
   },
   "6190": {
     "name": "萬泰科",
