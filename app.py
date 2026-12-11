@@ -179,7 +179,8 @@ st.markdown("""
 .matrix-active-neutral td { background-color: rgba(245, 158, 11, 0.13); color: #ffffff; border-top: 1px solid rgba(245, 158, 11, 0.45); border-bottom: 1px solid rgba(245, 158, 11, 0.45); }
 .sidebar-help-box { background-color: #1a1f2b; border: 1px solid #2d3548; border-radius: 6px; padding: 7px 10px; font-size: 0.78rem; color: #94a3b8; line-height: 1.5; margin-bottom: 8px; }
 .sidebar-legend { font-size: 0.73rem; color: #94a3b8; margin: 4px 0 8px 2px; line-height: 1.45; }
-.snap-bar-label { font-size: 0.82rem; color: #94a3b8; padding-top: 8px; font-weight: 600; }
+.snap-bar-label { font-size: 0.82rem; color: #94a3b8; padding-top: 8px; font-weight: 600; line-height: 1.4; }
+[data-testid="stMarkdownContainer"]:has(.snap-bar-label) { margin-bottom: 0 !important; }
 /* 左側已存個股清單：波段色點＋分數對齊、選中冰藍框、明日訊號琥珀框 */
 section[data-testid="stSidebar"] [class*="st-key-sel_"] button {
     display: flex !important;
@@ -314,6 +315,7 @@ section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong span {
 .diag-row-sig td { background-color: rgba(245, 158, 11, 0.11); }
 .diag-row-pending td { background-color: rgba(148, 163, 184, 0.08); color: #94a3b8; }
 .tbl-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 7px; }
+.tbl-scroll-hint { display: none; }
 
 /* =====================================================================
    手機與平板自適應排版 (Mobile & Tablet Responsive Layout)
@@ -325,7 +327,7 @@ section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong span {
 
 @media (max-width: 860px) {
     .mf-panel { padding: 10px 11px; }
-    .mf-panel-status { font-size: 0.87rem; }
+    .mf-panel-status { display: block; font-size: 0.87rem; line-height: 1.48; }
     .mf-panel-stats { font-size: 0.76rem; }
     .mf-list { margin-left: 0; }
     .mf-row, .mf-row-7col {
@@ -353,7 +355,7 @@ section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong span {
 }
 
 @media (max-width: 768px) {
-    .block-container { padding: 1.5rem 0.65rem 1.2rem 0.65rem !important; }
+    .block-container { padding: 1.5rem 0.65rem 4.8rem 0.65rem !important; }
     div[data-testid="stDialog"] > div[role="dialog"] {
         width: 96vw !important;
         max-width: 96vw !important;
@@ -373,6 +375,7 @@ section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong span {
     }
     .conc-grid { grid-template-columns: 1fr; gap: 8px; }
     .conc-panel { padding: 10px 12px; }
+    .conc-sub-tag { margin-left: 0; margin-top: 4px; display: inline-block; }
     .conc-val { font-size: 1.05rem; }
     .bt-panel { padding: 10px 11px; }
     .bt-table, .trade-table, .rank-table, .diag-table { font-size: 0.74rem; }
@@ -380,12 +383,82 @@ section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong span {
     .trade-table th, .trade-table td,
     .rank-table th, .rank-table td,
     .diag-table th, .diag-table td { padding: 5px 6px; }
-    .matrix-table { font-size: 0.76rem; min-width: 520px; }
     .diag-scroll { max-height: 400px; }
     .cost-banner { font-size: 0.81rem; padding: 8px 10px; line-height: 1.5; }
     .trust-bar { padding: 8px 10px; gap: 6px; }
     .trust-primary { font-size: 0.84rem; padding: 3px 8px; }
     .trust-secondary { font-size: 0.76rem; gap: 8px; }
+    .tbl-scroll-hint {
+        display: block;
+        font-size: 0.71rem;
+        color: #64748b;
+        text-align: right;
+        margin: 2px 2px 3px 0;
+    }
+
+    /* 5 大狀態判讀矩陣在手機改為直式卡片，免左右滑動即可完整閱讀 3 欄 */
+    .matrix-table {
+        min-width: 0 !important;
+        width: 100% !important;
+        font-size: 0.79rem;
+        background-color: transparent;
+    }
+    .matrix-table thead { display: none; }
+    .matrix-table tbody,
+    .matrix-table tr,
+    .matrix-table td {
+        display: block;
+        width: 100% !important;
+        box-sizing: border-box;
+    }
+    .matrix-table tr {
+        background-color: #141821;
+        border: 1px solid #2b3448;
+        border-radius: 8px;
+        margin-bottom: 8px;
+        overflow: hidden;
+    }
+    .matrix-table tr:last-child { margin-bottom: 0; }
+    .matrix-table tr.matrix-active-bull {
+        border: 1px solid rgba(239, 83, 80, 0.55);
+        border-left: 4px solid #ef5350;
+        background-color: rgba(239, 83, 80, 0.12);
+    }
+    .matrix-table tr.matrix-active-bear {
+        border: 1px solid rgba(38, 166, 154, 0.55);
+        border-left: 4px solid #26a69a;
+        background-color: rgba(38, 166, 154, 0.12);
+    }
+    .matrix-table tr.matrix-active-neutral {
+        border: 1px solid rgba(245, 158, 11, 0.55);
+        border-left: 4px solid #f59e0b;
+        background-color: rgba(245, 158, 11, 0.11);
+    }
+    .matrix-table tr.matrix-active-bull td,
+    .matrix-table tr.matrix-active-bear td,
+    .matrix-table tr.matrix-active-neutral td {
+        background-color: transparent !important;
+        border-bottom: none !important;
+    }
+    .matrix-table td {
+        padding: 7px 10px;
+        border-top: 1px solid rgba(38, 46, 64, 0.75) !important;
+    }
+    .matrix-table td:first-child {
+        border-top: none !important;
+        padding-bottom: 6px;
+        font-size: 0.84rem;
+    }
+    .matrix-table td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 0.71rem;
+        font-weight: 700;
+        color: #94a3b8;
+        margin-bottom: 2px;
+    }
+    .matrix-table td[data-label="🧭 籌碼解讀與觀察重點"] { color: #fde68a; }
+
     /* 手機版點擊 ⓘ 說明框改為底部浮動卡片，避免超出螢幕左右邊界 */
     .tip-box, .tip-box-wide {
         position: fixed !important;
@@ -421,7 +494,7 @@ section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong span {
     .hero-price-val { font-size: 1.2rem; }
     .hero-body-title { font-size: 0.94rem; }
     .hero-body-desc, .hero-body-action { font-size: 0.81rem; }
-    .snap-bar-label { padding-top: 2px; font-size: 0.8rem; }
+    .snap-bar-label { padding: 2px 0 4px 0 !important; margin: 0 !important; font-size: 0.8rem; line-height: 1.4; }
 
     /* 主畫面多欄按鈕／核取方塊／參數框改為雙欄並排，避免單欄垂直拉得過長 */
     div[data-testid="stHorizontalBlock"] {
@@ -434,7 +507,11 @@ section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong span {
         min-width: calc(50% - 6px) !important;
         width: auto !important;
     }
-    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:has(.snap-bar-label),
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:has(.snap-bar-label) {
+        flex: 1 1 100% !important;
+        min-width: 100% !important;
+        margin-bottom: 2px !important;
+    }
     div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:has([data-testid="stMultiSelect"]),
     div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:has([data-testid="stSelectbox"]),
     div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:has([data-testid="stTextInput"]),
@@ -443,8 +520,43 @@ section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong span {
         flex: 1 1 100% !important;
         min-width: 100% !important;
     }
-    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:not(:has(*)) {
+    /* 長文字核取方塊（籌碼波段燈號）獨佔首列滿版，避免文字被截斷成省略號 */
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:has([class*="st-key-chk_show_health_regime"]) {
+        flex: 1 1 100% !important;
+        min-width: 100% !important;
+        order: -1;
+    }
+    /* 隱藏桌面版純佔位空白欄（Streamlit 空欄內仍含空 stVerticalBlock，須以無 stElementContainer 判定） */
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:not(:has([data-testid="stElementContainer"])) {
         display: none !important;
+    }
+    /* 3 顆基準日按鈕與 3 顆副圖切換按鈕各自壓成單列 3 欄並排 */
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:has([class*="st-key-btn_snap_"]) {
+        flex: 1 1 calc(33.33% - 6px) !important;
+        min-width: calc(33.33% - 6px) !important;
+    }
+    [class*="st-key-btn_snap_"] button {
+        padding-left: 6px !important;
+        padding-right: 4px !important;
+    }
+    [class*="st-key-btn_snap_"] button p {
+        font-size: 0.74rem !important;
+    }
+    [class*="st-key-btn_snap_"] button strong {
+        min-width: 1.25rem !important;
+        margin-right: 0.22rem !important;
+    }
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:has([class*="st-key-btn_sub_"]) {
+        flex: 1 1 calc(33.33% - 6px) !important;
+        min-width: calc(33.33% - 6px) !important;
+    }
+    [class*="st-key-btn_sub_"] button {
+        padding-left: 4px !important;
+        padding-right: 4px !important;
+    }
+    [class*="st-key-btn_sub_"] button p {
+        font-size: 0.74rem !important;
+        white-space: nowrap !important;
     }
 
     /* 側邊欄個股列維持單行「個股按鈕 ＋ 右側刪除／上下移按鈕」 */
@@ -1586,7 +1698,7 @@ def show_market_top10_dialog(saved_list: list):
             '.top10-stk-link { color:#f8fafc !important; font-weight:700; text-decoration:none; border-bottom:1px dashed rgba(148,163,184,0.45); transition:color 0.15s, border-color 0.15s; }'
             '.top10-stk-link:hover { color:#38bdf8 !important; border-bottom-color:#38bdf8; }'
             '</style>'
-            f'<div class="tbl-scroll"><table class="bt-table"><thead>{thead_html}</thead><tbody>{"".join(rows_html)}</tbody></table></div>',
+            f'<div class="tbl-scroll-hint">← 左右滑動查看完整欄位 →</div><div class="tbl-scroll"><table class="bt-table"><thead>{thead_html}</thead><tbody>{"".join(rows_html)}</tbody></table></div>',
             unsafe_allow_html=True,
         )
 
@@ -2455,7 +2567,7 @@ def _render_swing_summary_html(sim_res: dict) -> str:
             )
         compare_block_html = (
             f'<div class="bt-sub-title">🎯 籌碼門檻敏感度對照（C3 純做多｜尋找最佳進出場與廣度切點）</div>'
-            f'<div class="tbl-scroll"><table class="bt-table">'
+            f'<div class="tbl-scroll-hint">← 左右滑動查看完整欄位 →</div><div class="tbl-scroll"><table class="bt-table">'
             f'  <thead><tr><th>門檻組合（做多進/廣度/出）</th><th>交易次數</th><th>勝率</th><th>賺賠比</th><th>單筆均報</th><th>平均持有</th><th>累積淨報酬</th><th>最大回撤 (MDD)</th></tr></thead>'
             f'  <tbody>{"".join(cmp_rows)}</tbody>'
             f'</table></div>'
@@ -2475,7 +2587,7 @@ def _render_swing_summary_html(sim_res: dict) -> str:
         f'    <span>🧭 <b>C3 純做多主策略目前狀態／次日預告：</b>{main_s["next_signal"]}</span>'
         f'    <span style="font-size:0.76rem; color:#94a3b8;">已含單筆來回摩擦成本 {sim_res["cost_pct"]:.2f}%</span>'
         f'  </div>'
-        f'  <div class="tbl-scroll"><table class="bt-table bt-table-main">'
+        f'  <div class="tbl-scroll-hint">← 左右滑動查看完整欄位 →</div><div class="tbl-scroll"><table class="bt-table bt-table-main">'
         f'    <thead><tr><th>策略模式</th><th>交易次數</th><th>勝率</th><th>賺賠比</th><th>單筆均報</th><th>平均持有</th><th>累積淨報酬</th><th>最大回撤 (MDD)</th><th>目前狀態／次日開盤訊號</th></tr></thead>'
         f'    <tbody>{"".join(rows_html)}</tbody>'
         f'  </table></div>'
@@ -2518,7 +2630,7 @@ def _render_trade_list_html(trades: list) -> str:
         )
 
     return (
-        f'<div class="tbl-scroll"><table class="trade-table">'
+        f'<div class="tbl-scroll-hint">← 左右滑動查看完整欄位 →</div><div class="tbl-scroll"><table class="trade-table">'
         f'  <thead><tr><th>筆次</th><th>方向</th><th>進場日 (開盤)</th><th>進場價</th><th>觸發分數</th><th>出場日 (開盤)</th><th>出場價</th><th>持有天數</th><th>淨報酬</th><th>出場原因／狀態</th></tr></thead>'
         f'  <tbody>{"".join(rows_html)}</tbody>'
         f'</table></div>'
@@ -2815,7 +2927,7 @@ def _render_factor_ic_table_html(df_diag: pd.DataFrame) -> str:
         )
 
     return (
-        f'<div class="tbl-scroll"><table class="bt-table bt-table-main">'
+        f'<div class="tbl-scroll-hint">← 左右滑動查看完整欄位 →</div><div class="tbl-scroll"><table class="bt-table bt-table-main">'
         f'  <thead><tr>'
         f'    <th>因子項目</th><th>觸發天數</th><th>5日 IC</th><th>20日 IC</th>'
         f'    <th>正分後20日均報 (勝率)</th><th>負分後20日均報 (勝率)</th><th>多空報酬差</th><th>診斷判讀</th>'
@@ -2876,7 +2988,7 @@ def _render_score_bucket_table_html(df_diag: pd.DataFrame) -> str:
         )
 
     return (
-        f'<div class="tbl-scroll"><table class="bt-table">'
+        f'<div class="tbl-scroll-hint">← 左右滑動查看完整欄位 →</div><div class="tbl-scroll"><table class="bt-table">'
         f'  <thead><tr>'
         f'    <th>籌碼分數區間</th><th>出現天數 (佔比)</th><th>後5日均報</th><th>後5日勝率</th>'
         f'    <th>後10日均報</th><th>後20日均報</th><th>後20日勝率</th>'
@@ -2963,7 +3075,7 @@ def _render_daily_breakdown_table_html(df_view: pd.DataFrame) -> str:
         )
 
     return (
-        f'<div class="diag-scroll">'
+        f'<div class="tbl-scroll-hint">← 左右滑動查看完整欄位 →</div><div class="diag-scroll">'
         f'  <table class="diag-table">'
         f'    <thead><tr>'
         f'      <th>日期</th><th>收盤</th><th>日漲跌</th><th>後5日</th><th>後20日</th>'
@@ -3949,6 +4061,7 @@ if target_stock:
             f"籌碼波段燈號 (C3純多 ≥{active_bull_in}{b_chart_seg} / <{active_bull_out})",
             value=bool(has_health_series),
             disabled=not bool(has_health_series),
+            key="chk_show_health_regime",
             help=f"C3 純做多持倉區塊，直接讀取回測引擎每日持倉序列，與次日開盤進出場點 100% 同日對齊（連 {active_confirm_days} 日確認同步聯動）。",
         )
     with c_opt3:
@@ -4063,7 +4176,7 @@ if target_stock:
             rows=2,
             cols=1,
             shared_xaxes=True,
-            vertical_spacing=0.175,
+            vertical_spacing=0.19,
             row_heights=[0.56, 0.44],
             specs=[[{"secondary_y": True}], [{"secondary_y": True}]],
         )
@@ -4074,9 +4187,9 @@ if target_stock:
             fig.add_trace(go.Scatter(x=df_plot["date"], y=df_plot["ma20"], name="20MA", legend="legend", line=dict(color="rgba(192, 132, 252, 0.85)", width=1.5), hovertemplate="%{y:,.2f} 元<extra>20MA</extra>"), row=1, col=1, secondary_y=False)
 
         if show_cost_60d and cost_60d_series.notna().any():
-            fig.add_trace(go.Scatter(x=df_plot["date"], y=cost_60d_series, name=f"{target_label} 60日成本", legend="legend", line=dict(color="#FF9100", width=2.2, dash="dash"), connectgaps=False, hovertemplate="%{y:,.2f} 元<extra>60日成本均價</extra>"), row=1, col=1, secondary_y=False)
+            fig.add_trace(go.Scatter(x=df_plot["date"], y=cost_60d_series, name="60日成本", legend="legend", line=dict(color="#FF9100", width=2.2, dash="dash"), connectgaps=False, hovertemplate="%{y:,.2f} 元<extra>" + target_label + " 60日成本</extra>"), row=1, col=1, secondary_y=False)
         if show_cost_ytd and cost_ytd_series.notna().any():
-            fig.add_trace(go.Scatter(x=df_plot["date"], y=cost_ytd_series, name=f"{target_label} 今年成本", legend="legend", line=dict(color="#f472b6", width=2.2, dash="dashdot"), connectgaps=False, hovertemplate="%{y:,.2f} 元<extra>今年累計成本均價</extra>"), row=1, col=1, secondary_y=False)
+            fig.add_trace(go.Scatter(x=df_plot["date"], y=cost_ytd_series, name="今年成本", legend="legend", line=dict(color="#f472b6", width=2.2, dash="dashdot"), connectgaps=False, hovertemplate="%{y:,.2f} 元<extra>" + target_label + " 今年成本</extra>"), row=1, col=1, secondary_y=False)
 
         if show_health_regime and has_health_series:
             regime_bands, regime_list = _build_health_regime_bands(df_plot["date"], sim_res)
@@ -4091,7 +4204,7 @@ if target_stock:
                 go.Scatter(
                     x=df_plot["date"],
                     y=df_plot["close"],
-                    name="收盤價 (元)",
+                    name="收盤價",
                     legend="legend",
                     line=dict(color="#FFD700", width=2.6),
                     text=price_hover_texts,
@@ -4106,7 +4219,7 @@ if target_stock:
                     y=[None],
                     mode="markers",
                     marker=dict(symbol="square", size=10, color="rgba(239, 83, 80, 0.55)"),
-                    name=f"C3 波段持多區 (≥{active_bull_in}{b_chart_seg} / <{active_bull_out})",
+                    name="波段持多區",
                     legend="legend",
                     hoverinfo="skip",
                 ),
@@ -4128,7 +4241,7 @@ if target_stock:
                 else (f"{cl_v:,.2f} 元 ｜ ⏳ 籌碼結算中" if st_v == "結算中" else f"{cl_v:,.2f} 元")
                 for cl_v, sc_v, st_v in zip(df_plot["close"], df_plot["health_score"], df_plot["sub_type"].fillna(""))
             ]
-            fig.add_trace(go.Scatter(x=df_plot["date"], y=df_plot["close"], name="收盤價 (元)", legend="legend", line=dict(color="#FFD700", width=2.6), text=price_hover_texts, hovertemplate="%{text}<extra>收盤價</extra>"), row=1, col=1, secondary_y=False)
+            fig.add_trace(go.Scatter(x=df_plot["date"], y=df_plot["close"], name="收盤價", legend="legend", line=dict(color="#FFD700", width=2.6), text=price_hover_texts, hovertemplate="%{text}<extra>收盤價</extra>"), row=1, col=1, secondary_y=False)
 
         fig.update_yaxes(row=1, col=1, secondary_y=True, visible=False)
         if show_trade_markers and isinstance(sim_res, dict) and sim_res.get("valid"):
@@ -4173,7 +4286,7 @@ if target_stock:
                         x=long_in_x,
                         y=long_in_y,
                         mode="markers",
-                        name="做多進場",
+                        name="做多進",
                         legend="legend",
                         marker=dict(symbol="circle", size=13, color="#ff1744", line=dict(width=0)),
                         hoverinfo="skip",
@@ -4187,7 +4300,7 @@ if target_stock:
                         x=long_out_x,
                         y=long_out_y,
                         mode="markers",
-                        name="做多出場",
+                        name="做多出",
                         legend="legend",
                         marker=dict(symbol="circle", size=13, color="#00e676", line=dict(width=0)),
                         hoverinfo="skip",
@@ -4201,7 +4314,7 @@ if target_stock:
                         x=short_in_x,
                         y=short_in_y,
                         mode="markers",
-                        name="放空進場",
+                        name="放空進",
                         legend="legend",
                         marker=dict(symbol="triangle-down", size=16, color="#00e676", line=dict(width=0)),
                         hoverinfo="skip",
@@ -4215,7 +4328,7 @@ if target_stock:
                         x=short_out_x,
                         y=short_out_y,
                         mode="markers",
-                        name="放空出場",
+                        name="放空出",
                         legend="legend",
                         marker=dict(symbol="triangle-up", size=16, color="#ff1744", line=dict(width=0)),
                         hoverinfo="skip",
@@ -4231,13 +4344,13 @@ if target_stock:
             fig.add_hrect(y0=active_bull_in, y1=100, fillcolor="rgba(239, 83, 80, 0.08)", line_width=0, layer="below", row=2, col=1)
             fig.add_hrect(y0=0, y1=bear_max, fillcolor="rgba(38, 166, 154, 0.08)", line_width=0, layer="below", row=2, col=1)
             fig.add_trace(
-                go.Scatter(x=df_plot["date"], y=df_plot["health_score"], name="籌碼健康分數", legend="legend2", line=dict(color="#38bdf8", width=2.5), connectgaps=False, hovertemplate="%{y:.0f} 分<extra>籌碼分數</extra>"),
+                go.Scatter(x=df_plot["date"], y=df_plot["health_score"], name="籌碼分數", legend="legend2", line=dict(color="#38bdf8", width=2.5), connectgaps=False, hovertemplate="%{y:.0f} 分<extra>籌碼分數</extra>"),
                 row=2, col=1, secondary_y=False,
             )
             threshold_lines = [
-                (active_bull_in, f"做多進場 (≥{active_bull_in})", "rgba(239, 83, 80, 0.85)", "dash"),
-                (active_bull_out, f"做多出場 (<{active_bull_out})", "rgba(251, 146, 60, 0.80)", "dot"),
-                (bear_max, f"偏空警戒 (≤{bear_max})", "rgba(38, 166, 154, 0.85)", "dash"),
+                (active_bull_in, f"進場(≥{active_bull_in})", "rgba(239, 83, 80, 0.85)", "dash"),
+                (active_bull_out, f"出場(<{active_bull_out})", "rgba(251, 146, 60, 0.80)", "dot"),
+                (bear_max, f"警戒(≤{bear_max})", "rgba(38, 166, 154, 0.85)", "dash"),
             ]
             for th_val, th_name, th_col, th_dash in threshold_lines:
                 fig.add_trace(
@@ -4249,18 +4362,18 @@ if target_stock:
 
         elif active_sub == "credit" and has_aux_series:
             if "margin_bal" in df_plot.columns and df_plot["margin_bal"].notna().any():
-                fig.add_trace(go.Scatter(x=df_plot["date"], y=df_plot["margin_bal"], name="融資餘額 (張)", legend="legend2", line=dict(color="#f59e0b", width=2.2), connectgaps=True, hovertemplate="%{y:,.0f} 張<extra>融資餘額</extra>"), row=2, col=1, secondary_y=False)
+                fig.add_trace(go.Scatter(x=df_plot["date"], y=df_plot["margin_bal"], name="融資餘額", legend="legend2", line=dict(color="#f59e0b", width=2.2), connectgaps=True, hovertemplate="%{y:,.0f} 張<extra>融資餘額</extra>"), row=2, col=1, secondary_y=False)
             if "sbl_bal" in df_plot.columns and df_plot["sbl_bal"].notna().any():
-                fig.add_trace(go.Scatter(x=df_plot["date"], y=df_plot["sbl_bal"], name="借券賣出餘額 (張)", legend="legend2", line=dict(color="#a78bfa", width=2.2, dash="dot"), connectgaps=True, hovertemplate="%{y:,.0f} 張<extra>借券賣出餘額</extra>"), row=2, col=1, secondary_y=True)
+                fig.add_trace(go.Scatter(x=df_plot["date"], y=df_plot["sbl_bal"], name="借券餘額", legend="legend2", line=dict(color="#a78bfa", width=2.2, dash="dot"), connectgaps=True, hovertemplate="%{y:,.0f} 張<extra>借券賣出餘額</extra>"), row=2, col=1, secondary_y=True)
             fig.update_yaxes(title_text="融資餘額 (張)", row=2, col=1, secondary_y=False, showgrid=True, tickformat=",.0f")
             fig.update_yaxes(title_text="借券賣出 (張)", row=2, col=1, secondary_y=True, showgrid=False, tickformat=",.0f")
 
         else:
             bar_colors = ["#ef5350" if v >= 0 else "#26a69a" for v in daily_net]
             bar_label = f"{target_label} 每日買賣超"
-            fig.add_trace(go.Bar(x=df_plot["date"], y=daily_net, name=f"{bar_label} (張)", legend="legend2", marker_color=bar_colors, opacity=0.85, hovertemplate="%{y:+,.0f} 張<extra>" + bar_label + "</extra>"), row=2, col=1, secondary_y=False)
+            fig.add_trace(go.Bar(x=df_plot["date"], y=daily_net, name="每日買賣超", legend="legend2", marker_color=bar_colors, opacity=0.85, hovertemplate="%{y:+,.0f} 張<extra>" + bar_label + "</extra>"), row=2, col=1, secondary_y=False)
             line_label = f"{target_label} 累計張數"
-            fig.add_trace(go.Scatter(x=df_plot["date"], y=cum_total, name=f"{line_label} (累計張)", legend="legend2", line=dict(color="#00E5FF", width=2.4), hovertemplate="%{y:+,.0f} 張<extra>" + line_label + "</extra>"), row=2, col=1, secondary_y=True)
+            fig.add_trace(go.Scatter(x=df_plot["date"], y=cum_total, name="累計張數", legend="legend2", line=dict(color="#00E5FF", width=2.4), hovertemplate="%{y:+,.0f} 張<extra>" + line_label + "</extra>"), row=2, col=1, secondary_y=True)
             fig.add_hline(y=0, line_width=1, line_color="rgba(255, 255, 255, 0.25)", row=2, col=1)
             fig.update_yaxes(title_text="每日買賣超 (張)", row=2, col=1, secondary_y=False, showgrid=True, zeroline=True, tickformat=",.0f")
             fig.update_yaxes(title_text="統計張數 (累計張)", row=2, col=1, secondary_y=True, showgrid=False, tickformat=",.0f")
@@ -4294,8 +4407,8 @@ if target_stock:
             template="plotly_dark",
             hovermode="x unified",
             margin=dict(l=10, r=10, t=20, b=88),
-            legend=dict(orientation="h", yanchor="top", y=d1_low - 0.015, xanchor="left", x=0, bgcolor="rgba(0,0,0,0)", font=dict(size=11)),
-            legend2=dict(orientation="h", yanchor="top", y=d2_low - 0.075, xanchor="left", x=0, bgcolor="rgba(0,0,0,0)", font=dict(size=11)),
+            legend=dict(orientation="h", yanchor="top", y=d1_low - 0.012, xanchor="left", x=0, bgcolor="rgba(0,0,0,0)", font=dict(size=11), tracegroupgap=2, itemwidth=30),
+            legend2=dict(orientation="h", yanchor="top", y=d2_low - 0.072, xanchor="left", x=0, bgcolor="rgba(0,0,0,0)", font=dict(size=11), tracegroupgap=2, itemwidth=30),
         )
 
         st.plotly_chart(fig, width="stretch", config={"displayModeBar": "hover"})
@@ -4750,8 +4863,8 @@ if target_stock:
                 m_rows.append(
                     f'<tr class="{row_cls}">'
                     f'  <td style="width:24%; font-weight:700;">{item["name"]}{score_band_html}{badge}</td>'
-                    f'  <td style="width:42%;">{rule_html}</td>'
-                    f'  <td style="width:34%;">{item.get("action", "")}</td>'
+                    f'  <td style="width:42%;" data-label="📌 系統實際判定條件">{rule_html}</td>'
+                    f'  <td style="width:34%;" data-label="🧭 籌碼解讀與觀察重點">{item.get("action", "")}</td>'
                     f'</tr>'
                 )
             st.markdown(f'<div class="tbl-scroll"><table class="matrix-table"><thead><tr><th>籌碼結構狀態（對應分數帶）</th><th>系統實際判定條件（含優先順序）</th><th>籌碼解讀與觀察重點</th></tr></thead><tbody>{"".join(m_rows)}</tbody></table></div>', unsafe_allow_html=True)
