@@ -313,6 +313,164 @@ section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong span {
 .diag-table td:first-child, .diag-table td:nth-last-child(2), .diag-table td:last-child { text-align: left; }
 .diag-row-sig td { background-color: rgba(245, 158, 11, 0.11); }
 .diag-row-pending td { background-color: rgba(148, 163, 184, 0.08); color: #94a3b8; }
+.tbl-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 7px; }
+
+/* =====================================================================
+   手機與平板自適應排版 (Mobile & Tablet Responsive Layout)
+   ===================================================================== */
+@media (max-width: 960px) {
+    .aux-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .smart-grid { grid-template-columns: 1fr; gap: 10px; }
+}
+
+@media (max-width: 860px) {
+    .mf-panel { padding: 10px 11px; }
+    .mf-panel-status { font-size: 0.87rem; }
+    .mf-panel-stats { font-size: 0.76rem; }
+    .mf-list { margin-left: 0; }
+    .mf-row, .mf-row-7col {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 4px 8px;
+        white-space: normal;
+        padding: 8px 0;
+    }
+    .mf-name {
+        grid-column: 1 / -1;
+        padding-bottom: 4px;
+        margin-bottom: 2px;
+        border-bottom: 1px solid rgba(51, 65, 85, 0.38);
+        font-size: 0.9rem;
+    }
+    .mf-cell {
+        border-left: none;
+        padding: 3px 6px;
+        font-size: 0.8rem;
+        background-color: rgba(17, 22, 34, 0.55);
+        border-radius: 4px;
+    }
+    .mf-lbl { font-size: 0.74rem; }
+}
+
+@media (max-width: 768px) {
+    .block-container { padding: 1.5rem 0.65rem 1.2rem 0.65rem !important; }
+    div[data-testid="stDialog"] > div[role="dialog"] {
+        width: 96vw !important;
+        max-width: 96vw !important;
+        padding: 0.9rem 0.7rem !important;
+    }
+    [data-baseweb="tab-list"] {
+        overflow-x: auto !important;
+        flex-wrap: nowrap !important;
+        scrollbar-width: none;
+        gap: 4px !important;
+    }
+    [data-baseweb="tab-list"]::-webkit-scrollbar { display: none; }
+    [data-baseweb="tab"] {
+        font-size: 0.82rem !important;
+        padding: 6px 10px !important;
+        white-space: nowrap !important;
+    }
+    .conc-grid { grid-template-columns: 1fr; gap: 8px; }
+    .conc-panel { padding: 10px 12px; }
+    .conc-val { font-size: 1.05rem; }
+    .bt-panel { padding: 10px 11px; }
+    .bt-table, .trade-table, .rank-table, .diag-table { font-size: 0.74rem; }
+    .bt-table th, .bt-table td,
+    .trade-table th, .trade-table td,
+    .rank-table th, .rank-table td,
+    .diag-table th, .diag-table td { padding: 5px 6px; }
+    .matrix-table { font-size: 0.76rem; min-width: 520px; }
+    .diag-scroll { max-height: 400px; }
+    .cost-banner { font-size: 0.81rem; padding: 8px 10px; line-height: 1.5; }
+    .trust-bar { padding: 8px 10px; gap: 6px; }
+    .trust-primary { font-size: 0.84rem; padding: 3px 8px; }
+    .trust-secondary { font-size: 0.76rem; gap: 8px; }
+    /* 手機版點擊 ⓘ 說明框改為底部浮動卡片，避免超出螢幕左右邊界 */
+    .tip-box, .tip-box-wide {
+        position: fixed !important;
+        left: 3vw !important;
+        right: 3vw !important;
+        top: auto !important;
+        bottom: 14px !important;
+        transform: none !important;
+        width: 94vw !important;
+        max-width: 94vw !important;
+        max-height: 68vh;
+        overflow-y: auto;
+        z-index: 999999 !important;
+        box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.85);
+    }
+}
+
+@media (max-width: 640px) {
+    .hero-panel { padding: 10px 12px; gap: 10px; }
+    .hero-left-col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        align-items: start;
+    }
+    .hero-score-box {
+        border-bottom: none;
+        border-right: 1px solid #263044;
+        padding-bottom: 0;
+        padding-right: 10px;
+    }
+    .score-val { font-size: 1.55rem; }
+    .hero-price-val { font-size: 1.2rem; }
+    .hero-body-title { font-size: 0.94rem; }
+    .hero-body-desc, .hero-body-action { font-size: 0.81rem; }
+    .snap-bar-label { padding-top: 2px; font-size: 0.8rem; }
+
+    /* 主畫面多欄按鈕／核取方塊／參數框改為雙欄並排，避免單欄垂直拉得過長 */
+    div[data-testid="stHorizontalBlock"] {
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        gap: 6px !important;
+    }
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] {
+        flex: 1 1 calc(50% - 6px) !important;
+        min-width: calc(50% - 6px) !important;
+        width: auto !important;
+    }
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:has(.snap-bar-label),
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:has([data-testid="stMultiSelect"]),
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:has([data-testid="stSelectbox"]),
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:has([data-testid="stTextInput"]),
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:has([data-testid="stRadio"]),
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:has(.rank-table) {
+        flex: 1 1 100% !important;
+        min-width: 100% !important;
+    }
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:not(:has(*)) {
+        display: none !important;
+    }
+
+    /* 側邊欄個股列維持單行「個股按鈕 ＋ 右側刪除／上下移按鈕」 */
+    section[data-testid="stSidebar"] div[data-testid="stHorizontalBlock"] {
+        flex-wrap: nowrap !important;
+        gap: 4px !important;
+    }
+    section[data-testid="stSidebar"] div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:first-child {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+    }
+    section[data-testid="stSidebar"] div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:not(:first-child) {
+        flex: 0 0 38px !important;
+        min-width: 38px !important;
+        max-width: 38px !important;
+    }
+    section[data-testid="stSidebar"] div[data-testid="stHorizontalBlock"]:has([class*="st-key-btn_update_all"]) > div[data-testid="stColumn"] {
+        flex: 1 1 48% !important;
+        min-width: 0 !important;
+        max-width: none !important;
+    }
+}
+
+@media (max-width: 480px) {
+    .aux-grid { grid-template-columns: 1fr; gap: 8px; }
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -1428,7 +1586,7 @@ def show_market_top10_dialog(saved_list: list):
             '.top10-stk-link { color:#f8fafc !important; font-weight:700; text-decoration:none; border-bottom:1px dashed rgba(148,163,184,0.45); transition:color 0.15s, border-color 0.15s; }'
             '.top10-stk-link:hover { color:#38bdf8 !important; border-bottom-color:#38bdf8; }'
             '</style>'
-            f'<table class="bt-table"><thead>{thead_html}</thead><tbody>{"".join(rows_html)}</tbody></table>',
+            f'<div class="tbl-scroll"><table class="bt-table"><thead>{thead_html}</thead><tbody>{"".join(rows_html)}</tbody></table></div>',
             unsafe_allow_html=True,
         )
 
@@ -2297,10 +2455,10 @@ def _render_swing_summary_html(sim_res: dict) -> str:
             )
         compare_block_html = (
             f'<div class="bt-sub-title">🎯 籌碼門檻敏感度對照（C3 純做多｜尋找最佳進出場與廣度切點）</div>'
-            f'<table class="bt-table">'
+            f'<div class="tbl-scroll"><table class="bt-table">'
             f'  <thead><tr><th>門檻組合（做多進/廣度/出）</th><th>交易次數</th><th>勝率</th><th>賺賠比</th><th>單筆均報</th><th>平均持有</th><th>累積淨報酬</th><th>最大回撤 (MDD)</th></tr></thead>'
             f'  <tbody>{"".join(cmp_rows)}</tbody>'
-            f'</table>'
+            f'</table></div>'
         )
 
     b_rule_txt = f"且近 5 日主力廣度 ≥ {l_breadth:.0f}%" if l_breadth > 0 else "（不限廣度）"
@@ -2317,10 +2475,10 @@ def _render_swing_summary_html(sim_res: dict) -> str:
         f'    <span>🧭 <b>C3 純做多主策略目前狀態／次日預告：</b>{main_s["next_signal"]}</span>'
         f'    <span style="font-size:0.76rem; color:#94a3b8;">已含單筆來回摩擦成本 {sim_res["cost_pct"]:.2f}%</span>'
         f'  </div>'
-        f'  <table class="bt-table bt-table-main">'
+        f'  <div class="tbl-scroll"><table class="bt-table bt-table-main">'
         f'    <thead><tr><th>策略模式</th><th>交易次數</th><th>勝率</th><th>賺賠比</th><th>單筆均報</th><th>平均持有</th><th>累積淨報酬</th><th>最大回撤 (MDD)</th><th>目前狀態／次日開盤訊號</th></tr></thead>'
         f'    <tbody>{"".join(rows_html)}</tbody>'
-        f'  </table>'
+        f'  </table></div>'
         f'  {compare_block_html}'
         f'  <div class="bt-note">{rules_note}</div>'
         f'</div>'
@@ -2360,10 +2518,10 @@ def _render_trade_list_html(trades: list) -> str:
         )
 
     return (
-        f'<table class="trade-table">'
+        f'<div class="tbl-scroll"><table class="trade-table">'
         f'  <thead><tr><th>筆次</th><th>方向</th><th>進場日 (開盤)</th><th>進場價</th><th>觸發分數</th><th>出場日 (開盤)</th><th>出場價</th><th>持有天數</th><th>淨報酬</th><th>出場原因／狀態</th></tr></thead>'
         f'  <tbody>{"".join(rows_html)}</tbody>'
-        f'</table>'
+        f'</table></div>'
     )
 
 
@@ -2657,13 +2815,13 @@ def _render_factor_ic_table_html(df_diag: pd.DataFrame) -> str:
         )
 
     return (
-        f'<table class="bt-table bt-table-main">'
+        f'<div class="tbl-scroll"><table class="bt-table bt-table-main">'
         f'  <thead><tr>'
         f'    <th>因子項目</th><th>觸發天數</th><th>5日 IC</th><th>20日 IC</th>'
         f'    <th>正分後20日均報 (勝率)</th><th>負分後20日均報 (勝率)</th><th>多空報酬差</th><th>診斷判讀</th>'
         f'  </tr></thead>'
         f'  <tbody>{"".join(rows_html)}</tbody>'
-        f'</table>'
+        f'</table></div>'
         f'<div class="bt-note">'
         f'說明：<b>IC（Spearman 排序相關係數）</b>衡量「當日該項分數高低」與「未來 5／20 個交易日漲跌幅」的一致程度（&gt; +0.10 具領先鑑別力，&lt; -0.10 偏反指標）；'
         f'籌碼總分列之正／負分係對照現行門檻（≥{STRATEGY_PARAMS["bull_score_min"]} 分 vs ≤{STRATEGY_PARAMS["bear_score_max"]} 分）；隔日沖濾網僅為負向扣分，負分欄改顯示其<b>後 5 日均報</b>以驗證短線避險效果。'
@@ -2718,13 +2876,13 @@ def _render_score_bucket_table_html(df_diag: pd.DataFrame) -> str:
         )
 
     return (
-        f'<table class="bt-table">'
+        f'<div class="tbl-scroll"><table class="bt-table">'
         f'  <thead><tr>'
         f'    <th>籌碼分數區間</th><th>出現天數 (佔比)</th><th>後5日均報</th><th>後5日勝率</th>'
         f'    <th>後10日均報</th><th>後20日均報</th><th>後20日勝率</th>'
         f'  </tr></thead>'
         f'  <tbody>{"".join(rows_html)}</tbody>'
-        f'</table>'
+        f'</table></div>'
     )
 
 
@@ -3755,7 +3913,7 @@ if target_stock:
             st.session_state[ms_key] = cleaned_sel or default_selected
 
     st.markdown(
-        '<div style="font-size:0.86rem; color:#cbd5e1; margin-bottom:4px; white-space:nowrap; overflow-x:auto;">'
+        '<div style="font-size:0.85rem; color:#cbd5e1; margin-bottom:4px; line-height:1.45;">'
         '選擇要觀察的券商分點或「投信」（預設為近 60 日三大波段主力；點右側可一鍵切換全體波段分點）：'
         '</div>',
         unsafe_allow_html=True,
@@ -4132,15 +4290,15 @@ if target_stock:
         d2_low = float(fig.layout.yaxis3.domain[0]) if (fig.layout.yaxis3 and fig.layout.yaxis3.domain) else 0.0
 
         fig.update_layout(
-            height=740,
+            height=720,
             template="plotly_dark",
             hovermode="x unified",
-            margin=dict(l=20, r=20, t=24, b=90),
-            legend=dict(orientation="h", yanchor="top", y=d1_low - 0.015, xanchor="left", x=0, bgcolor="rgba(0,0,0,0)"),
-            legend2=dict(orientation="h", yanchor="top", y=d2_low - 0.075, xanchor="left", x=0, bgcolor="rgba(0,0,0,0)"),
+            margin=dict(l=10, r=10, t=20, b=88),
+            legend=dict(orientation="h", yanchor="top", y=d1_low - 0.015, xanchor="left", x=0, bgcolor="rgba(0,0,0,0)", font=dict(size=11)),
+            legend2=dict(orientation="h", yanchor="top", y=d2_low - 0.075, xanchor="left", x=0, bgcolor="rgba(0,0,0,0)", font=dict(size=11)),
         )
 
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(fig, width="stretch", config={"displayModeBar": "hover"})
 
         # --- 下方副圖三合一快速切換按鈕列（置於副圖正下方） ---
         sub_lbl_col, sub_b1, sub_b2, sub_b3, _ = st.columns([1.0, 1.3, 1.2, 1.35, 1.5])
@@ -4528,12 +4686,12 @@ if target_stock:
                     f'  <div class="smart-panel">'
                     f'    <div class="smart-title"><span>🏆 歷史高勝率「贏家分點」雷達（獨立事件 20 日回測）</span><span style="font-size:0.74rem; color:#94a3b8;">已排除隔日沖</span></div>'
                     f'    {w_summary_html}'
-                    f'    <table class="rank-table"><thead><tr><th>分點名稱</th><th style="text-align:right;">20日勝率</th><th style="text-align:right;">均報酬</th><th style="text-align:right;">近5日(張)</th><th style="text-align:right;">近60日(張)</th></tr></thead><tbody>{w_rows}</tbody></table>'
+                    f'    <div class="tbl-scroll"><table class="rank-table"><thead><tr><th>分點名稱</th><th style="text-align:right;">20日勝率</th><th style="text-align:right;">均報酬</th><th style="text-align:right;">近5日(張)</th><th style="text-align:right;">近60日(張)</th></tr></thead><tbody>{w_rows}</tbody></table></div>'
                     f'  </div>'
                     f'  <div class="smart-panel">'
                     f'    <div class="smart-title"><span>🚀 近 10 日新崛起波段分點（換手接棒追蹤）</span><span style="font-size:0.74rem; color:#94a3b8;">已排除隔日沖</span></div>'
                     f'    {r10_summary_html}'
-                    f'    <table class="rank-table"><thead><tr><th colspan="3">近 10 日淨買超前 5 大波段分點</th></tr></thead><tbody>{r10_rows}</tbody></table>'
+                    f'    <div class="tbl-scroll"><table class="rank-table"><thead><tr><th colspan="3">近 10 日淨買超前 5 大波段分點</th></tr></thead><tbody>{r10_rows}</tbody></table></div>'
                     f'  </div>'
                     f'</div>',
                     unsafe_allow_html=True,
@@ -4596,7 +4754,7 @@ if target_stock:
                     f'  <td style="width:34%;">{item.get("action", "")}</td>'
                     f'</tr>'
                 )
-            st.markdown(f'<table class="matrix-table"><thead><tr><th>籌碼結構狀態（對應分數帶）</th><th>系統實際判定條件（含優先順序）</th><th>籌碼解讀與觀察重點</th></tr></thead><tbody>{"".join(m_rows)}</tbody></table>', unsafe_allow_html=True)
+            st.markdown(f'<div class="tbl-scroll"><table class="matrix-table"><thead><tr><th>籌碼結構狀態（對應分數帶）</th><th>系統實際判定條件（含優先順序）</th><th>籌碼解讀與觀察重點</th></tr></thead><tbody>{"".join(m_rows)}</tbody></table></div>', unsafe_allow_html=True)
 
     # ---------------------------------------------------------------------
     # 分頁三：100% 籌碼波段進出模擬回測與逐筆進出明細
