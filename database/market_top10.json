@@ -3049,10 +3049,10 @@
       ]
     },
     "2026-12-11": {
-      "scan_time": "2026-12-12 11:03",
+      "scan_time": "2026-12-12 15:08",
       "market_date": "2026-12-11",
       "anchor_date": "2026-12-11",
-      "elapsed_sec": 169.9,
+      "elapsed_sec": 131.8,
       "channel_stats": {
         "twse_daily": 1089,
         "tpex_daily": 863,
@@ -3704,8 +3704,8 @@
           "name": "撼訊",
           "market": ".TWO",
           "anchor_date": "2026-12-11",
-          "score": 68,
-          "trend_score": 18,
+          "score": 69,
+          "trend_score": 19,
           "trend_wave": 12,
           "trend_conc": 6,
           "momentum_score": 0,
@@ -3731,12 +3731,12 @@
             "主力5日",
             "收紅量值"
           ],
-          "score_chg_5d": -8,
-          "score_chg_10d": -2,
-          "trend_chg_5d": -7,
-          "trend_chg_10d": -1,
+          "score_chg_5d": -7,
+          "score_chg_10d": -1,
+          "trend_chg_5d": -6,
+          "trend_chg_10d": 0,
           "consec_65": 22,
-          "breakout_score": 34,
+          "breakout_score": 37,
           "breakout_tags": [],
           "concepts": [
             "顯卡",
