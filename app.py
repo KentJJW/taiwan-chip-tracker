@@ -192,14 +192,15 @@ st.markdown("""
     color: #38bdf8 !important;
     border-bottom-color: #38bdf8;
 }
-/* 左側已存個股清單：波段色點＋股名置左、近3日分數變化置右對齊、選中冰藍框、明日訊號琥珀框 */
+/* 左側已存個股清單：波段色點＋股名置左、近3日分數變化全靠右對齊、選中冰藍框、明日訊號琥珀框 */
 section[data-testid="stSidebar"] [class*="st-key-sel_"] button {
     display: flex !important;
     justify-content: flex-start !important;
     align-items: center !important;
+    width: 100% !important;
     text-align: left !important;
-    padding-left: 7px !important;
-    padding-right: 7px !important;
+    padding-left: 9px !important;
+    padding-right: 10px !important;
     font-variant-numeric: tabular-nums;
 }
 section[data-testid="stSidebar"] [class*="st-key-sel_pending_"] button {
@@ -210,37 +211,45 @@ section[data-testid="stSidebar"] [class*="st-key-sel_active_"] button {
     background-color: rgba(56, 189, 248, 0.16) !important;
     border-color: #38bdf8 !important;
     border-left: 4px solid #38bdf8 !important;
-    padding-left: 5px !important;
+    padding-left: 6px !important;
 }
 section[data-testid="stSidebar"] [class*="st-key-sel_active_pending_"] button {
     background-color: rgba(56, 189, 248, 0.16) !important;
     border-color: #f59e0b !important;
     border-left: 4px solid #38bdf8 !important;
-    padding-left: 5px !important;
+    padding-left: 6px !important;
 }
 section[data-testid="stSidebar"] [class*="st-key-sel_active_"] button:hover {
     background-color: rgba(56, 189, 248, 0.22) !important;
     border-color: #7dd3fc !important;
 }
-section[data-testid="stSidebar"] [class*="st-key-sel_"] button > div {
+section[data-testid="stSidebar"] [class*="st-key-sel_"] button > *,
+section[data-testid="stSidebar"] [class*="st-key-sel_"] button div,
+section[data-testid="stSidebar"] [class*="st-key-sel_"] button [data-testid="stMarkdownContainer"] {
     width: 100% !important;
+    max-width: 100% !important;
     min-width: 0 !important;
+    flex: 1 1 100% !important;
     display: flex !important;
+    align-items: center !important;
     justify-content: flex-start !important;
     text-align: left !important;
 }
 section[data-testid="stSidebar"] [class*="st-key-sel_"] button p {
     width: 100% !important;
+    max-width: 100% !important;
+    flex: 1 1 100% !important;
     min-width: 0 !important;
     display: flex !important;
     align-items: center !important;
-    gap: 4px !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
     text-align: left !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     margin: 0 !important;
-    font-size: 0.80rem !important;
-    line-height: 1.3 !important;
+    font-size: 0.93rem !important;
+    line-height: 1.35 !important;
 }
 section[data-testid="stSidebar"] [class*="st-key-sel_"] button em {
     font-style: normal !important;
@@ -256,9 +265,11 @@ section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong {
     flex: 0 0 auto !important;
     margin-left: auto !important;
     margin-right: 0 !important;
+    padding-left: 6px !important;
     min-width: 0 !important;
-    font-size: 0.72rem !important;
-    letter-spacing: -0.02em;
+    font-size: 0.87rem !important;
+    font-variant-numeric: tabular-nums !important;
+    letter-spacing: 0 !important;
     text-align: right !important;
     white-space: nowrap !important;
 }
@@ -610,14 +621,14 @@ section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong span {
         max-width: none !important;
     }
     section[data-testid="stSidebar"] [class*="st-key-sel_"] button {
-        padding-left: 6px !important;
-        padding-right: 6px !important;
+        padding-left: 7px !important;
+        padding-right: 8px !important;
     }
     section[data-testid="stSidebar"] [class*="st-key-sel_"] button p {
-        font-size: 0.78rem !important;
+        font-size: 0.86rem !important;
     }
     section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong {
-        font-size: 0.70rem !important;
+        font-size: 0.80rem !important;
     }
 }
 
@@ -2253,8 +2264,7 @@ def _get_sidebar_3d_scores_cached(
                 disp_tokens.append("—")
                 tip_tokens.append(f"{short_d}:—")
 
-        # 使用細空格 U+2009 讓 77 - 82 - 74 兼具視覺間距與緊湊寬度，確保完整落於按鈕方格內
-        trend_txt = "\u2009-\u2009".join(disp_tokens)
+        trend_txt = " - ".join(disp_tokens)
         tip_txt = "近3日分數：" + " → ".join(tip_tokens)
         return trend_txt, tip_txt
     except Exception:
