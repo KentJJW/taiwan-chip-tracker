@@ -181,14 +181,25 @@ st.markdown("""
 .sidebar-legend { font-size: 0.73rem; color: #94a3b8; margin: 4px 0 8px 2px; line-height: 1.45; }
 .snap-bar-label { font-size: 0.82rem; color: #94a3b8; padding-top: 8px; font-weight: 600; line-height: 1.4; }
 [data-testid="stMarkdownContainer"]:has(.snap-bar-label) { margin-bottom: 0 !important; }
-/* 左側已存個股清單：波段色點＋分數對齊、選中冰藍框、明日訊號琥珀框 */
+/* 主畫面與圖表標題玩股網技術分析連結 */
+.stk-wantgoo-link {
+    color: #f8fafc !important;
+    text-decoration: none !important;
+    border-bottom: 1.5px dashed rgba(148, 163, 184, 0.55);
+    transition: color 0.15s ease, border-color 0.15s ease;
+}
+.stk-wantgoo-link:hover {
+    color: #38bdf8 !important;
+    border-bottom-color: #38bdf8;
+}
+/* 左側已存個股清單：波段色點＋股名置左、近3日分數變化置右對齊、選中冰藍框、明日訊號琥珀框 */
 section[data-testid="stSidebar"] [class*="st-key-sel_"] button {
     display: flex !important;
     justify-content: flex-start !important;
     align-items: center !important;
     text-align: left !important;
-    padding-left: 9px !important;
-    padding-right: 8px !important;
+    padding-left: 7px !important;
+    padding-right: 7px !important;
     font-variant-numeric: tabular-nums;
 }
 section[data-testid="stSidebar"] [class*="st-key-sel_pending_"] button {
@@ -199,13 +210,13 @@ section[data-testid="stSidebar"] [class*="st-key-sel_active_"] button {
     background-color: rgba(56, 189, 248, 0.16) !important;
     border-color: #38bdf8 !important;
     border-left: 4px solid #38bdf8 !important;
-    padding-left: 6px !important;
+    padding-left: 5px !important;
 }
 section[data-testid="stSidebar"] [class*="st-key-sel_active_pending_"] button {
     background-color: rgba(56, 189, 248, 0.16) !important;
     border-color: #f59e0b !important;
     border-left: 4px solid #38bdf8 !important;
-    padding-left: 6px !important;
+    padding-left: 5px !important;
 }
 section[data-testid="stSidebar"] [class*="st-key-sel_active_"] button:hover {
     background-color: rgba(56, 189, 248, 0.22) !important;
@@ -213,23 +224,43 @@ section[data-testid="stSidebar"] [class*="st-key-sel_active_"] button:hover {
 }
 section[data-testid="stSidebar"] [class*="st-key-sel_"] button > div {
     width: 100% !important;
+    min-width: 0 !important;
     display: flex !important;
     justify-content: flex-start !important;
     text-align: left !important;
 }
 section[data-testid="stSidebar"] [class*="st-key-sel_"] button p {
     width: 100% !important;
+    min-width: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 4px !important;
     text-align: left !important;
     white-space: nowrap !important;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow: hidden !important;
     margin: 0 !important;
+    font-size: 0.80rem !important;
+    line-height: 1.3 !important;
+}
+section[data-testid="stSidebar"] [class*="st-key-sel_"] button em {
+    font-style: normal !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    text-align: left !important;
 }
 section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong {
-    display: inline-block;
-    min-width: 2.0rem;
-    margin-right: 0.4rem;
-    text-align: left;
+    display: inline-block !important;
+    flex: 0 0 auto !important;
+    margin-left: auto !important;
+    margin-right: 0 !important;
+    min-width: 0 !important;
+    font-size: 0.72rem !important;
+    letter-spacing: -0.02em;
+    text-align: right !important;
+    white-space: nowrap !important;
 }
 section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong,
 section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong span {
@@ -577,6 +608,16 @@ section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong span {
         flex: 1 1 48% !important;
         min-width: 0 !important;
         max-width: none !important;
+    }
+    section[data-testid="stSidebar"] [class*="st-key-sel_"] button {
+        padding-left: 6px !important;
+        padding-right: 6px !important;
+    }
+    section[data-testid="stSidebar"] [class*="st-key-sel_"] button p {
+        font-size: 0.78rem !important;
+    }
+    section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong {
+        font-size: 0.70rem !important;
     }
 }
 
@@ -2130,6 +2171,100 @@ def get_stock_sidebar_score(stock_id: str) -> str:
     """最新日已結算直接顯示分數；結算中自動顯示前一個完整日『前日:XX』，無完整歷史才顯示 TBD"""
     return get_stock_sidebar_score_info(stock_id)[0]
 
+
+@st.cache_data(show_spinner=False)
+def _get_sidebar_3d_scores_cached(
+    stock_id: str,
+    cache_key: str,
+    model_ver: str = SCORE_MODEL_VERSION,
+) -> tuple[str, str]:
+    """取得個股近 3 個交易日之籌碼健康分數變化（舊→新，例如 77 - 82 - 74），優先讀 _aux.csv 已鎖定分數達成 O(1) 載入"""
+    _ = model_ver
+    try:
+        df_price_raw, df_chips_raw, df_aux_raw, meta_saved = _load_stock_data_cached(stock_id, cache_key)
+        if df_price_raw is None or df_price_raw.empty or df_chips_raw is None or df_chips_raw.empty:
+            return "TBD", ""
+
+        df_p_full = df_price_raw.sort_values("date").reset_index(drop=True)
+        all_dates = df_p_full["date"].astype(str).tolist()
+        if not all_dates:
+            return "TBD", ""
+
+        recent_dates = all_dates[-3:]
+        latest_dt = all_dates[-1]
+
+        # 快速路徑：直接讀取 _aux.csv 中符合現行版本之已鎖定分數
+        locked_map: dict[str, int] = {}
+        df_a_full = None
+        if df_aux_raw is not None and not df_aux_raw.empty:
+            df_a_full = df_aux_raw.sort_values("date").reset_index(drop=True)
+            if "locked_score_ver" in df_a_full.columns and "locked_health_score" in df_a_full.columns:
+                sub_a = df_a_full[df_a_full["date"].astype(str).isin(recent_dates)]
+                for _, row_a in sub_a.iterrows():
+                    if str(row_a.get("locked_score_ver", "") or "").strip() == SCORE_MODEL_VERSION:
+                        v_sc = pd.to_numeric(row_a.get("locked_health_score"), errors="coerce")
+                        if pd.notna(v_sc):
+                            locked_map[str(row_a["date"])] = int(round(float(v_sc)))
+
+        meta_latest_score: int | None = None
+        if isinstance(meta_saved, dict) and meta_saved.get("score_model_version") == SCORE_MODEL_VERSION:
+            sc_m = meta_saved.get("scenario")
+            if isinstance(sc_m, dict) and (not sc_m.get("is_incomplete")):
+                raw_m = sc_m.get("conviction_score")
+                if raw_m is not None and not pd.isna(raw_m):
+                    meta_latest_score = int(round(float(raw_m)))
+
+        df_c_full = None
+        pairs: list[tuple[str, int | None]] = []
+        for dt_v in recent_dates:
+            if dt_v in locked_map:
+                pairs.append((dt_v, locked_map[dt_v]))
+                continue
+            if df_c_full is None:
+                df_c_full = df_chips_raw.sort_values("date").reset_index(drop=True)
+            comp_opt = check_chip_completeness(df_p_full, df_c_full, df_a_full, anchor_date=dt_v)
+            if not comp_opt.get("is_complete"):
+                pairs.append((dt_v, None))
+            elif dt_v == latest_dt and meta_latest_score is not None:
+                pairs.append((dt_v, meta_latest_score))
+            else:
+                sc_v = _get_snap_date_score_cached(stock_id, cache_key, dt_v, model_ver)
+                pairs.append((dt_v, sc_v))
+
+        # 若前段為暖身期空值則略過；最新日若尚在結算中保留 ⏳
+        while len(pairs) > 1 and pairs[0][1] is None:
+            pairs.pop(0)
+
+        if all(sc is None for _, sc in pairs):
+            fallback_txt = get_stock_sidebar_score(stock_id)
+            return fallback_txt, ""
+
+        disp_tokens: list[str] = []
+        tip_tokens: list[str] = []
+        for idx_p, (dt_v, sc) in enumerate(pairs):
+            short_d = dt_v[5:].replace("-", "/") if len(dt_v) >= 10 else dt_v
+            if sc is not None:
+                disp_tokens.append(str(sc))
+                tip_tokens.append(f"{short_d}:{sc}")
+            elif idx_p == len(pairs) - 1:
+                disp_tokens.append("⏳")
+                tip_tokens.append(f"{short_d}:結算中")
+            else:
+                disp_tokens.append("—")
+                tip_tokens.append(f"{short_d}:—")
+
+        # 使用細空格 U+2009 讓 77 - 82 - 74 兼具視覺間距與緊湊寬度，確保完整落於按鈕方格內
+        trend_txt = "\u2009-\u2009".join(disp_tokens)
+        tip_txt = "近3日分數：" + " → ".join(tip_tokens)
+        return trend_txt, tip_txt
+    except Exception:
+        return get_stock_sidebar_score(stock_id), ""
+
+
+def get_stock_sidebar_3d_trend(stock_id: str) -> tuple[str, str]:
+    """回傳側邊欄 (近3日分數變化字串, 含日期之懸浮說明)"""
+    return _get_sidebar_3d_scores_cached(stock_id, _get_stock_cache_key(stock_id), SCORE_MODEL_VERSION)
+
 def parse_manual_date(text: str, fallback: str) -> str:
     raw = text.strip()
     digits = re.sub(r"\D", "", raw)
@@ -3131,6 +3266,7 @@ def _clear_stock_caches() -> None:
     _get_latest_score_and_sub_cached.clear()
     _get_prev_complete_score_cached.clear()
     _get_sidebar_swing_cached.clear()
+    _get_sidebar_3d_scores_cached.clear()
 
 
 st.markdown("### 📈 台股籌碼追蹤")
@@ -3481,21 +3617,23 @@ with st.sidebar:
                             st.rerun()
         else:
             st.markdown(
-                '<div class="sidebar-legend">C3純多：🔴持多 ⚪空手 ｜ 🔺🟡明日開盤訊號</div>',
+                '<div class="sidebar-legend">C3純多：🔴持多 ⚪空手 🔺🟡明日訊號｜右：近3日分數</div>',
                 unsafe_allow_html=True,
             )
             for sid in saved_list:
-                col_s, col_del = st.columns([4.25, 0.75])
+                col_s, col_del = st.columns([4.3, 0.7])
                 display_name = get_stock_display_label(sid)
-                score_txt = get_stock_sidebar_score(sid)
+                trend_3d_txt, trend_3d_tip = get_stock_sidebar_3d_trend(sid)
                 sw_info = get_stock_sidebar_swing(sid)
                 sw_dot = sw_info.get("sidebar_dot", "⚪")
                 sw_dot_md = ":green[▼]" if sw_dot == "▼" else sw_dot
                 sw_pending = bool(sw_info.get("has_pending", False))
-                sw_help = f"{sw_info.get('badge_label', '')}｜{sw_info.get('next_signal', '')}" if sw_info.get("valid") else "波段資料累積中"
+                sw_help_base = f"{sw_info.get('badge_label', '')}｜{sw_info.get('next_signal', '')}" if sw_info.get("valid") else "波段資料累積中"
+                sw_help = f"{trend_3d_tip}｜{sw_help_base}" if trend_3d_tip else sw_help_base
                 with col_s:
                     is_current = (sid == st.session_state.get("active_stock"))
-                    btn_label = f"{sw_dot_md} :orange[**{score_txt}**] {display_name}"
+                    safe_disp_name = display_name.replace("\\", "\\\\").replace("_", "\\_").replace("*", "\\*")
+                    btn_label = f"{sw_dot_md} _{safe_disp_name}_ **{trend_3d_txt}**"
                     if is_current and sw_pending:
                         btn_key = f"sel_active_pending_{sid}"
                     elif is_current:
@@ -3766,9 +3904,15 @@ if target_stock:
     else:
         time_badge = f"🕒 更新時間：{updated_str}（最新交易日：{latest_trade_date}）" if updated_str else f"🕒 最新交易日：{latest_trade_date}"
 
+    wantgoo_active_url = f"https://www.wantgoo.com/stock/{target_stock}/technical-chart"
+    stock_title_link_html = (
+        f'<a class="stk-wantgoo-link" href="{wantgoo_active_url}" target="_blank" rel="noopener noreferrer" '
+        f'title="開啟玩股網 {html.escape(stock_title)} 技術分析">{html.escape(stock_title)}</a>'
+    )
+
     st.markdown(
         f'<div style="display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:8px;">'
-        f'  <h4 style="margin:0;">🎯 {stock_title} 籌碼診斷（{period_label}｜追蹤 {broker_count} 分點）</h4>'
+        f'  <h4 style="margin:0;">🎯 {stock_title_link_html} 籌碼診斷（{period_label}｜追蹤 {broker_count} 分點）</h4>'
         f'  <span style="font-size:0.84rem; color:#94a3b8;">{time_badge}</span>'
         f'</div>',
         unsafe_allow_html=True,
@@ -4009,7 +4153,10 @@ if target_stock:
     # =====================================================================
     # 第一屏主視覺：股價、籌碼波段燈號、多空進出點與主力 VWAP 成本線走勢
     # =====================================================================
-    st.markdown(f"#### 📉 {stock_title} 股價、籌碼波段燈號與主力 VWAP 成本線走勢")
+    st.markdown(
+        f'<h4 style="margin:0.4rem 0 0.5rem 0;">📉 {stock_title_link_html} 股價、籌碼波段燈號與主力 VWAP 成本線走勢</h4>',
+        unsafe_allow_html=True,
+    )
 
     available_brokers = [c for c in df_chips_full.columns if c != "date"]
     wave_broker_names = [n for n in (analysis.get("wave_broker_names") or []) if n in available_brokers]
