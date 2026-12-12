@@ -1,5 +1,5 @@
 {
-  "latest_date": "2026-12-10",
+  "latest_date": "2026-12-11",
   "history": {
     "2026-12-08": {
       "scan_time": "2026-12-09 08:44",
@@ -71,11 +71,11 @@
             "高科技廠房營建"
           ],
           "post5_high_close": 207.5,
-          "post5_high": 207.5,
-          "post5_high_date": "2026-12-10",
+          "post5_high": 208.5,
+          "post5_high_date": "2026-12-11",
           "post5_low": 197.0,
-          "post5_last_close": 207.5,
-          "post5_days": 2,
+          "post5_last_close": 202.0,
+          "post5_days": 3,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
@@ -87,6 +87,11 @@
               207.5,
               200.0,
               207.5
+            ],
+            "2026-12-11": [
+              208.5,
+              202.0,
+              202.0
             ]
           }
         },
@@ -129,9 +134,9 @@
           "post5_high_close": 58.0,
           "post5_high": 58.9,
           "post5_high_date": "2026-12-10",
-          "post5_low": 57.0,
-          "post5_last_close": 57.3,
-          "post5_days": 2,
+          "post5_low": 55.1,
+          "post5_last_close": 55.2,
+          "post5_days": 3,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
@@ -143,6 +148,11 @@
               58.9,
               57.0,
               57.3
+            ],
+            "2026-12-11": [
+              57.1,
+              55.1,
+              55.2
             ]
           }
         },
@@ -186,9 +196,9 @@
           "post5_high_close": 818.0,
           "post5_high": 843.0,
           "post5_high_date": "2026-12-10",
-          "post5_low": 811.0,
-          "post5_last_close": 818.0,
-          "post5_days": 2,
+          "post5_low": 781.0,
+          "post5_last_close": 785.0,
+          "post5_days": 3,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
@@ -200,6 +210,11 @@
               843.0,
               816.0,
               818.0
+            ],
+            "2026-12-11": [
+              818.0,
+              781.0,
+              785.0
             ]
           }
         },
@@ -245,8 +260,8 @@
           "post5_high": 123.5,
           "post5_high_date": "2026-12-09",
           "post5_low": 110.0,
-          "post5_last_close": 118.5,
-          "post5_days": 2,
+          "post5_last_close": 111.5,
+          "post5_days": 3,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
@@ -258,6 +273,11 @@
               119.0,
               110.5,
               118.5
+            ],
+            "2026-12-11": [
+              116.0,
+              111.5,
+              111.5
             ]
           }
         },
@@ -300,9 +320,9 @@
           "post5_high_close": 10.35,
           "post5_high": 10.4,
           "post5_high_date": "2026-12-09",
-          "post5_low": 10.1,
-          "post5_last_close": 10.35,
-          "post5_days": 2,
+          "post5_low": 9.92,
+          "post5_last_close": 9.94,
+          "post5_days": 3,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
@@ -314,6 +334,11 @@
               10.4,
               10.25,
               10.35
+            ],
+            "2026-12-11": [
+              10.1,
+              9.92,
+              9.94
             ]
           }
         },
@@ -353,12 +378,12 @@
             "機能服飾",
             "成衣代工"
           ],
-          "post5_high_close": 389.5,
+          "post5_high_close": 394.0,
           "post5_high": 399.0,
           "post5_high_date": "2026-12-09",
           "post5_low": 384.5,
-          "post5_last_close": 389.0,
-          "post5_days": 2,
+          "post5_last_close": 394.0,
+          "post5_days": 3,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
@@ -370,6 +395,11 @@
               395.0,
               384.5,
               389.0
+            ],
+            "2026-12-11": [
+              399.0,
+              384.5,
+              394.0
             ]
           }
         },
@@ -413,9 +443,9 @@
           "post5_high_close": 1325.0,
           "post5_high": 1350.0,
           "post5_high_date": "2026-12-10",
-          "post5_low": 1265.0,
-          "post5_last_close": 1325.0,
-          "post5_days": 2,
+          "post5_low": 1250.0,
+          "post5_last_close": 1285.0,
+          "post5_days": 3,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
@@ -427,6 +457,11 @@
               1350.0,
               1285.0,
               1325.0
+            ],
+            "2026-12-11": [
+              1290.0,
+              1250.0,
+              1285.0
             ]
           }
         },
@@ -469,9 +504,9 @@
           "post5_high_close": 9.21,
           "post5_high": 9.25,
           "post5_high_date": "2026-12-10",
-          "post5_low": 9.05,
-          "post5_last_close": 9.21,
-          "post5_days": 2,
+          "post5_low": 8.83,
+          "post5_last_close": 8.86,
+          "post5_days": 3,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
@@ -483,6 +518,11 @@
               9.25,
               9.05,
               9.21
+            ],
+            "2026-12-11": [
+              9.16,
+              8.83,
+              8.86
             ]
           }
         },
@@ -527,7 +567,7 @@
           "post5_high_date": "2026-12-10",
           "post5_low": 47.55,
           "post5_last_close": 50.7,
-          "post5_days": 2,
+          "post5_days": 3,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
@@ -538,6 +578,11 @@
             "2026-12-10": [
               51.9,
               49.25,
+              50.7
+            ],
+            "2026-12-11": [
+              50.9,
+              49.35,
               50.7
             ]
           }
@@ -583,8 +628,8 @@
           "post5_high": 39.6,
           "post5_high_date": "2026-12-10",
           "post5_low": 38.25,
-          "post5_last_close": 39.3,
-          "post5_days": 2,
+          "post5_last_close": 38.9,
+          "post5_days": 3,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
@@ -596,6 +641,11 @@
               39.6,
               38.6,
               39.3
+            ],
+            "2026-12-11": [
+              39.2,
+              38.6,
+              38.9
             ]
           }
         }
@@ -644,9 +694,9 @@
           "post5_high_close": 66.8,
           "post5_high": 71.9,
           "post5_high_date": "2026-12-09",
-          "post5_low": 65.5,
-          "post5_last_close": 66.8,
-          "post5_days": 2,
+          "post5_low": 60.2,
+          "post5_last_close": 60.2,
+          "post5_days": 3,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
@@ -658,6 +708,11 @@
               69.9,
               66.3,
               66.8
+            ],
+            "2026-12-11": [
+              64.0,
+              60.2,
+              60.2
             ]
           }
         },
@@ -702,9 +757,9 @@
           "post5_high_close": 4160.0,
           "post5_high": 4305.0,
           "post5_high_date": "2026-12-10",
-          "post5_low": 3995.0,
-          "post5_last_close": 4160.0,
-          "post5_days": 2,
+          "post5_low": 3745.0,
+          "post5_last_close": 3765.0,
+          "post5_days": 3,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
@@ -716,6 +771,11 @@
               4305.0,
               4085.0,
               4160.0
+            ],
+            "2026-12-11": [
+              4070.0,
+              3745.0,
+              3765.0
             ]
           }
         },
@@ -762,8 +822,8 @@
           "post5_high": 44.25,
           "post5_high_date": "2026-12-09",
           "post5_low": 37.4,
-          "post5_last_close": 39.95,
-          "post5_days": 2,
+          "post5_last_close": 38.35,
+          "post5_days": 3,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
@@ -775,6 +835,11 @@
               39.95,
               37.7,
               39.95
+            ],
+            "2026-12-11": [
+              41.2,
+              38.15,
+              38.35
             ]
           }
         },
@@ -819,9 +884,9 @@
           "post5_high_close": 36.5,
           "post5_high": 37.4,
           "post5_high_date": "2026-12-10",
-          "post5_low": 33.9,
-          "post5_last_close": 36.5,
-          "post5_days": 2,
+          "post5_low": 33.3,
+          "post5_last_close": 33.3,
+          "post5_days": 3,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-09": [
@@ -833,6 +898,11 @@
               37.4,
               34.85,
               36.5
+            ],
+            "2026-12-11": [
+              35.75,
+              33.3,
+              33.3
             ]
           }
         }
@@ -924,15 +994,20 @@
           "post5_high_close": 818.0,
           "post5_high": 843.0,
           "post5_high_date": "2026-12-10",
-          "post5_low": 816.0,
-          "post5_last_close": 818.0,
-          "post5_days": 1,
+          "post5_low": 781.0,
+          "post5_last_close": 785.0,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-10": [
               843.0,
               816.0,
               818.0
+            ],
+            "2026-12-11": [
+              818.0,
+              781.0,
+              785.0
             ]
           }
         },
@@ -983,15 +1058,20 @@
           "post5_high_close": 57.3,
           "post5_high": 58.9,
           "post5_high_date": "2026-12-10",
-          "post5_low": 57.0,
-          "post5_last_close": 57.3,
-          "post5_days": 1,
+          "post5_low": 55.1,
+          "post5_last_close": 55.2,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-10": [
               58.9,
               57.0,
               57.3
+            ],
+            "2026-12-11": [
+              57.1,
+              55.1,
+              55.2
             ]
           }
         },
@@ -1040,15 +1120,20 @@
           "post5_high_close": 13.0,
           "post5_high": 13.3,
           "post5_high_date": "2026-12-10",
-          "post5_low": 12.25,
-          "post5_last_close": 13.0,
-          "post5_days": 1,
+          "post5_low": 12.15,
+          "post5_last_close": 12.35,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-10": [
               13.3,
               12.25,
               13.0
+            ],
+            "2026-12-11": [
+              13.0,
+              12.15,
+              12.35
             ]
           }
         },
@@ -1100,14 +1185,19 @@
           "post5_high": 119.0,
           "post5_high_date": "2026-12-10",
           "post5_low": 110.5,
-          "post5_last_close": 118.5,
-          "post5_days": 1,
+          "post5_last_close": 111.5,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-10": [
               119.0,
               110.5,
               118.5
+            ],
+            "2026-12-11": [
+              116.0,
+              111.5,
+              111.5
             ]
           }
         },
@@ -1156,14 +1246,19 @@
           "post5_high_close": 84.4,
           "post5_high": 84.8,
           "post5_high_date": "2026-12-10",
-          "post5_low": 83.5,
+          "post5_low": 82.7,
           "post5_last_close": 84.4,
-          "post5_days": 1,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-10": [
               84.8,
               83.5,
+              84.4
+            ],
+            "2026-12-11": [
+              84.6,
+              82.7,
               84.4
             ]
           }
@@ -1216,15 +1311,20 @@
           "post5_high_close": 11.7,
           "post5_high": 11.95,
           "post5_high_date": "2026-12-10",
-          "post5_low": 11.6,
-          "post5_last_close": 11.7,
-          "post5_days": 1,
+          "post5_low": 11.1,
+          "post5_last_close": 11.2,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-10": [
               11.95,
               11.6,
               11.7
+            ],
+            "2026-12-11": [
+              11.6,
+              11.1,
+              11.2
             ]
           }
         },
@@ -1275,17 +1375,22 @@
             "5G傳輸"
           ],
           "post5_high_close": 169.0,
-          "post5_high": 169.0,
-          "post5_high_date": "2026-12-10",
+          "post5_high": 170.0,
+          "post5_high_date": "2026-12-11",
           "post5_low": 166.0,
-          "post5_last_close": 169.0,
-          "post5_days": 1,
+          "post5_last_close": 168.5,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-10": [
               169.0,
               166.0,
               169.0
+            ],
+            "2026-12-11": [
+              170.0,
+              167.5,
+              168.5
             ]
           }
         },
@@ -1340,14 +1445,19 @@
           "post5_high": 85.5,
           "post5_high_date": "2026-12-10",
           "post5_low": 79.5,
-          "post5_last_close": 83.9,
-          "post5_days": 1,
+          "post5_last_close": 80.3,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-10": [
               85.5,
               79.5,
               83.9
+            ],
+            "2026-12-11": [
+              85.3,
+              79.7,
+              80.3
             ]
           }
         },
@@ -1403,15 +1513,20 @@
           "post5_high_close": 3220.0,
           "post5_high": 3250.0,
           "post5_high_date": "2026-12-10",
-          "post5_low": 3080.0,
-          "post5_last_close": 3220.0,
-          "post5_days": 1,
+          "post5_low": 2900.0,
+          "post5_last_close": 3095.0,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-10": [
               3250.0,
               3080.0,
               3220.0
+            ],
+            "2026-12-11": [
+              3150.0,
+              2900.0,
+              3095.0
             ]
           }
         },
@@ -1458,15 +1573,20 @@
           "post5_high_close": 674.0,
           "post5_high": 698.0,
           "post5_high_date": "2026-12-10",
-          "post5_low": 659.0,
-          "post5_last_close": 674.0,
-          "post5_days": 1,
+          "post5_low": 647.0,
+          "post5_last_close": 649.0,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-10": [
               698.0,
               659.0,
               674.0
+            ],
+            "2026-12-11": [
+              674.0,
+              647.0,
+              649.0
             ]
           }
         }
@@ -1524,15 +1644,20 @@
           "post5_high_close": 3220.0,
           "post5_high": 3250.0,
           "post5_high_date": "2026-12-10",
-          "post5_low": 3080.0,
-          "post5_last_close": 3220.0,
-          "post5_days": 1,
+          "post5_low": 2900.0,
+          "post5_last_close": 3095.0,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-10": [
               3250.0,
               3080.0,
               3220.0
+            ],
+            "2026-12-11": [
+              3150.0,
+              2900.0,
+              3095.0
             ]
           }
         },
@@ -1587,14 +1712,19 @@
           "post5_high": 85.5,
           "post5_high_date": "2026-12-10",
           "post5_low": 79.5,
-          "post5_last_close": 83.9,
-          "post5_days": 1,
+          "post5_last_close": 80.3,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-10": [
               85.5,
               79.5,
               83.9
+            ],
+            "2026-12-11": [
+              85.3,
+              79.7,
+              80.3
             ]
           }
         },
@@ -1647,15 +1777,20 @@
           "post5_high_close": 8.78,
           "post5_high": 8.91,
           "post5_high_date": "2026-12-10",
-          "post5_low": 8.45,
-          "post5_last_close": 8.78,
-          "post5_days": 1,
+          "post5_low": 8.3,
+          "post5_last_close": 8.34,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-10": [
               8.91,
               8.45,
               8.78
+            ],
+            "2026-12-11": [
+              8.57,
+              8.3,
+              8.34
             ]
           }
         },
@@ -1710,15 +1845,20 @@
           "post5_high_close": 259.5,
           "post5_high": 266.0,
           "post5_high_date": "2026-12-10",
-          "post5_low": 259.0,
-          "post5_last_close": 259.5,
-          "post5_days": 1,
+          "post5_low": 250.0,
+          "post5_last_close": 251.5,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-10": [
               266.0,
               259.0,
               259.5
+            ],
+            "2026-12-11": [
+              255.0,
+              250.0,
+              251.5
             ]
           }
         },
@@ -1770,15 +1910,20 @@
           "post5_high_close": 11.7,
           "post5_high": 11.95,
           "post5_high_date": "2026-12-10",
-          "post5_low": 11.6,
-          "post5_last_close": 11.7,
-          "post5_days": 1,
+          "post5_low": 11.1,
+          "post5_last_close": 11.2,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-10": [
               11.95,
               11.6,
               11.7
+            ],
+            "2026-12-11": [
+              11.6,
+              11.1,
+              11.2
             ]
           }
         },
@@ -1825,15 +1970,20 @@
           "post5_high_close": 674.0,
           "post5_high": 698.0,
           "post5_high_date": "2026-12-10",
-          "post5_low": 659.0,
-          "post5_last_close": 674.0,
-          "post5_days": 1,
+          "post5_low": 647.0,
+          "post5_last_close": 649.0,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-10": [
               698.0,
               659.0,
               674.0
+            ],
+            "2026-12-11": [
+              674.0,
+              647.0,
+              649.0
             ]
           }
         },
@@ -1882,18 +2032,23 @@
             "電子支付",
             "刷機終端"
           ],
-          "post5_high_close": 41.55,
-          "post5_high": 42.7,
-          "post5_high_date": "2026-12-10",
+          "post5_high_close": 42.1,
+          "post5_high": 42.75,
+          "post5_high_date": "2026-12-11",
           "post5_low": 38.15,
-          "post5_last_close": 41.55,
-          "post5_days": 1,
+          "post5_last_close": 42.1,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-10": [
               42.7,
               38.15,
               41.55
+            ],
+            "2026-12-11": [
+              42.75,
+              39.55,
+              42.1
             ]
           }
         },
@@ -1944,17 +2099,22 @@
             "5G傳輸"
           ],
           "post5_high_close": 169.0,
-          "post5_high": 169.0,
-          "post5_high_date": "2026-12-10",
+          "post5_high": 170.0,
+          "post5_high_date": "2026-12-11",
           "post5_low": 166.0,
-          "post5_last_close": 169.0,
-          "post5_days": 1,
+          "post5_last_close": 168.5,
+          "post5_days": 2,
           "post5_locked": false,
           "post5_daily": {
             "2026-12-10": [
               169.0,
               166.0,
               169.0
+            ],
+            "2026-12-11": [
+              170.0,
+              167.5,
+              168.5
             ]
           }
         }
@@ -2037,7 +2197,21 @@
           "concepts": [
             "預鑄工法",
             "高科技廠房營建"
-          ]
+          ],
+          "post5_high_close": 202.0,
+          "post5_high": 208.5,
+          "post5_high_date": "2026-12-11",
+          "post5_low": 202.0,
+          "post5_last_close": 202.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-11": [
+              208.5,
+              202.0,
+              202.0
+            ]
+          }
         },
         {
           "code": "6186",
@@ -2081,7 +2255,21 @@
           "concepts": [
             "營建住宅",
             "住宅開發"
-          ]
+          ],
+          "post5_high_close": 29.9,
+          "post5_high": 30.35,
+          "post5_high_date": "2026-12-11",
+          "post5_low": 29.65,
+          "post5_last_close": 29.9,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-11": [
+              30.35,
+              29.65,
+              29.9
+            ]
+          }
         },
         {
           "code": "4576",
@@ -2125,7 +2313,21 @@
           "concepts": [
             "機器人概念",
             "自動化設備"
-          ]
+          ],
+          "post5_high_close": 230.5,
+          "post5_high": 256.0,
+          "post5_high_date": "2026-12-11",
+          "post5_low": 230.5,
+          "post5_last_close": 230.5,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-11": [
+              256.0,
+              230.5,
+              230.5
+            ]
+          }
         },
         {
           "code": "6116",
@@ -2168,7 +2370,21 @@
           "concepts": [
             "中小尺寸面板",
             "車載面板"
-          ]
+          ],
+          "post5_high_close": 11.2,
+          "post5_high": 11.6,
+          "post5_high_date": "2026-12-11",
+          "post5_low": 11.1,
+          "post5_last_close": 11.2,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-11": [
+              11.6,
+              11.1,
+              11.2
+            ]
+          }
         },
         {
           "code": "6446",
@@ -2211,7 +2427,21 @@
           "concepts": [
             "生技新藥",
             "罕病藥物"
-          ]
+          ],
+          "post5_high_close": 1285.0,
+          "post5_high": 1290.0,
+          "post5_high_date": "2026-12-11",
+          "post5_low": 1250.0,
+          "post5_last_close": 1285.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-11": [
+              1290.0,
+              1250.0,
+              1285.0
+            ]
+          }
         },
         {
           "code": "2412",
@@ -2255,7 +2485,21 @@
           "concepts": [
             "電信營運",
             "5G傳輸"
-          ]
+          ],
+          "post5_high_close": 168.5,
+          "post5_high": 170.0,
+          "post5_high_date": "2026-12-11",
+          "post5_low": 167.5,
+          "post5_last_close": 168.5,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-11": [
+              170.0,
+              167.5,
+              168.5
+            ]
+          }
         },
         {
           "code": "6919",
@@ -2298,7 +2542,21 @@
           "concepts": [
             "生技新藥",
             "減重商機"
-          ]
+          ],
+          "post5_high_close": 80.3,
+          "post5_high": 85.3,
+          "post5_high_date": "2026-12-11",
+          "post5_low": 79.7,
+          "post5_last_close": 80.3,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-11": [
+              85.3,
+              79.7,
+              80.3
+            ]
+          }
         },
         {
           "code": "3062",
@@ -2345,7 +2603,21 @@
           "concepts": [
             "低軌衛星",
             "無線寬頻"
-          ]
+          ],
+          "post5_high_close": 16.45,
+          "post5_high": 16.8,
+          "post5_high_date": "2026-12-11",
+          "post5_low": 16.35,
+          "post5_last_close": 16.45,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-11": [
+              16.8,
+              16.35,
+              16.45
+            ]
+          }
         },
         {
           "code": "3529",
@@ -2394,7 +2666,21 @@
           "concepts": [
             "矽智財IP",
             "先進製程"
-          ]
+          ],
+          "post5_high_close": 3095.0,
+          "post5_high": 3150.0,
+          "post5_high_date": "2026-12-11",
+          "post5_low": 2900.0,
+          "post5_last_close": 3095.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-11": [
+              3150.0,
+              2900.0,
+              3095.0
+            ]
+          }
         },
         {
           "code": "2207",
@@ -2437,7 +2723,21 @@
           "concepts": [
             "汽車代理",
             "租賃車服務"
-          ]
+          ],
+          "post5_high_close": 540.0,
+          "post5_high": 548.0,
+          "post5_high_date": "2026-12-11",
+          "post5_low": 530.0,
+          "post5_last_close": 540.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-11": [
+              548.0,
+              530.0,
+              540.0
+            ]
+          }
         }
       ],
       "breakout_top10": [
@@ -2487,7 +2787,21 @@
           "concepts": [
             "ASIC設計",
             "矽智財IP"
-          ]
+          ],
+          "post5_high_close": 3765.0,
+          "post5_high": 4070.0,
+          "post5_high_date": "2026-12-11",
+          "post5_low": 3745.0,
+          "post5_last_close": 3765.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-11": [
+              4070.0,
+              3745.0,
+              3765.0
+            ]
+          }
         },
         {
           "code": "3062",
@@ -2534,7 +2848,21 @@
           "concepts": [
             "低軌衛星",
             "無線寬頻"
-          ]
+          ],
+          "post5_high_close": 16.45,
+          "post5_high": 16.8,
+          "post5_high_date": "2026-12-11",
+          "post5_low": 16.35,
+          "post5_last_close": 16.45,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-11": [
+              16.8,
+              16.35,
+              16.45
+            ]
+          }
         },
         {
           "code": "3529",
@@ -2583,7 +2911,21 @@
           "concepts": [
             "矽智財IP",
             "先進製程"
-          ]
+          ],
+          "post5_high_close": 3095.0,
+          "post5_high": 3150.0,
+          "post5_high_date": "2026-12-11",
+          "post5_low": 2900.0,
+          "post5_last_close": 3095.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-11": [
+              3150.0,
+              2900.0,
+              3095.0
+            ]
+          }
         },
         {
           "code": "6147",
@@ -2631,7 +2973,21 @@
           "concepts": [
             "驅動IC封測",
             "COF基板"
-          ]
+          ],
+          "post5_high_close": 127.0,
+          "post5_high": 134.0,
+          "post5_high_date": "2026-12-11",
+          "post5_low": 127.0,
+          "post5_last_close": 127.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-11": [
+              134.0,
+              127.0,
+              127.0
+            ]
+          }
         },
         {
           "code": "2207",
@@ -2674,6 +3030,717 @@
           "concepts": [
             "汽車代理",
             "租賃車服務"
+          ],
+          "post5_high_close": 540.0,
+          "post5_high": 548.0,
+          "post5_high_date": "2026-12-11",
+          "post5_low": 530.0,
+          "post5_last_close": 540.0,
+          "post5_days": 1,
+          "post5_locked": false,
+          "post5_daily": {
+            "2026-12-11": [
+              548.0,
+              530.0,
+              540.0
+            ]
+          }
+        }
+      ]
+    },
+    "2026-12-11": {
+      "scan_time": "2026-12-12 11:03",
+      "market_date": "2026-12-11",
+      "anchor_date": "2026-12-11",
+      "elapsed_sec": 169.9,
+      "channel_stats": {
+        "twse_daily": 1089,
+        "tpex_daily": 863,
+        "ch_a": 40,
+        "ch_a_twse": 25,
+        "ch_a_tpex": 15,
+        "ch_ratio": 30,
+        "ch_ratio_twse": 18,
+        "ch_ratio_tpex": 12,
+        "ch_b": 26,
+        "ch_b_twse": 16,
+        "ch_b_tpex": 10,
+        "ch_c": 20,
+        "ch_c_twse": 12,
+        "ch_c_tpex": 8,
+        "after_filter": 52,
+        "selected": 52
+      },
+      "diagnostics": {
+        "selected": 52,
+        "twse_ok": 37,
+        "tpex_ok": 15,
+        "yf_ok": 52,
+        "strong_qualified": 17,
+        "breakout_qualified": 5,
+        "drops": {},
+        "rescanned": false,
+        "prior_injected": 0
+      },
+      "evaluated_count": 52,
+      "top10": [
+        {
+          "code": "2027",
+          "name": "大成鋼",
+          "market": ".TW",
+          "anchor_date": "2026-12-11",
+          "score": 88,
+          "trend_score": 29,
+          "trend_wave": 16,
+          "trend_conc": 10,
+          "momentum_score": 9,
+          "day_trade_score": 0,
+          "dt_vol_pct": 2.1,
+          "dt_buyers": [
+            "富邦證券",
+            "凱基-城中",
+            "凱基-台北"
+          ],
+          "single_dom_vol_pct": 11.7,
+          "single_dom_broker": "華南永昌",
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 10.78,
+          "conc_20d": 7.63,
+          "breadth_5d": 55.6,
+          "wave_20d_ctrl": 12.6,
+          "wave_20d_net": 47306,
+          "close": 45.15,
+          "pct_chg": -2.17,
+          "top_buyer": "永豐金證券",
+          "sources": [
+            "主力5日"
+          ],
+          "score_chg_5d": 15,
+          "score_chg_10d": 13,
+          "trend_chg_5d": 6,
+          "trend_chg_10d": 8,
+          "consec_65": 15,
+          "breakout_score": 0,
+          "breakout_tags": [],
+          "concepts": [
+            "不鏽鋼通路",
+            "美國基建"
+          ]
+        },
+        {
+          "code": "2597",
+          "name": "潤弘",
+          "market": ".TW",
+          "anchor_date": "2026-12-11",
+          "score": 86,
+          "trend_score": 27,
+          "trend_wave": 16,
+          "trend_conc": 10,
+          "momentum_score": 9,
+          "day_trade_score": 0,
+          "dt_vol_pct": 1.2,
+          "dt_buyers": [
+            "凱基-台北"
+          ],
+          "single_dom_vol_pct": 0.2,
+          "single_dom_broker": "統一",
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 30.82,
+          "conc_20d": 27.55,
+          "breadth_5d": 56.2,
+          "wave_20d_ctrl": 27.67,
+          "wave_20d_net": 4840,
+          "close": 202.0,
+          "pct_chg": -2.65,
+          "top_buyer": "摩根大通",
+          "sources": [
+            "法人佔量"
+          ],
+          "score_chg_5d": 1,
+          "score_chg_10d": 1,
+          "trend_chg_5d": 1,
+          "trend_chg_10d": 1,
+          "consec_65": 37,
+          "breakout_score": 0,
+          "breakout_tags": [],
+          "concepts": [
+            "預鑄工法",
+            "高科技廠房營建"
+          ]
+        },
+        {
+          "code": "8926",
+          "name": "台汽電",
+          "market": ".TW",
+          "anchor_date": "2026-12-11",
+          "score": 85,
+          "trend_score": 26,
+          "trend_wave": 16,
+          "trend_conc": 10,
+          "momentum_score": 9,
+          "day_trade_score": 0,
+          "dt_vol_pct": 0.0,
+          "dt_buyers": [],
+          "single_dom_vol_pct": 4.4,
+          "single_dom_broker": "凱基-大安",
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 21.6,
+          "conc_20d": 7.82,
+          "breadth_5d": 52.6,
+          "wave_20d_ctrl": 9.81,
+          "wave_20d_net": 4779,
+          "close": 48.0,
+          "pct_chg": -1.64,
+          "top_buyer": "美商高盛",
+          "sources": [
+            "法人佔量"
+          ],
+          "score_chg_5d": 37,
+          "score_chg_10d": 40,
+          "trend_chg_5d": 21,
+          "trend_chg_10d": 34,
+          "consec_65": 3,
+          "breakout_score": 0,
+          "breakout_tags": [],
+          "concepts": [
+            "綠能發電",
+            "電廠工程"
+          ]
+        },
+        {
+          "code": "1584",
+          "name": "精剛",
+          "market": ".TWO",
+          "anchor_date": "2026-12-11",
+          "score": 83,
+          "trend_score": 27,
+          "trend_wave": 16,
+          "trend_conc": 10,
+          "momentum_score": 6,
+          "day_trade_score": 0,
+          "dt_vol_pct": 28.7,
+          "dt_buyers": [
+            "凱基-台北"
+          ],
+          "single_dom_vol_pct": 9.1,
+          "single_dom_broker": "元大-豐原",
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 34.44,
+          "conc_20d": 25.38,
+          "breadth_5d": 68.4,
+          "wave_20d_ctrl": 22.6,
+          "wave_20d_net": 2694,
+          "close": 17.1,
+          "pct_chg": 0.88,
+          "top_buyer": "群益金鼎-台南",
+          "sources": [
+            "法人佔量"
+          ],
+          "score_chg_5d": 1,
+          "score_chg_10d": 2,
+          "trend_chg_5d": 1,
+          "trend_chg_10d": 1,
+          "consec_65": 20,
+          "breakout_score": 0,
+          "breakout_tags": [],
+          "concepts": [
+            "特殊合金",
+            "國防航太"
+          ]
+        },
+        {
+          "code": "8415",
+          "name": "大國鋼",
+          "market": ".TWO",
+          "anchor_date": "2026-12-11",
+          "score": 83,
+          "trend_score": 24,
+          "trend_wave": 14,
+          "trend_conc": 10,
+          "momentum_score": 9,
+          "day_trade_score": 0,
+          "dt_vol_pct": 1.5,
+          "dt_buyers": [
+            "凱基-城中"
+          ],
+          "single_dom_vol_pct": 16.2,
+          "single_dom_broker": "統一",
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 10.21,
+          "conc_20d": 9.7,
+          "breadth_5d": 52.6,
+          "wave_20d_ctrl": 3.36,
+          "wave_20d_net": 3272,
+          "close": 50.7,
+          "pct_chg": -0.0,
+          "top_buyer": "統一",
+          "sources": [
+            "主力5日",
+            "法人佔量"
+          ],
+          "score_chg_5d": 9,
+          "score_chg_10d": 15,
+          "trend_chg_5d": 6,
+          "trend_chg_10d": 7,
+          "consec_65": 12,
+          "breakout_score": 0,
+          "breakout_tags": [],
+          "concepts": [
+            "扣件螺絲",
+            "美國概念股"
+          ]
+        },
+        {
+          "code": "1477",
+          "name": "聚陽",
+          "market": ".TW",
+          "anchor_date": "2026-12-11",
+          "score": 82,
+          "trend_score": 30,
+          "trend_wave": 16,
+          "trend_conc": 10,
+          "momentum_score": 2,
+          "day_trade_score": 0,
+          "dt_vol_pct": 0.8,
+          "dt_buyers": [
+            "凱基-台北"
+          ],
+          "single_dom_vol_pct": 12.5,
+          "single_dom_broker": "富邦證券",
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 16.4,
+          "conc_20d": 20.68,
+          "breadth_5d": 57.1,
+          "wave_20d_ctrl": 24.17,
+          "wave_20d_net": 13553,
+          "close": 267.5,
+          "pct_chg": -1.65,
+          "top_buyer": "台灣摩根士丹利",
+          "sources": [
+            "主力5日"
+          ],
+          "score_chg_5d": 0,
+          "score_chg_10d": 4,
+          "trend_chg_5d": 4,
+          "trend_chg_10d": 4,
+          "consec_65": 43,
+          "breakout_score": 0,
+          "breakout_tags": [],
+          "concepts": [
+            "成衣代工",
+            "美系運動品牌"
+          ]
+        },
+        {
+          "code": "7799",
+          "name": "禾榮科",
+          "market": ".TW",
+          "anchor_date": "2026-12-11",
+          "score": 82,
+          "trend_score": 26,
+          "trend_wave": 13,
+          "trend_conc": 10,
+          "momentum_score": 6,
+          "day_trade_score": 0,
+          "dt_vol_pct": 0.3,
+          "dt_buyers": [
+            "富邦-仁愛"
+          ],
+          "single_dom_vol_pct": 10.0,
+          "single_dom_broker": "富邦證券",
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 11.52,
+          "conc_20d": 8.99,
+          "breadth_5d": 55.0,
+          "wave_20d_ctrl": 10.82,
+          "wave_20d_net": 1871,
+          "close": 512.0,
+          "pct_chg": 1.59,
+          "top_buyer": "新加坡商瑞銀",
+          "sources": [
+            "收紅量值"
+          ],
+          "score_chg_5d": 14,
+          "score_chg_10d": 13,
+          "trend_chg_5d": 8,
+          "trend_chg_10d": 8,
+          "consec_65": 19,
+          "breakout_score": 0,
+          "breakout_tags": [],
+          "concepts": [
+            "癌症硼中子捕獲",
+            "生技新藥"
+          ]
+        },
+        {
+          "code": "5521",
+          "name": "工信",
+          "market": ".TW",
+          "anchor_date": "2026-12-11",
+          "score": 81,
+          "trend_score": 29,
+          "trend_wave": 16,
+          "trend_conc": 10,
+          "momentum_score": 2,
+          "day_trade_score": 0,
+          "dt_vol_pct": 3.3,
+          "dt_buyers": [
+            "國泰-敦南",
+            "凱基-台北"
+          ],
+          "single_dom_vol_pct": 28.6,
+          "single_dom_broker": "國泰證券",
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 19.2,
+          "conc_20d": 21.19,
+          "breadth_5d": 50.0,
+          "wave_20d_ctrl": 24.19,
+          "wave_20d_net": 11547,
+          "close": 11.7,
+          "pct_chg": -1.27,
+          "top_buyer": "福邦證券",
+          "sources": [
+            "主力5日"
+          ],
+          "score_chg_5d": 2,
+          "score_chg_10d": 3,
+          "trend_chg_5d": 3,
+          "trend_chg_10d": 3,
+          "consec_65": 61,
+          "breakout_score": 0,
+          "breakout_tags": [],
+          "concepts": [
+            "公共工程",
+            "營建工程"
+          ]
+        },
+        {
+          "code": "2474",
+          "name": "可成",
+          "market": ".TW",
+          "anchor_date": "2026-12-11",
+          "score": 81,
+          "trend_score": 29,
+          "trend_wave": 16,
+          "trend_conc": 10,
+          "momentum_score": 2,
+          "day_trade_score": 0,
+          "dt_vol_pct": 3.2,
+          "dt_buyers": [
+            "凱基-台北"
+          ],
+          "single_dom_vol_pct": 17.2,
+          "single_dom_broker": "華南永昌",
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 22.0,
+          "conc_20d": 21.54,
+          "breadth_5d": 57.9,
+          "wave_20d_ctrl": 24.07,
+          "wave_20d_net": 14451,
+          "close": 200.5,
+          "pct_chg": -1.23,
+          "top_buyer": "元大證券",
+          "sources": [
+            "法人佔量"
+          ],
+          "score_chg_5d": 3,
+          "score_chg_10d": -2,
+          "trend_chg_5d": 3,
+          "trend_chg_10d": 3,
+          "consec_65": 23,
+          "breakout_score": 0,
+          "breakout_tags": [],
+          "concepts": [
+            "機殼代工",
+            "AI PC概念"
+          ]
+        },
+        {
+          "code": "2105",
+          "name": "正新",
+          "market": ".TW",
+          "anchor_date": "2026-12-11",
+          "score": 81,
+          "trend_score": 26,
+          "trend_wave": 16,
+          "trend_conc": 10,
+          "momentum_score": 5,
+          "day_trade_score": 0,
+          "dt_vol_pct": 1.9,
+          "dt_buyers": [
+            "凱基-台北",
+            "國泰-敦南"
+          ],
+          "single_dom_vol_pct": 5.9,
+          "single_dom_broker": "統一-台南",
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 20.57,
+          "conc_20d": 7.7,
+          "breadth_5d": 73.7,
+          "wave_20d_ctrl": 10.78,
+          "wave_20d_net": 12809,
+          "close": 28.85,
+          "pct_chg": -1.54,
+          "top_buyer": "永豐金證券",
+          "sources": [
+            "法人佔量"
+          ],
+          "score_chg_5d": 32,
+          "score_chg_10d": 26,
+          "trend_chg_5d": 27,
+          "trend_chg_10d": 23,
+          "consec_65": 4,
+          "breakout_score": 0,
+          "breakout_tags": [],
+          "concepts": [
+            "汽車輪胎",
+            "車用零組件"
+          ]
+        }
+      ],
+      "breakout_top10": [
+        {
+          "code": "9939",
+          "name": "宏全",
+          "market": ".TW",
+          "anchor_date": "2026-12-11",
+          "score": 69,
+          "trend_score": 17,
+          "trend_wave": 12,
+          "trend_conc": 6,
+          "momentum_score": 2,
+          "day_trade_score": 0,
+          "dt_vol_pct": 6.7,
+          "dt_buyers": [
+            "凱基-台北"
+          ],
+          "single_dom_vol_pct": 11.6,
+          "single_dom_broker": "中國信託",
+          "scenario_id": 2,
+          "scenario_type": "bull",
+          "sub_type": "偏多吸籌",
+          "conc_5d": 14.13,
+          "conc_20d": 3.3,
+          "breadth_5d": 50.0,
+          "wave_20d_ctrl": 5.71,
+          "wave_20d_net": 1404,
+          "close": 124.5,
+          "pct_chg": -0.8,
+          "top_buyer": "美商高盛",
+          "sources": [
+            "法人佔量"
+          ],
+          "score_chg_5d": 19,
+          "score_chg_10d": 16,
+          "trend_chg_5d": 19,
+          "trend_chg_10d": 16,
+          "consec_65": 5,
+          "breakout_score": 96,
+          "breakout_tags": [
+            "5日趨勢+19",
+            "站穩第5日",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "飲料包材",
+            "金屬塑包包材"
+          ]
+        },
+        {
+          "code": "2382",
+          "name": "廣達",
+          "market": ".TW",
+          "anchor_date": "2026-12-11",
+          "score": 66,
+          "trend_score": 15,
+          "trend_wave": 10,
+          "trend_conc": 5,
+          "momentum_score": 1,
+          "day_trade_score": 0,
+          "dt_vol_pct": 0.0,
+          "dt_buyers": [],
+          "single_dom_vol_pct": 11.9,
+          "single_dom_broker": "元大證券",
+          "scenario_id": 2,
+          "scenario_type": "bull",
+          "sub_type": "偏多吸籌",
+          "conc_5d": 9.38,
+          "conc_20d": 3.64,
+          "breadth_5d": 50.0,
+          "wave_20d_ctrl": 5.41,
+          "wave_20d_net": 14177,
+          "close": 261.5,
+          "pct_chg": -2.43,
+          "top_buyer": "永豐金證券",
+          "sources": [
+            "主力5日",
+            "法人金額"
+          ],
+          "score_chg_5d": 26,
+          "score_chg_10d": 19,
+          "trend_chg_5d": 24,
+          "trend_chg_10d": 18,
+          "consec_65": 1,
+          "breakout_score": 78,
+          "breakout_tags": [
+            "5日趨勢+24",
+            "剛破65線",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "AI伺服器",
+            "代工三雄"
+          ]
+        },
+        {
+          "code": "8422",
+          "name": "可寧衛*",
+          "market": ".TW",
+          "anchor_date": "2026-12-11",
+          "score": 74,
+          "trend_score": 23,
+          "trend_wave": 15,
+          "trend_conc": 8,
+          "momentum_score": 1,
+          "day_trade_score": 0,
+          "dt_vol_pct": 0.0,
+          "dt_buyers": [],
+          "single_dom_vol_pct": 27.1,
+          "single_dom_broker": "永豐金證券",
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 9.13,
+          "conc_20d": 5.71,
+          "breadth_5d": 50.0,
+          "wave_20d_ctrl": 6.58,
+          "wave_20d_net": 5554,
+          "close": 22.85,
+          "pct_chg": -1.93,
+          "top_buyer": "摩根大通",
+          "sources": [
+            "主力5日"
+          ],
+          "score_chg_5d": 3,
+          "score_chg_10d": -2,
+          "trend_chg_5d": 2,
+          "trend_chg_10d": 1,
+          "consec_65": 13,
+          "breakout_score": 55,
+          "breakout_tags": [
+            "5D集中加速"
+          ],
+          "concepts": [
+            "廢棄物處理",
+            "綠能環保"
+          ]
+        },
+        {
+          "code": "1216",
+          "name": "統一",
+          "market": ".TW",
+          "anchor_date": "2026-12-11",
+          "score": 74,
+          "trend_score": 19,
+          "trend_wave": 16,
+          "trend_conc": 3,
+          "momentum_score": 5,
+          "day_trade_score": 0,
+          "dt_vol_pct": 0.0,
+          "dt_buyers": [],
+          "single_dom_vol_pct": 13.6,
+          "single_dom_broker": "國泰證券",
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 13.47,
+          "conc_20d": 3.23,
+          "breadth_5d": 66.7,
+          "wave_20d_ctrl": 7.65,
+          "wave_20d_net": 23548,
+          "close": 78.4,
+          "pct_chg": -0.38,
+          "top_buyer": "元大證券",
+          "sources": [
+            "主力5日"
+          ],
+          "score_chg_5d": 8,
+          "score_chg_10d": -2,
+          "trend_chg_5d": 1,
+          "trend_chg_10d": -6,
+          "consec_65": 41,
+          "breakout_score": 39,
+          "breakout_tags": [
+            "5D集中加速",
+            "動能點火"
+          ],
+          "concepts": [
+            "食品龍頭",
+            "超商通路"
+          ]
+        },
+        {
+          "code": "6150",
+          "name": "撼訊",
+          "market": ".TWO",
+          "anchor_date": "2026-12-11",
+          "score": 68,
+          "trend_score": 18,
+          "trend_wave": 12,
+          "trend_conc": 6,
+          "momentum_score": 0,
+          "day_trade_score": 0,
+          "dt_vol_pct": 2.9,
+          "dt_buyers": [
+            "國票-敦北法人"
+          ],
+          "single_dom_vol_pct": 0.3,
+          "single_dom_broker": "玉山證券",
+          "scenario_id": 2,
+          "scenario_type": "bull",
+          "sub_type": "偏多吸籌",
+          "conc_5d": 1.59,
+          "conc_20d": 3.52,
+          "breadth_5d": 52.4,
+          "wave_20d_ctrl": 2.47,
+          "wave_20d_net": 1764,
+          "close": 88.0,
+          "pct_chg": 3.29,
+          "top_buyer": "美商高盛",
+          "sources": [
+            "主力5日",
+            "收紅量值"
+          ],
+          "score_chg_5d": -8,
+          "score_chg_10d": -2,
+          "trend_chg_5d": -7,
+          "trend_chg_10d": -1,
+          "consec_65": 22,
+          "breakout_score": 34,
+          "breakout_tags": [],
+          "concepts": [
+            "顯卡",
+            "板卡"
           ]
         }
       ]

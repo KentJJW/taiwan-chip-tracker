@@ -1,4 +1,14 @@
 {
+  "1216": {
+    "name": "統一",
+    "tags": [
+      "食品龍頭",
+      "超商通路"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-12"
+  },
   "1309": {
     "name": "台達化",
     "tags": [
@@ -59,6 +69,16 @@
     "source": "gemini",
     "updated_at": "2026-12-08"
   },
+  "1584": {
+    "name": "精剛",
+    "tags": [
+      "特殊合金",
+      "國防航太"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-12"
+  },
   "2027": {
     "name": "大成鋼",
     "tags": [
@@ -78,6 +98,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-07"
+  },
+  "2105": {
+    "name": "正新",
+    "tags": [
+      "汽車輪胎",
+      "車用零組件"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-12"
   },
   "2207": {
     "name": "和泰車",
@@ -128,6 +158,16 @@
     "source": "moneydj",
     "updated_at": "2026-12-04"
   },
+  "2382": {
+    "name": "廣達",
+    "tags": [
+      "AI伺服器",
+      "代工三雄"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-12"
+  },
   "2395": {
     "name": "研華",
     "tags": [
@@ -157,6 +197,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-05"
+  },
+  "2474": {
+    "name": "可成",
+    "tags": [
+      "機殼代工",
+      "AI PC概念"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-12"
   },
   "2542": {
     "name": "興富發",
@@ -682,6 +732,26 @@
     "source": "gemini",
     "updated_at": "2026-12-05"
   },
+  "8422": {
+    "name": "可寧衛*",
+    "tags": [
+      "廢棄物處理",
+      "綠能環保"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-12"
+  },
+  "8926": {
+    "name": "台汽電",
+    "tags": [
+      "綠能發電",
+      "電廠工程"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-12"
+  },
   "9933": {
     "name": "中鼎",
     "tags": [
@@ -691,5 +761,15 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-05"
+  },
+  "9939": {
+    "name": "宏全",
+    "tags": [
+      "飲料包材",
+      "金屬塑包包材"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-12"
   }
 }
