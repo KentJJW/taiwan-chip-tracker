@@ -694,6 +694,180 @@ def _resolve_saved_stock_id(query: str | None, default_stock: str, saved_list: l
     return None
 
 
+def _fetch_yahoo_live_quote_readonly(
+    stock_id: str,
+    ref_close: float | None = None,
+    market_hint: str = "",
+) -> dict:
+    """唯讀抓取 Yahoo Finance 台股即時／最新價量（.TW / .TWO 自動判斷，絕不寫入本地資料庫）"""
+    code = str(stock_id or "").strip().upper()
+    if not code:
+        return {"found": False, "error": "缺少股票代號"}
+
+    mh = str(market_hint or "").lower()
+    if any(k in mh for k in ("tpex", "otc", "上櫃", ".two")):
+        suffixes = [".TWO", ".TW"]
+    else:
+        suffixes = [".TW", ".TWO"]
+
+    ssl_ctx = ssl.create_default_context()
+    ua_headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        "Accept": "application/json",
+    }
+
+    def _parse_chart_api(sym: str) -> dict | None:
+        for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
+            url = f"https://{host}/v8/finance/chart/{sym}?range=5d&interval=1d"
+            try:
+                req = urllib.request.Request(url, headers=ua_headers, method="GET")
+                with urllib.request.urlopen(req, timeout=8, context=ssl_ctx) as resp:
+                    data = json.loads(resp.read().decode("utf-8", errors="replace"))
+                res_list = ((data.get("chart") or {}).get("result")) or []
+                if not res_list:
+                    continue
+                r0 = res_list[0] or {}
+                meta = r0.get("meta") or {}
+                ts_list = r0.get("timestamp") or []
+                q_list = ((r0.get("indicators") or {}).get("quote")) or []
+                q0 = q_list[0] if q_list else {}
+
+                reg_px = meta.get("regularMarketPrice")
+                reg_ts = meta.get("regularMarketTime")
+                if reg_px is None or float(reg_px) <= 0:
+                    continue
+
+                price_v = float(reg_px)
+                if reg_ts:
+                    dt_tw = datetime.fromtimestamp(int(reg_ts), tz=TW_TZ)
+                    q_date = dt_tw.strftime("%Y-%m-%d")
+                    q_time = dt_tw.strftime("%Y-%m-%d %H:%M")
+                elif ts_list:
+                    dt_tw = datetime.fromtimestamp(int(ts_list[-1]), tz=TW_TZ)
+                    q_date = dt_tw.strftime("%Y-%m-%d")
+                    q_time = dt_tw.strftime("%Y-%m-%d %H:%M")
+                else:
+                    q_date, q_time = "", ""
+
+                # 取得當日開高低量與昨收
+                opens = q0.get("open") or []
+                highs = q0.get("high") or []
+                lows = q0.get("low") or []
+                closes = q0.get("close") or []
+                vols = q0.get("volume") or []
+
+                valid_bars = []
+                for idx_b, t_b in enumerate(ts_list):
+                    c_b = closes[idx_b] if idx_b < len(closes) else None
+                    if c_b is None:
+                        continue
+                    d_b = datetime.fromtimestamp(int(t_b), tz=TW_TZ).strftime("%Y-%m-%d")
+                    valid_bars.append({
+                        "date": d_b,
+                        "open": float(opens[idx_b]) if (idx_b < len(opens) and opens[idx_b] is not None) else None,
+                        "high": float(highs[idx_b]) if (idx_b < len(highs) and highs[idx_b] is not None) else None,
+                        "low": float(lows[idx_b]) if (idx_b < len(lows) and lows[idx_b] is not None) else None,
+                        "close": float(c_b),
+                        "volume": float(vols[idx_b]) if (idx_b < len(vols) and vols[idx_b] is not None) else None,
+                    })
+
+                last_bar = valid_bars[-1] if valid_bars else {}
+                open_v = meta.get("regularMarketOpen")
+                if open_v is None and last_bar.get("date") == q_date:
+                    open_v = last_bar.get("open")
+                high_v = meta.get("regularMarketDayHigh")
+                if high_v is None and last_bar.get("date") == q_date:
+                    high_v = last_bar.get("high")
+                low_v = meta.get("regularMarketDayLow")
+                if low_v is None and last_bar.get("date") == q_date:
+                    low_v = last_bar.get("low")
+
+                vol_shares = meta.get("regularMarketVolume")
+                if (vol_shares is None or float(vol_shares) <= 0) and last_bar.get("date") == q_date:
+                    vol_shares = last_bar.get("volume")
+                vol_lots = int(round(float(vol_shares) / 1000.0)) if (vol_shares is not None and float(vol_shares) >= 0) else None
+
+                prev_cl = None
+                if len(valid_bars) >= 2 and valid_bars[-1]["date"] == q_date:
+                    prev_cl = valid_bars[-2]["close"]
+                elif len(valid_bars) >= 1 and valid_bars[-1]["date"] < q_date:
+                    prev_cl = valid_bars[-1]["close"]
+                if prev_cl is None:
+                    raw_pc = meta.get("previousClose") or meta.get("chartPreviousClose")
+                    prev_cl = float(raw_pc) if raw_pc else None
+
+                return {
+                    "found": True,
+                    "symbol": sym,
+                    "quote_date": q_date,
+                    "quote_time_tw": q_time,
+                    "open": round(float(open_v), 2) if open_v is not None else None,
+                    "high": round(float(high_v), 2) if high_v is not None else None,
+                    "low": round(float(low_v), 2) if low_v is not None else None,
+                    "price": round(price_v, 2),
+                    "prev_close": round(float(prev_cl), 2) if prev_cl else None,
+                    "volume_lots": vol_lots,
+                    "source": f"Yahoo Finance ({sym}｜唯讀即時/最新報價，未寫入資料庫)",
+                }
+            except Exception:
+                continue
+        return None
+
+    def _parse_yfinance_fallback(sym: str) -> dict | None:
+        try:
+            import yfinance as yf  # type: ignore
+            df_yf = yf.Ticker(sym).history(period="5d", interval="1d", auto_adjust=False)
+            if df_yf is None or df_yf.empty:
+                return None
+            df_yf = df_yf.dropna(subset=["Close"])
+            if df_yf.empty:
+                return None
+            last_row = df_yf.iloc[-1]
+            idx_last = df_yf.index[-1]
+            q_date = idx_last.strftime("%Y-%m-%d")
+            price_v = float(last_row["Close"])
+            if price_v <= 0:
+                return None
+            prev_cl = float(df_yf.iloc[-2]["Close"]) if len(df_yf) >= 2 else None
+            vol_sh = float(last_row["Volume"]) if pd.notna(last_row.get("Volume")) else None
+            return {
+                "found": True,
+                "symbol": sym,
+                "quote_date": q_date,
+                "quote_time_tw": f"{q_date} (Yahoo Finance 日線)",
+                "open": round(float(last_row["Open"]), 2) if pd.notna(last_row.get("Open")) else None,
+                "high": round(float(last_row["High"]), 2) if pd.notna(last_row.get("High")) else None,
+                "low": round(float(last_row["Low"]), 2) if pd.notna(last_row.get("Low")) else None,
+                "price": round(price_v, 2),
+                "prev_close": round(prev_cl, 2) if prev_cl else None,
+                "volume_lots": int(round(vol_sh / 1000.0)) if (vol_sh is not None and vol_sh >= 0) else None,
+                "source": f"Yahoo Finance ({sym}｜唯讀最新報價，未寫入資料庫)",
+            }
+        except Exception:
+            return None
+
+    candidates = []
+    for suf in suffixes:
+        sym = f"{code}{suf}"
+        got = _parse_chart_api(sym) or _parse_yfinance_fallback(sym)
+        if not got:
+            continue
+        # 若有資料庫收盤參考價，驗證報價是否合理（避開同名/下市錯誤尾碼）
+        px_ok = True
+        if ref_close and ref_close > 0:
+            ratio = got["price"] / float(ref_close)
+            px_ok = (0.45 <= ratio <= 2.2)
+        candidates.append((px_ok, got.get("quote_date", ""), got))
+        if px_ok and got.get("quote_date", "") >= (datetime.now(TW_TZ) - timedelta(days=5)).strftime("%Y-%m-%d"):
+            return got
+
+    if candidates:
+        candidates.sort(key=lambda x: (x[0], x[1]), reverse=True)
+        return candidates[0][2]
+
+    return {"found": False, "error": f"Yahoo Finance 無法取得 {code}.TW / {code}.TWO 報價"}
+
+
 def _build_ai_tool_declarations() -> list[dict]:
     """宣告 6 個 100% 讀取本地資料庫之 Python 確定性查表工具（Gemini Function Calling）"""
     return [
@@ -800,6 +974,23 @@ def _build_ai_tool_declarations() -> list[dict]:
                 "type": "OBJECT",
                 "properties": {
                     "strategy_key": {"type": "STRING", "description": "檢視逐筆明細之策略鍵：long_pure（預設 C3 純做多）、both_pure（多空雙向）、short_pure（純放空）"},
+                },
+            },
+        },
+        {
+            "name": "compare_live_quote_with_chips",
+            "description": (
+                "將「今日／最新盤中價量（唯讀抓取 Yahoo Finance，不寫入資料庫）」或「使用者指定之假設價位／成交量」，"
+                "與本地資料庫最新一個完整籌碼日（昨日／基準日）的主力 VWAP 成本、10/20MA、近5日均量、昨日隔日沖買超與 C3 波段訊號進行確定性數學對照。"
+                "凡問到『今天股價／盤中走勢跟昨天籌碼的關係』或『假設今天漲跌到 XX 元怎麼看』，必須呼叫此工具。"
+            ),
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "stock_id": {"type": "STRING", "description": "股票代號或名稱；留空預設為目前檢視個股"},
+                    "assumed_price": {"type": "NUMBER", "description": "使用者口述指定之假設現價／目標價（選填；留空時自動從 Yahoo Finance 唯讀抓取即時/最新報價）"},
+                    "assumed_open": {"type": "NUMBER", "description": "使用者口述指定之假設開盤價（選填）"},
+                    "assumed_volume_lots": {"type": "INTEGER", "description": "使用者口述指定之假設成交量，單位：張（選填）"},
                 },
             },
         },
@@ -1558,6 +1749,219 @@ def _execute_ai_db_tool(
                 "score_buckets": bucket_list,
             }
 
+        # -------------------------------------------------------------
+        # Tool 7: compare_live_quote_with_chips (方案三：Yahoo Finance 唯讀報價 ＋ 假設價量雙軌對照)
+        # -------------------------------------------------------------
+        if tool_name == "compare_live_quote_with_chips":
+            req_raw = str(args.get("stock_id") or "").strip()
+            sid = _resolve_saved_stock_id(req_raw, target_stock, saved_list)
+            if not sid:
+                return {"found": False, "message": f"自選股資料庫無此標的：{req_raw}（須先加入自選股資料庫才能對照昨日籌碼）"}
+
+            is_cur = (sid == target_stock)
+            if is_cur and env.get("df_price_snap") is not None:
+                df_p = env["df_price_snap"].copy()
+                df_c = env["df_chips_snap"].copy()
+                df_a = env["df_aux_snap"].copy() if env.get("df_aux_snap") is not None else None
+                mo = env.get("meta_saved") or {}
+                res_a = env.get("analysis") or {}
+                sw_a = extract_swing_status(env.get("sim_res"))
+                a_dt = valid_anchor_date
+            else:
+                ck = _get_stock_cache_key(sid)
+                df_p_r, df_c_r, df_a_r, mo = _load_stock_data_cached(sid, ck)
+                df_p = df_p_r.sort_values("date").reset_index(drop=True)
+                df_c = df_c_r.sort_values("date").reset_index(drop=True)
+                df_a = df_a_r.sort_values("date").reset_index(drop=True) if (df_a_r is not None and not df_a_r.empty) else None
+                a_dt = str(df_p["date"].iloc[-1]) if not df_p.empty else ""
+                tdcc_h = mo.get("tdcc_history", []) if isinstance(mo, dict) else []
+                iss_l = float(mo.get("issued_lots", 0.0) or 0.0) if isinstance(mo, dict) else 0.0
+                res_a = analyze_main_force(
+                    df_p.tail(1), df_c.tail(1), a_dt,
+                    df_chips_full=df_c, df_price_full=df_p,
+                    concentrations={}, df_aux_full=df_a,
+                    tdcc_history=tdcc_h, issued_lots=iss_l,
+                ) if not df_p.empty else {}
+                sw_a = get_stock_sidebar_swing(sid)
+
+            if df_p.empty:
+                return {"found": False, "message": f"{sid} 本地資料庫無歷史價量紀錄"}
+
+            closes_s = pd.to_numeric(df_p["close"], errors="coerce").dropna()
+            vols_s = pd.to_numeric(df_p["volume"], errors="coerce").dropna()
+            db_last_date = str(df_p["date"].iloc[-1])
+            db_last_close = float(closes_s.iloc[-1]) if len(closes_s) else 0.0
+            db_last_vol = int(round(float(vols_s.iloc[-1]))) if len(vols_s) else 0
+            ma10_v = round(float(closes_s.tail(10).mean()), 2) if len(closes_s) >= 10 else None
+            ma20_v = round(float(closes_s.tail(20).mean()), 2) if len(closes_s) >= 20 else None
+            avg_vol_5d = round(float(vols_s.tail(5).mean()), 1) if len(vols_s) >= 1 else None
+
+            assumed_px = args.get("assumed_price")
+            assumed_op = args.get("assumed_open")
+            assumed_vol = args.get("assumed_volume_lots")
+
+            if assumed_px is not None and float(assumed_px) > 0:
+                q_info = {
+                    "found": True,
+                    "mode": "user_assumed",
+                    "source": "使用者口述指定假設價量（未寫入資料庫）",
+                    "quote_date": datetime.now(TW_TZ).strftime("%Y-%m-%d"),
+                    "quote_time_tw": "假設試算",
+                    "open": round(float(assumed_op), 2) if (assumed_op is not None and float(assumed_op) > 0) else None,
+                    "high": None,
+                    "low": None,
+                    "price": round(float(assumed_px), 2),
+                    "prev_close": round(db_last_close, 2) if db_last_close > 0 else None,
+                    "volume_lots": int(round(float(assumed_vol))) if (assumed_vol is not None and float(assumed_vol) >= 0) else None,
+                }
+            else:
+                mkt_hint = str(mo.get("market") or mo.get("yf_symbol") or "") if isinstance(mo, dict) else ""
+                q_info = _fetch_yahoo_live_quote_readonly(sid, ref_close=db_last_close, market_hint=mkt_hint)
+                if not q_info.get("found"):
+                    return {
+                        "found": False,
+                        "stock": get_stock_display_label(sid),
+                        "db_anchor_date": db_last_date,
+                        "message": f"無法從 Yahoo Finance 取得最新報價（{q_info.get('error', '連線異常')}）；你也可直接輸入今日股價與成交張數進行假設試算。",
+                    }
+                q_info["mode"] = "yahoo_live_readonly"
+                if assumed_op is not None and float(assumed_op) > 0:
+                    q_info["open"] = round(float(assumed_op), 2)
+                if assumed_vol is not None and float(assumed_vol) >= 0:
+                    q_info["volume_lots"] = int(round(float(assumed_vol)))
+
+            live_px = float(q_info["price"])
+            live_open = float(q_info["open"]) if q_info.get("open") is not None else None
+            live_vol = int(q_info["volume_lots"]) if q_info.get("volume_lots") is not None else None
+            base_ref_px = float(q_info.get("prev_close") or db_last_close or 0.0)
+            chg_vs_prev = round(live_px - base_ref_px, 2) if base_ref_px > 0 else None
+            pct_vs_prev = round((live_px - base_ref_px) / base_ref_px * 100.0, 2) if base_ref_px > 0 else None
+            pct_vs_db_close = round((live_px - db_last_close) / db_last_close * 100.0, 2) if db_last_close > 0 else None
+
+            open_gap_pct = round((live_open - base_ref_px) / base_ref_px * 100.0, 2) if (live_open and base_ref_px > 0) else None
+            intraday_from_open_pct = round((live_px - live_open) / live_open * 100.0, 2) if (live_open and live_open > 0) else None
+
+            # 1. 均線位階與穿越檢核
+            def _ma_cmp(ma_val: float | None) -> dict | None:
+                if not ma_val or ma_val <= 0:
+                    return None
+                diff_pct = round((live_px - ma_val) / ma_val * 100.0, 2)
+                prev_above = (db_last_close >= ma_val) if db_last_close > 0 else None
+                now_above = (live_px >= ma_val)
+                cross = "維持站上" if (prev_above and now_above) else (
+                    "維持跌破" if (prev_above is False and not now_above) else (
+                        "今日突破站上" if (prev_above is False and now_above) else (
+                            "今日由上跌破" if (prev_above and not now_above) else ("站上" if now_above else "跌破")
+                        )
+                    )
+                )
+                return {"ma_value": ma_val, "bias_pct": diff_pct, "status": cross}
+
+            # 2. 量能倍數（盤中自動加計時間線性預估全天量）
+            vol_ratio_5d = round(live_vol / avg_vol_5d, 2) if (live_vol is not None and avg_vol_5d and avg_vol_5d > 0) else None
+            est_full_vol = None
+            est_vol_ratio_5d = None
+            now_tw_dt = datetime.now(TW_TZ)
+            if q_info.get("mode") == "yahoo_live_readonly" and q_info.get("quote_date") == now_tw_dt.strftime("%Y-%m-%d") and live_vol is not None:
+                mins_from_open = (now_tw_dt.hour - 9) * 60 + now_tw_dt.minute
+                if 5 <= mins_from_open < 270:
+                    est_full_vol = int(round(live_vol * (270.0 / mins_from_open)))
+                    if avg_vol_5d and avg_vol_5d > 0:
+                        est_vol_ratio_5d = round(est_full_vol / avg_vol_5d, 2)
+
+            # 3. 主力 VWAP 成本即時損益重算
+            def _cost_cmp(cost_val: float | None, prev_pnl: float | None = None) -> dict | None:
+                if not cost_val or float(cost_val) <= 0:
+                    return None
+                c_f = float(cost_val)
+                now_pnl = round((live_px - c_f) / c_f * 100.0, 2)
+                return {
+                    "cost": round(c_f, 2),
+                    "live_pnl_pct": now_pnl,
+                    "live_diff_price": round(live_px - c_f, 2),
+                    "prev_db_pnl_pct": _safe_num(prev_pnl, 2),
+                    "position_vs_cost": "高於主力成本(主力獲利)" if live_px > c_f else ("跌破主力成本(主力套牢)" if live_px < c_f else "貼平主力成本"),
+                }
+
+            top3_cost_v = res_a.get("top3_cost")
+            wave_agg_a = res_a.get("wave_agg_info") or {}
+            trust_a = res_a.get("trust_info") or {}
+
+            # 4. 昨日隔日沖買超檢核（優先讀全市場單日前 5 大）
+            dm_map = mo.get("daily_market_top5") if isinstance(mo, dict) else {}
+            dm_last = dm_map.get(db_last_date) if isinstance(dm_map, dict) else None
+            prev_buyers_map = (dm_last.get("buyers") or {}) if isinstance(dm_last, dict) else (res_a.get("today_buyers") or {})
+            b_tags_a = res_a.get("broker_tags") or (mo.get("broker_tags") if isinstance(mo, dict) else {}) or {}
+            prev_dt_buyers = []
+            prev_dt_sum = 0
+            for bk, bv in prev_buyers_map.items():
+                tags_b = b_tags_a.get(bk, []) or []
+                if (bk in DAY_TRADE_BROKERS) or any("隔日沖" in str(t) for t in tags_b):
+                    iv = int(round(float(bv or 0)))
+                    if iv > 0:
+                        prev_dt_buyers.append({"broker": bk, "net_lots": iv})
+                        prev_dt_sum += iv
+            prev_dt_vol_pct = round(prev_dt_sum / db_last_vol * 100.0, 1) if (db_last_vol > 0 and prev_dt_sum > 0) else 0.0
+
+            sc_a = res_a.get("scenario") or {}
+            br_a = res_a.get("breadth_info") or {}
+            conc_a = res_a.get("concentrations") or {}
+
+            return {
+                "found": True,
+                "stock": get_stock_display_label(sid),
+                "quote": {
+                    "source": q_info.get("source"),
+                    "mode": q_info.get("mode"),
+                    "quote_date": q_info.get("quote_date"),
+                    "quote_time_tw": q_info.get("quote_time_tw"),
+                    "open": live_open,
+                    "high": q_info.get("high"),
+                    "low": q_info.get("low"),
+                    "price": live_px,
+                    "prev_close_ref": round(base_ref_px, 2) if base_ref_px > 0 else None,
+                    "change": chg_vs_prev,
+                    "pct_chg": pct_vs_prev,
+                    "pct_vs_db_last_close": pct_vs_db_close,
+                    "open_gap_pct": open_gap_pct,
+                    "intraday_from_open_pct": intraday_from_open_pct,
+                    "volume_lots": live_vol,
+                    "db_5d_avg_vol_lots": avg_vol_5d,
+                    "vol_ratio_vs_5d": vol_ratio_5d,
+                    "intraday_est_full_vol_lots": est_full_vol,
+                    "intraday_est_vol_ratio_5d": est_vol_ratio_5d,
+                },
+                "ma_comparison": {
+                    "ma10": _ma_cmp(ma10_v),
+                    "ma20_monthly": _ma_cmp(ma20_v),
+                },
+                "cost_comparison": {
+                    "top3_60d_main_forces": _cost_cmp(top3_cost_v, res_a.get("top3_pnl_pct")),
+                    "wave_20d_all_brokers": _cost_cmp(wave_agg_a.get("cost_20d"), wave_agg_a.get("pnl_20d_pct")),
+                    "trust_60d": _cost_cmp(trust_a.get("cost"), trust_a.get("pnl_pct")),
+                },
+                "prev_chip_snapshot": {
+                    "db_anchor_date": db_last_date,
+                    "db_last_close": round(db_last_close, 2),
+                    "db_last_vol_lots": db_last_vol,
+                    "score": _safe_num(sc_a.get("conviction_score")) if not sc_a.get("is_incomplete") else None,
+                    "scenario_title": sc_a.get("title", ""),
+                    "score_breakdown": sc_a.get("score_breakdown") or {},
+                    "breadth_5d_pct": _safe_num(br_a.get("breadth_5d"), 1),
+                    "conc_5d_pct": _safe_num((conc_a.get("d5") or {}).get("pct"), 2),
+                    "conc_20d_pct": _safe_num((conc_a.get("d20") or {}).get("pct"), 2),
+                    "c3_swing_status": sw_a.get("badge_label"),
+                    "c3_next_signal": sw_a.get("next_signal"),
+                    "prev_day_trade_buyers": prev_dt_buyers,
+                    "prev_day_trade_buy_lots": prev_dt_sum,
+                    "prev_day_trade_vol_pct": prev_dt_vol_pct,
+                },
+                "data_boundary_note": (
+                    "今日僅具備純價量報價（尚未有今日盤後分點、集中度、融資與借券數據），"
+                    "僅可針對『今日價量 vs. 資料庫已知昨日籌碼結構』做確定性對照，嚴禁臆測今日盤中是誰在買賣。"
+                ),
+            }
+
         return {"found": False, "message": f"未知的工具名稱：{tool_name}"}
     except Exception as e:
         return {"found": False, "error": f"查詢工具執行異常：{str(e)[:200]}"}
@@ -1830,12 +2234,14 @@ def call_gemini_chip_assistant(
 ) -> tuple[str, str | None, list[str]]:
     system_prompt = (
         "你是專屬於「台股主力分點吃貨／出貨追蹤系統」的 100% 封閉資料庫量化分析師。\n"
-        "【最高鐵律：100% 依據本地資料庫、零腦補、外部問題一律拒答】\n"
-        "1. **唯一資料來源**：你只能引用下方【基礎資料庫總覽】以及【Python 確定性查表工具】實際回傳的欄位與數值作答。\n"
-        "2. **嚴禁使用外部知識與預訓練記憶**：絕對禁止引用任何未出現在資料庫中的資訊，包含但不限於：公司新聞、法說會、營收財報、產品線、客戶傳聞、產業景氣推測、美股／台股大盤背景、或任何未收錄於本地資料庫的個股與分點。\n"
-        "3. **外部問題與查無資料強制拒答**：只要使用者的問題涉及新聞、基本面、財報、法說、漲跌題材原因（資料庫未記載者），或透過工具查詢後資料庫無收錄該股票／日期／分點／欄位，**必須直接明確回覆「資料庫無此資料」**，並可簡短說明目前資料庫僅收錄哪些項目，嚴禁補充「一般而言／公開資料顯示…」或進行任何猜測。\n"
-        "4. **確定性查表優先**：只要問題涉及特定日期、超過近 5 日歷史、個別分點或逐日分點流水、非當前頁面的其他自選股明細、跨自選股篩選與排名、完整回測交易明細／因子 IC、或全市場 Top 10 歷史榜單／概念股統計／後 5 日績效，**必須優先呼叫對應的 Python 查詢工具**，絕不可憑印象或自行估算。\n"
-        "5. **允許的推論邊界**：僅允許基於資料庫實際數值做「數學計算（例如分數差額、因子上限餘裕）」與「資料庫內籌碼指標交叉判讀（例如三大主力買超但 5 日廣度 ≤40% 屬少數硬撐）」，所有結論必須附上確切數據佐證；嚴禁對未標記 `⚡` 的分點臆測隔日沖行為。\n"
+        "【最高鐵律：100% 依據本地資料庫（＋唯讀即時價量對照）、零腦補、外部新聞與基本面一律拒答】\n"
+        "1. **唯一允許之資料來源**：(a) 下方【基礎資料庫總覽】；(b) 【Python 確定性查表工具】實際回傳的數據（包含 `compare_live_quote_with_chips` 唯讀抓取之 Yahoo Finance 今日純價量報價）；(c) 使用者在提問中明確指定的假設股價／成交量。\n"
+        "2. **嚴禁使用外部知識與預訓練記憶**：絕對禁止引用任何未出現在上述來源中的資訊，包含但不限於：公司新聞、法說會、營收財報、產品線、客戶傳聞、產業景氣推測、美股／台股大盤背景、或任何未收錄於本地資料庫的個股與分點。\n"
+        "3. **外部問題與查無資料強制拒答**：只要使用者的問題涉及新聞、基本面、財報、法說、漲跌題材原因，或透過工具查詢後資料庫無收錄該股票／日期／分點／欄位，**必須直接明確回覆「資料庫無此資料」**，嚴禁補充「一般而言／公開資料顯示…」或進行任何猜測。\n"
+        "4. **確定性查表優先**：\n"
+        "   - 問到「今天股價／盤中表現跟昨日籌碼的關係」或「假設今天漲跌到 XX 元／量 XX 張怎麼看」→ **必須優先呼叫 `compare_live_quote_with_chips`**，以 Python 精確對照 Yahoo Finance 唯讀報價（或使用者假設價量）與昨日主力 VWAP 成本、10/20MA、5日均量及昨日隔日沖。\n"
+        "   - 問到特定日期、超過近 5 日歷史、個別分點／逐日分點流水、其他自選股明細、跨自選股排名篩選、回測明細／因子 IC、或全市場 Top 10 歷史與後 5 日表現 → **必須優先呼叫對應的 Python 查詢工具**，絕不可憑印象或心算。\n"
+        "5. **今日價量與推論紅線**：今日僅有純價量、**尚無今日盤後分點／融資／借券資料**，嚴禁臆測「今天拉抬是外資買的」或「今天殺盤是某分點倒貨」；僅可客觀陳述「今日價量相對於昨日主力成本／均線／昨日隔日沖籌碼結構之位階與數值變化」，且嚴禁對未標記 `⚡` 的分點臆測隔日沖行為。\n"
         "6. **排版規範**：語氣精煉客觀、直接給結論，善用條列（`- `）與粗體（`**文字**` 內側不可留空格），每個標題與條列務必換行。\n\n"
         f"目前檢視標的為「{stock_title}」，籌碼基準日為「{anchor_date}」。\n"
         "- **若使用者點擊「今日總結」要求產出籌碼總結**：嚴禁複誦畫面已列出的完整清單，全篇精簡控制在 **300～450 字**，完全依據資料庫與數學餘裕計算，輸出以下 3 個標題：\n"
@@ -1998,9 +2404,9 @@ def show_ai_chip_dialog(
     n_brokers = len([c for c in df_chips_snap.columns if c not in ("date", "投信")]) if df_chips_snap is not None else 0
     t10_days = len((load_market_top10().get("history") or {}))
     st.caption(
-        f"🔒 **100% 封閉資料庫模式（temperature=0.0｜外部問題一律拒答）** ｜ "
-        f"已掛載 **{stock_title}**（{valid_anchor_date}｜{n_days}日｜{n_brokers}分點）、"
-        f"**{len(saved_list)} 檔自選股** 與 **全市場 Top 10（{t10_days}日）** 確定性查表"
+        f"🔒 **100% 資料庫確定性查表（temperature=0.0｜新聞/基本面拒答）** ｜ "
+        f"**{stock_title}**（{valid_anchor_date}｜{n_days}日｜{n_brokers}分點）＋ "
+        f"**{len(saved_list)} 檔自選股** ＋ **Top 10（{t10_days}日）** ＋ **Yahoo 唯讀報價**"
     )
 
     if not gemini_key:
@@ -2114,19 +2520,13 @@ def show_ai_chip_dialog(
 
     msg_box = st.container(height=410)
     with msg_box:
-        if not st.session_state[msg_key]:
-            st.info(
-                "👋 本助理已鎖定為 **100% 資料庫確定性查表模式（temperature=0.0）**，外部新聞與基本面問題一律拒答「資料庫無此資料」。"
-                "可點「📊 今日總結」，或直接查詢：任一自選股明細、特定日期／分點逐日進出、完整回測與因子 IC、或近 60 日全市場 Top 10 榜單與後 5 日表現。"
-            )
-        else:
-            for msg in st.session_state[msg_key]:
-                with st.chat_message(msg["role"]):
-                    st.markdown(msg["content"])
-                    if msg.get("tools"):
-                        st.caption("🛠️ Python 查表：" + " → ".join(f"`{t}`" for t in msg["tools"]))
+        for msg in st.session_state[msg_key]:
+            with st.chat_message(msg["role"]):
+                st.markdown(msg["content"])
+                if msg.get("tools"):
+                    st.caption("🛠️ Python 查表：" + " → ".join(f"`{t}`" for t in msg["tools"]))
 
-    follow_q = st.chat_input("輸入問題（支援自選股跨檔篩選、任一日期/分點逐日流水、回測/因子IC、全市場Top10歷史）")
+    follow_q = st.chat_input("輸入問題（支援今日即時股價對照昨日籌碼、假設價量試算、分點流水、自選股篩選與 Top 10 歷史）")
     if follow_q:
         st.session_state[msg_key].append({"role": "user", "content": follow_q})
         with msg_box:
