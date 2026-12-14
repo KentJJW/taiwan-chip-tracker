@@ -640,7 +640,7 @@ section[data-testid="stSidebar"] [class*="st-key-sel_"] button strong span {
 
 
 # =====================================================================
-# AI 助理：金鑰讀取、個股與全資料庫上下文建構、Gemini API 呼叫
+# AI 助理：100% 封閉資料庫模式（基礎總覽 ＋ Python 確定性查表工具 ＋ temperature=0.0）
 # =====================================================================
 def get_gemini_api_key() -> str:
     key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -660,6 +660,909 @@ def _strip_html(text: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(s)).strip()
 
 
+def _safe_num(val, digits: int | None = None):
+    try:
+        v = float(val)
+        if pd.isna(v):
+            return None
+        if digits is None:
+            return int(round(v))
+        return round(v, digits)
+    except Exception:
+        return None
+
+
+def _resolve_saved_stock_id(query: str | None, default_stock: str, saved_list: list) -> str | None:
+    """依代號或股名比對已存自選股；空白時回傳目前檢視個股，查無則回傳 None"""
+    q = str(query or "").strip()
+    if not q:
+        return default_stock if default_stock in saved_list else (default_stock or None)
+    q_up = q.upper()
+    if q_up in saved_list:
+        return q_up
+    # 精確或前綴比對代號／名稱
+    for sid in saved_list:
+        mo = _load_stock_meta(sid)
+        nm = str(mo.get("stock_name", "")).strip() if isinstance(mo, dict) else ""
+        if q_up == sid.upper() or (nm and q == nm) or q == f"{sid} {nm}".strip():
+            return sid
+    for sid in saved_list:
+        mo = _load_stock_meta(sid)
+        nm = str(mo.get("stock_name", "")).strip() if isinstance(mo, dict) else ""
+        if (nm and q in nm) or (q_up in sid.upper()):
+            return sid
+    return None
+
+
+def _build_ai_tool_declarations() -> list[dict]:
+    """宣告 6 個 100% 讀取本地資料庫之 Python 確定性查表工具（Gemini Function Calling）"""
+    return [
+        {
+            "name": "query_stock_daily_history",
+            "description": (
+                "查詢任一已存自選股（預設為目前檢視個股）的歷史逐日價量、籌碼總分、各子因子拆解"
+                "（中線趨勢/合力/10&20集中/集保、短線動能/5日廣度/資借、隔日沖濾網）、融資與借券餘額。"
+                "凡問到特定日期、超過近 15 日歷史、分數區間篩選或某日為何加減分，必須呼叫此工具。"
+            ),
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "stock_id": {"type": "STRING", "description": "股票代號或名稱（例如 6488、華通）；留空預設為目前檢視個股"},
+                    "start_date": {"type": "STRING", "description": "起始日期 YYYY-MM-DD（選填）"},
+                    "end_date": {"type": "STRING", "description": "結束日期 YYYY-MM-DD（選填）"},
+                    "last_n_days": {"type": "INTEGER", "description": "未指定日期區間時取最近 N 個交易日（預設 20，最多 60）"},
+                    "min_score": {"type": "INTEGER", "description": "篩選籌碼總分 >= 此值（選填）"},
+                    "max_score": {"type": "INTEGER", "description": "篩選籌碼總分 <= 此值（選填）"},
+                    "only_signal_days": {"type": "BOOLEAN", "description": "是否僅顯示回測觸發／執行訊號日（僅適用目前檢視個股）"},
+                },
+            },
+        },
+        {
+            "name": "query_stock_brokers",
+            "description": (
+                "查詢任一已存自選股（預設目前個股）的完整追蹤池券商分點與投信買賣超明細、全市場單日前 5 大紀錄。"
+                "可查任意分點名稱（含逐日買賣超流水）或指定區間前 N 大買賣超分點。"
+            ),
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "stock_id": {"type": "STRING", "description": "股票代號或名稱；留空預設為目前檢視個股"},
+                    "broker_keyword": {"type": "STRING", "description": "欲查詢的分點關鍵字（例如 瑞銀、高盛、凱基-台北、投信）；留空回傳區間前 N 大買賣超"},
+                    "start_date": {"type": "STRING", "description": "起始日期 YYYY-MM-DD（選填）"},
+                    "end_date": {"type": "STRING", "description": "結束日期 YYYY-MM-DD（選填）"},
+                    "lookback_days": {"type": "INTEGER", "description": "未指定日期區間時統計最近 N 個交易日（預設 60）"},
+                    "include_daily": {"type": "BOOLEAN", "description": "查特定分點時是否附上逐日買賣超序列（最多 30 日，預設 true）"},
+                    "top_n": {"type": "INTEGER", "description": "未指定分點時回傳買超／賣超各前幾名（預設 10，最多 25）"},
+                },
+            },
+        },
+        {
+            "name": "query_stock_full_detail",
+            "description": (
+                "查詢資料庫中任一已存自選股的完整最新籌碼診斷（含分數拆解、近3日分數變化、三大主力、全體波段合力、"
+                "投信、主力廣度、融資、借券、完整集保週序列、集中度、贏家分點與波段策略狀態）。"
+                "詢問非當前頁面的其他自選股細節時必須呼叫此工具。"
+            ),
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "stock_id": {"type": "STRING", "description": "欲查詢的股票代號或名稱（例如 2313、華通）"},
+                },
+                "required": ["stock_id"],
+            },
+        },
+        {
+            "name": "query_watchlist_screen",
+            "description": (
+                "以 Python 確定性篩選、排序與統計「全部已存自選股資料庫」。"
+                "凡需要跨自選股排名（例如最高分前幾名、集中度最高、投信連買、集保大戶增減、波段持多／明日訊號清單）必須呼叫此工具。"
+            ),
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "min_score": {"type": "INTEGER", "description": "篩選最新籌碼分數 >= 此值（選填）"},
+                    "max_score": {"type": "INTEGER", "description": "篩選最新籌碼分數 <= 此值（選填）"},
+                    "swing_filter": {"type": "STRING", "description": "波段狀態篩選：all（全部）、holding_long（持多）、empty（空手）、pending_signal（明日開盤訊號）"},
+                    "sort_by": {"type": "STRING", "description": "排序欄位：score（分數）、conc_5d、conc_20d、wave_20d_ctrl、trust_streak、tdcc_1w"},
+                    "ascending": {"type": "BOOLEAN", "description": "是否由小到大排序（預設 false 由大到小）"},
+                    "limit": {"type": "INTEGER", "description": "最多回傳幾檔（預設 30）"},
+                },
+            },
+        },
+        {
+            "name": "query_market_top10_history",
+            "description": (
+                "查詢本地全市場掃描資料庫（database/market_top10.json，最多近 60 個交易日）與概念股標籤："
+                "含「起漲轉折 Top 10 (breakout_top10)」與「強勢鎖碼 Top 10 (top10)」、上榜頻率、族群概念熱點、隔日沖佔比及後 5 日最高收盤績效。"
+                "凡問到全市場 Top 10、起漲榜、強勢榜、概念股族群聚焦、或某股是否上過 Top 10，必須呼叫此工具。"
+            ),
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "board": {"type": "STRING", "description": "榜單別：both（雙榜）、breakout（起漲轉折 Top 10）、strong（強勢鎖碼 Top 10）"},
+                    "date": {"type": "STRING", "description": "查詢單一指定日期 YYYY-MM-DD（選填；留空時依 last_n_days 查詢）"},
+                    "start_date": {"type": "STRING", "description": "區間起始日期 YYYY-MM-DD（選填）"},
+                    "end_date": {"type": "STRING", "description": "區間結束日期 YYYY-MM-DD（選填）"},
+                    "stock_query": {"type": "STRING", "description": "搜尋特定股票代號或名稱的上榜歷史紀錄（選填）"},
+                    "concept_keyword": {"type": "STRING", "description": "搜尋特定概念股關鍵字，例如 CPO、PCB、矽光子、AI（選填）"},
+                    "last_n_days": {"type": "INTEGER", "description": "回看最近 N 個已掃描交易日（預設 5，查歷史統計最多 60）"},
+                    "include_post5_stats": {"type": "BOOLEAN", "description": "是否統計區間內上榜個股的後 5 日最高收盤報酬率與勝率（預設 false）"},
+                },
+            },
+        },
+        {
+            "name": "query_current_stock_backtest_and_factors",
+            "description": (
+                "查詢目前檢視個股的完整 100% 籌碼波段模擬回測（含全部逐筆交易明細、門檻敏感度對照）、"
+                "各分數區間後 5/10/20 日報酬分布，以及各子因子 Spearman Rank IC 有效性診斷。"
+            ),
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "strategy_key": {"type": "STRING", "description": "檢視逐筆明細之策略鍵：long_pure（預設 C3 純做多）、both_pure（多空雙向）、short_pure（純放空）"},
+                },
+            },
+        },
+    ]
+
+
+def _execute_ai_db_tool(
+    tool_name: str,
+    args: dict,
+    env: dict,
+) -> dict:
+    """執行本地 Python 確定性查表工具，100% 依據本地資料庫回傳精確 JSON"""
+    args = args if isinstance(args, dict) else {}
+    target_stock = str(env.get("target_stock") or "")
+    valid_anchor_date = str(env.get("valid_anchor_date") or "")
+    saved_list = list(env.get("saved_list") or [])
+
+    try:
+        # -------------------------------------------------------------
+        # Tool 1: query_stock_daily_history
+        # -------------------------------------------------------------
+        if tool_name == "query_stock_daily_history":
+            req_raw = str(args.get("stock_id") or "").strip()
+            sid = _resolve_saved_stock_id(req_raw, target_stock, saved_list)
+            if not sid:
+                return {"found": False, "message": f"自選股資料庫無此標的：{req_raw}"}
+
+            is_cur = (sid == target_stock)
+            if is_cur and env.get("df_price_snap") is not None:
+                df_p = env["df_price_snap"].copy()
+                df_c = env["df_chips_snap"].copy()
+                df_a = env["df_aux_snap"].copy() if env.get("df_aux_snap") is not None else None
+                df_h = env["df_health"].copy() if env.get("df_health") is not None else None
+                sim_cur = env.get("sim_res")
+                cutoff_dt = valid_anchor_date
+            else:
+                ck = _get_stock_cache_key(sid)
+                df_p_r, df_c_r, df_a_r, mo = _load_stock_data_cached(sid, ck)
+                df_p = df_p_r.sort_values("date").reset_index(drop=True).copy()
+                df_c = df_c_r.sort_values("date").reset_index(drop=True).copy()
+                df_a = df_a_r.sort_values("date").reset_index(drop=True).copy() if (df_a_r is not None and not df_a_r.empty) else None
+                tdcc_h = mo.get("tdcc_history", []) if isinstance(mo, dict) else []
+                iss_l = float(mo.get("issued_lots", 0.0) or 0.0) if isinstance(mo, dict) else 0.0
+                df_h = _compute_daily_health_cached(sid, ck, df_p, df_c, df_a, tdcc_h, iss_l, SCORE_MODEL_VERSION)
+                sim_cur = None
+                cutoff_dt = str(df_p["date"].max()) if not df_p.empty else ""
+
+            if df_p.empty:
+                return {"found": False, "message": f"{sid} 無歷史價量資料"}
+
+            df_m = df_p[["date", "open", "high", "low", "close", "volume"]].drop_duplicates(subset=["date"], keep="last").copy()
+            df_m["date"] = df_m["date"].astype(str)
+            if cutoff_dt:
+                df_m = df_m[df_m["date"] <= cutoff_dt].reset_index(drop=True)
+            df_m["close_num"] = pd.to_numeric(df_m["close"], errors="coerce")
+            df_m["pct_1d"] = df_m["close_num"].pct_change() * 100.0
+
+            if df_h is not None and not df_h.empty:
+                df_h_c = df_h.drop_duplicates(subset=["date"], keep="last").copy()
+                df_h_c["date"] = df_h_c["date"].astype(str)
+                df_m = df_m.merge(df_h_c, on="date", how="left")
+            if df_a is not None and not df_a.empty:
+                extra_a = [c for c in ["date", "conc_10d", "margin_bal", "sbl_bal", "conc_5d", "conc_20d"] if c in df_a.columns and (c == "date" or c not in df_m.columns)]
+                if len(extra_a) > 1:
+                    df_a_c = df_a[extra_a].drop_duplicates(subset=["date"], keep="last").copy()
+                    df_a_c["date"] = df_a_c["date"].astype(str)
+                    df_m = df_m.merge(df_a_c, on="date", how="left")
+
+            if is_cur and sim_cur is not None and df_h is not None and not df_h.empty:
+                df_sig = _build_factor_diag_df(df_p, df_h, sim_cur)
+                if not df_sig.empty and "signal_tag" in df_sig.columns:
+                    df_m = df_m.merge(df_sig[["date", "signal_tag"]].drop_duplicates(subset=["date"], keep="last"), on="date", how="left")
+
+            if "投信" in df_c.columns:
+                df_tr = df_c[["date", "投信"]].drop_duplicates(subset=["date"], keep="last").copy()
+                df_tr["date"] = df_tr["date"].astype(str)
+                df_tr = df_tr.rename(columns={"投信": "trust_net"})
+                df_m = df_m.merge(df_tr, on="date", how="left")
+
+            s_dt = str(args.get("start_date") or "").strip()
+            e_dt = str(args.get("end_date") or "").strip()
+            if s_dt:
+                df_m = df_m[df_m["date"] >= s_dt]
+            if e_dt:
+                df_m = df_m[df_m["date"] <= e_dt]
+            if args.get("min_score") is not None and "health_score" in df_m.columns:
+                df_m = df_m[pd.to_numeric(df_m["health_score"], errors="coerce") >= float(args["min_score"])]
+            if args.get("max_score") is not None and "health_score" in df_m.columns:
+                df_m = df_m[pd.to_numeric(df_m["health_score"], errors="coerce") <= float(args["max_score"])]
+            if bool(args.get("only_signal_days")) and "signal_tag" in df_m.columns:
+                df_m = df_m[df_m["signal_tag"].fillna("").astype(str) != ""]
+
+            total_matched = len(df_m)
+            if total_matched == 0:
+                return {"found": False, "stock": get_stock_display_label(sid), "message": "指定篩選條件下資料庫無符合交易日"}
+
+            last_n = int(args.get("last_n_days") or 20)
+            last_n = max(1, min(60, last_n))
+            if not s_dt and not e_dt and args.get("min_score") is None and args.get("max_score") is None and not args.get("only_signal_days"):
+                df_show = df_m.tail(last_n)
+            else:
+                df_show = df_m.tail(60)
+
+            sc_valid = pd.to_numeric(df_m["health_score"], errors="coerce").dropna() if "health_score" in df_m.columns else pd.Series(dtype=float)
+            rows_out = []
+            for _, r in df_show.iterrows():
+                item = {
+                    "date": str(r["date"]),
+                    "close": _safe_num(r.get("close"), 2),
+                    "pct_1d": _safe_num(r.get("pct_1d"), 2),
+                    "volume": _safe_num(r.get("volume")),
+                    "score": _safe_num(r.get("health_score")),
+                    "trend": _safe_num(r.get("trend_score")),
+                    "trend_wave": _safe_num(r.get("trend_wave")),
+                    "trend_conc": _safe_num(r.get("trend_conc")),
+                    "trend_tdcc": _safe_num(r.get("trend_tdcc")),
+                    "momentum": _safe_num(r.get("momentum_score")),
+                    "mom_cb": _safe_num(r.get("mom_conc_breadth")),
+                    "mom_cs": _safe_num(r.get("mom_credit_sbl")),
+                    "day_trade": _safe_num(r.get("day_trade")),
+                    "breadth_5d": _safe_num(r.get("breadth_5d"), 1),
+                    "wave_20d_ctrl": _safe_num(r.get("wave_20d_ctrl"), 2),
+                    "conc_5d": _safe_num(r.get("conc_5d"), 2),
+                    "conc_20d": _safe_num(r.get("conc_20d"), 2),
+                    "margin_bal": _safe_num(r.get("margin_bal")),
+                    "sbl_bal": _safe_num(r.get("sbl_bal")),
+                    "trust_net": _safe_num(r.get("trust_net")),
+                    "sub_type": str(r.get("sub_type", "") or ""),
+                }
+                if "signal_tag" in r and str(r.get("signal_tag") or "").strip():
+                    item["signal_tag"] = str(r["signal_tag"])
+                rows_out.append(item)
+
+            return {
+                "found": True,
+                "stock": get_stock_display_label(sid),
+                "cutoff_date": cutoff_dt,
+                "total_matched_days": total_matched,
+                "returned_days": len(rows_out),
+                "score_summary": {
+                    "valid_days": int(len(sc_valid)),
+                    "min": _safe_num(sc_valid.min()) if len(sc_valid) else None,
+                    "max": _safe_num(sc_valid.max()) if len(sc_valid) else None,
+                    "avg": _safe_num(sc_valid.mean(), 1) if len(sc_valid) else None,
+                },
+                "rows": rows_out,
+            }
+
+        # -------------------------------------------------------------
+        # Tool 2: query_stock_brokers
+        # -------------------------------------------------------------
+        if tool_name == "query_stock_brokers":
+            req_raw = str(args.get("stock_id") or "").strip()
+            sid = _resolve_saved_stock_id(req_raw, target_stock, saved_list)
+            if not sid:
+                return {"found": False, "message": f"自選股資料庫無此標的：{req_raw}"}
+
+            is_cur = (sid == target_stock)
+            if is_cur and env.get("df_chips_snap") is not None:
+                df_c = env["df_chips_snap"].copy()
+                mo = env.get("meta_saved") or {}
+                b_tags = (env.get("analysis") or {}).get("broker_tags") or {}
+                cutoff_dt = valid_anchor_date
+            else:
+                ck = _get_stock_cache_key(sid)
+                df_p_r, df_c_r, _, mo = _load_stock_data_cached(sid, ck)
+                df_c = df_c_r.sort_values("date").reset_index(drop=True).copy()
+                b_tags = (mo.get("broker_tags") or {}) if isinstance(mo, dict) else {}
+                cutoff_dt = str(df_p_r["date"].max()) if (df_p_r is not None and not df_p_r.empty) else ""
+
+            if df_c.empty:
+                return {"found": False, "stock": get_stock_display_label(sid), "message": "無分點資料庫紀錄"}
+
+            df_c["date"] = df_c["date"].astype(str)
+            if cutoff_dt:
+                df_c = df_c[df_c["date"] <= cutoff_dt].reset_index(drop=True)
+
+            s_dt = str(args.get("start_date") or "").strip()
+            e_dt = str(args.get("end_date") or "").strip()
+            lb = max(1, min(260, int(args.get("lookback_days") or 60)))
+            if s_dt or e_dt:
+                df_win = df_c.copy()
+                if s_dt:
+                    df_win = df_win[df_win["date"] >= s_dt]
+                if e_dt:
+                    df_win = df_win[df_win["date"] <= e_dt]
+                win_desc = f"{s_dt or df_c['date'].iloc[0]} ~ {e_dt or df_c['date'].iloc[-1]}"
+            else:
+                df_win = df_c.tail(lb)
+                win_desc = f"近 {len(df_win)} 個交易日（{df_win['date'].iloc[0]} ~ {df_win['date'].iloc[-1]}）" if not df_win.empty else ""
+
+            all_b_cols = [c for c in df_c.columns if c != "date"]
+            kw = str(args.get("broker_keyword") or "").strip()
+
+            def _b_tag_str(name: str) -> str:
+                ts = list(b_tags.get(name, []) or [])
+                if name in DAY_TRADE_BROKERS and not any("隔日沖" in x for x in ts):
+                    ts.append("⚡隔日沖")
+                return "/".join(ts) if ts else ("投信獨立欄位" if name == "投信" else "一般波段")
+
+            if kw:
+                matched_cols = [c for c in all_b_cols if kw in c]
+                # 同步檢查全市場單日前 5 大是否有出現此分點
+                mkt_hits = []
+                dm = mo.get("daily_market_top5") if isinstance(mo, dict) else {}
+                if isinstance(dm, dict):
+                    for d_k in sorted(dm.keys()):
+                        if cutoff_dt and d_k > cutoff_dt:
+                            continue
+                        if s_dt and d_k < s_dt:
+                            continue
+                        if e_dt and d_k > e_dt:
+                            continue
+                        snap_m = dm[d_k] or {}
+                        for side_k, side_lbl in (("buyers", "買超前5"), ("sellers", "賣超前5")):
+                            for bk, bv in (snap_m.get(side_k) or {}).items():
+                                if kw in bk:
+                                    mkt_hits.append({"date": d_k, "broker": bk, "side": side_lbl, "net": _safe_num(bv)})
+
+                if not matched_cols and not mkt_hits:
+                    return {
+                        "found": False,
+                        "stock": get_stock_display_label(sid),
+                        "tracked_broker_count": len([c for c in all_b_cols if c != "投信"]),
+                        "message": f"追蹤池與全市場單日前 5 大紀錄中均查無包含「{kw}」的分點",
+                    }
+
+                inc_daily = True if args.get("include_daily") is None else bool(args.get("include_daily"))
+                brokers_res = []
+                for col_b in matched_cols[:8]:
+                    s_all = pd.to_numeric(df_c[col_b], errors="coerce").fillna(0.0)
+                    s_win = pd.to_numeric(df_win[col_b], errors="coerce").fillna(0.0) if not df_win.empty else pd.Series(dtype=float)
+                    # 計算連買賣天數
+                    vals_arr = s_all.to_numpy(dtype=float)
+                    streak = 0
+                    if len(vals_arr) > 0 and abs(vals_arr[-1]) > 0:
+                        sign_last = 1 if vals_arr[-1] > 0 else -1
+                        for v_i in reversed(vals_arr):
+                            if (v_i > 0 and sign_last > 0) or (v_i < 0 and sign_last < 0):
+                                streak += sign_last
+                            else:
+                                break
+                    b_obj = {
+                        "broker": col_b,
+                        "tag": _b_tag_str(col_b),
+                        "window_net": int(round(s_win.sum())) if len(s_win) else 0,
+                        "d1": int(round(s_all.tail(1).sum())),
+                        "d5": int(round(s_all.tail(5).sum())),
+                        "d10": int(round(s_all.tail(10).sum())),
+                        "d20": int(round(s_all.tail(20).sum())),
+                        "d60": int(round(s_all.tail(60).sum())),
+                        "ytd": int(round(s_all.sum())),
+                        "streak_days": streak,
+                    }
+                    if inc_daily and not df_win.empty:
+                        sub_d = df_win[["date", col_b]].tail(30)
+                        b_obj["daily_series"] = [
+                            {"date": str(r_d["date"]), "net": int(round(float(pd.to_numeric(r_d[col_b], errors="coerce") or 0.0)))}
+                            for _, r_d in sub_d.iterrows()
+                        ]
+                    brokers_res.append(b_obj)
+
+                return {
+                    "found": True,
+                    "stock": get_stock_display_label(sid),
+                    "window": win_desc,
+                    "matched_tracked_brokers": brokers_res,
+                    "market_top5_hits": mkt_hits[-20:],
+                }
+
+            # 未指定分點：回傳全追蹤池區間買賣超排行 ＋ 全市場單日前 5 大
+            pure_cols = [c for c in all_b_cols if c != "投信"]
+            top_n = max(1, min(25, int(args.get("top_n") or 10)))
+            sums = df_win[pure_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0).sum() if (pure_cols and not df_win.empty) else pd.Series(dtype=float)
+            top_buy = [
+                {"broker": k, "tag": _b_tag_str(k), "net": int(round(v))}
+                for k, v in sums[sums > 0].sort_values(ascending=False).head(top_n).items()
+            ]
+            top_sell = [
+                {"broker": k, "tag": _b_tag_str(k), "net": int(round(v))}
+                for k, v in sums[sums < 0].sort_values(ascending=True).head(top_n).items()
+            ]
+            mkt_snaps = []
+            dm = mo.get("daily_market_top5") if isinstance(mo, dict) else {}
+            if isinstance(dm, dict):
+                cand_d = [d_k for d_k in sorted(dm.keys()) if (not cutoff_dt or d_k <= cutoff_dt) and (not s_dt or d_k >= s_dt) and (not e_dt or d_k <= e_dt)]
+                for d_k in cand_d[-10:]:
+                    mkt_snaps.append({"date": d_k, "buyers": dm[d_k].get("buyers") or {}, "sellers": dm[d_k].get("sellers") or {}})
+
+            return {
+                "found": True,
+                "stock": get_stock_display_label(sid),
+                "tracked_broker_count": len(pure_cols),
+                "window": win_desc,
+                "top_buyers": top_buy,
+                "top_sellers": top_sell,
+                "daily_market_top5": mkt_snaps,
+            }
+
+        # -------------------------------------------------------------
+        # Tool 3: query_stock_full_detail
+        # -------------------------------------------------------------
+        if tool_name == "query_stock_full_detail":
+            req_raw = str(args.get("stock_id") or "").strip()
+            sid = _resolve_saved_stock_id(req_raw, target_stock, saved_list)
+            if not sid:
+                return {"found": False, "in_watchlist": False, "message": f"自選股資料庫無此標的：{req_raw}（若要查全市場 Top 10 榜單請改用 query_market_top10_history）"}
+
+            ck = _get_stock_cache_key(sid)
+            df_p_r, df_c_r, df_a_r, mo = _load_stock_data_cached(sid, ck)
+            df_p = df_p_r.sort_values("date").reset_index(drop=True)
+            df_c = df_c_r.sort_values("date").reset_index(drop=True)
+            df_a = df_a_r.sort_values("date").reset_index(drop=True) if (df_a_r is not None and not df_a_r.empty) else None
+            if sid == target_stock and valid_anchor_date:
+                df_p = df_p[df_p["date"].astype(str) <= valid_anchor_date].reset_index(drop=True)
+                df_c = df_c[df_c["date"].astype(str) <= valid_anchor_date].reset_index(drop=True)
+                if df_a is not None:
+                    df_a = df_a[df_a["date"].astype(str) <= valid_anchor_date].reset_index(drop=True)
+
+            if df_p.empty:
+                return {"found": False, "message": f"{sid} 無有效價量資料"}
+
+            a_dt = str(df_p["date"].iloc[-1])
+            tdcc_h = mo.get("tdcc_history", []) if isinstance(mo, dict) else []
+            iss_l = float(mo.get("issued_lots", 0.0) or 0.0) if isinstance(mo, dict) else 0.0
+            res_a = analyze_main_force(
+                df_p.tail(1),
+                df_c.tail(1),
+                a_dt,
+                df_chips_full=df_c,
+                df_price_full=df_p,
+                concentrations={},
+                df_aux_full=df_a,
+                tdcc_history=tdcc_h,
+                issued_lots=iss_l,
+            )
+            sc_a = res_a.get("scenario") or {}
+            t3_txt, t3_tip = get_stock_sidebar_3d_trend(sid)
+            sw_a = get_stock_sidebar_swing(sid)
+            close_v = _safe_num(df_p["close"].iloc[-1], 2)
+            pct_1d = None
+            if len(df_p) >= 2:
+                prev_cl = float(df_p["close"].iloc[-2])
+                if prev_cl > 0:
+                    pct_1d = round((float(df_p["close"].iloc[-1]) - prev_cl) / prev_cl * 100.0, 2)
+
+            return {
+                "found": True,
+                "stock": get_stock_display_label(sid),
+                "anchor_date": a_dt,
+                "close": close_v,
+                "pct_1d": pct_1d,
+                "is_complete": bool((res_a.get("completeness") or {}).get("is_complete", True)),
+                "missing_items": (res_a.get("completeness") or {}).get("missing_items") or [],
+                "score": _safe_num(sc_a.get("conviction_score")) if not sc_a.get("is_incomplete") else None,
+                "trend_3d": t3_tip or t3_txt,
+                "scenario_title": sc_a.get("title", ""),
+                "scenario_desc": _strip_html(sc_a.get("desc", "")),
+                "scenario_action": _strip_html(sc_a.get("action", "")),
+                "score_breakdown": sc_a.get("score_breakdown") or {},
+                "badges": [b.get("label", "") for b in (sc_a.get("badges") or [])],
+                "swing_status": {"label": sw_a.get("badge_label"), "next_signal": sw_a.get("next_signal")},
+                "top3_main_forces": {
+                    "names": res_a.get("top3_names") or [],
+                    "cost_60d": _safe_num(res_a.get("top3_cost"), 2),
+                    "pnl_pct": _safe_num(res_a.get("top3_pnl_pct"), 2),
+                    "ctrl_5d_pct": _safe_num(res_a.get("top3_5d_ctrl_pct"), 2),
+                    "rows": [
+                        {
+                            "name": r["name"],
+                            "d1": r["d1"],
+                            "d10": r["d10"],
+                            "d20": r["d20"],
+                            "net_60d": r["net_60d"],
+                            "ytd": r["ytd"],
+                            "streak": r["streak"],
+                        }
+                        for r in (res_a.get("top3_rows") or [])
+                    ],
+                },
+                "wave_agg_info": {
+                    k: (res_a.get("wave_agg_info") or {}).get(k)
+                    for k in ("broker_count", "net_1d", "net_5d", "net_20d", "net_60d", "ctrl_20d_pct", "ctrl_20d_z", "ctrl_60d_pct", "cost_20d", "pnl_20d_pct", "cum_above_ma20")
+                } if isinstance(res_a.get("wave_agg_info"), dict) else None,
+                "trust_info": {
+                    k: (res_a.get("trust_info") or {}).get(k)
+                    for k in ("date", "streak", "d1", "d5", "d20", "ytd", "ctrl_pct", "cost", "pnl_pct")
+                } if isinstance(res_a.get("trust_info"), dict) else None,
+                "breadth_info": res_a.get("breadth_info"),
+                "margin_info": res_a.get("margin_info"),
+                "sbl_info": res_a.get("sbl_info"),
+                "tdcc_info": res_a.get("tdcc_info"),
+                "tdcc_history": [h for h in tdcc_h if str(h.get("date", "")) <= a_dt][-12:] if isinstance(tdcc_h, list) else [],
+                "concentrations": res_a.get("concentrations"),
+                "winner_brokers": res_a.get("winner_brokers") or [],
+                "recent_10d_rising": res_a.get("recent_10d_rising") or {},
+            }
+
+        # -------------------------------------------------------------
+        # Tool 4: query_watchlist_screen
+        # -------------------------------------------------------------
+        if tool_name == "query_watchlist_screen":
+            if not saved_list:
+                return {"found": False, "message": "目前自選股資料庫為空"}
+
+            items = []
+            holding_cnt, pending_cnt, bull65_cnt, bear30_cnt = 0, 0, 0, 0
+            for sid in saved_list:
+                mo = _load_stock_meta(sid)
+                if not mo:
+                    continue
+                s_name = str(mo.get("stock_name", "")).strip()
+                sc_str, sub_t = get_stock_sidebar_score_info(sid)
+                sc_num = None
+                m_sc = re.search(r"(-?\d+)", str(sc_str))
+                if m_sc and not str(sc_str).startswith("前日:"):
+                    sc_num = int(m_sc.group(1))
+                elif m_sc and str(sc_str).startswith("前日:"):
+                    sc_num = int(m_sc.group(1))
+
+                sw_o = get_stock_sidebar_swing(sid)
+                sw_lbl = str(sw_o.get("badge_label", "") or "")
+                sw_pend = bool(sw_o.get("has_pending", False))
+                sw_pos = int(sw_o.get("pos", 0) or 0)
+                if sw_pos == 1 or "持多" in sw_lbl:
+                    holding_cnt += 1
+                if sw_pend:
+                    pending_cnt += 1
+                if sc_num is not None and sc_num >= 65:
+                    bull65_cnt += 1
+                if sc_num is not None and sc_num <= 30:
+                    bear30_cnt += 1
+
+                t3_txt, _ = get_stock_sidebar_3d_trend(sid)
+                c_o = mo.get("concentrations") or {}
+                w_o = mo.get("wave_agg_info") or {}
+                t_o = mo.get("trust_info") or {}
+                td_o = mo.get("tdcc_info") or {}
+                comp_o = mo.get("completeness") or {}
+
+                items.append({
+                    "code": sid,
+                    "name": s_name,
+                    "anchor_date": comp_o.get("anchor_date") or str(mo.get("last_updated", ""))[:10],
+                    "score": sc_num,
+                    "score_display": sc_str,
+                    "trend_3d": t3_txt,
+                    "sub_type": sub_t,
+                    "swing_label": sw_lbl,
+                    "swing_pos": sw_pos,
+                    "has_pending_signal": sw_pend,
+                    "next_signal": sw_o.get("next_signal", ""),
+                    "conc_5d": _safe_num((c_o.get("d5") or {}).get("pct"), 2),
+                    "conc_20d": _safe_num((c_o.get("d20") or {}).get("pct"), 2),
+                    "wave_20d_ctrl": _safe_num(w_o.get("ctrl_20d_pct"), 2),
+                    "trust_streak": _safe_num(t_o.get("streak")) if t_o else None,
+                    "tdcc_1w": _safe_num(td_o.get("whale_1000_chg_1w"), 2) if td_o else None,
+                })
+
+            filtered = list(items)
+            if args.get("min_score") is not None:
+                ms_v = float(args["min_score"])
+                filtered = [x for x in filtered if x["score"] is not None and x["score"] >= ms_v]
+            if args.get("max_score") is not None:
+                mx_v = float(args["max_score"])
+                filtered = [x for x in filtered if x["score"] is not None and x["score"] <= mx_v]
+
+            sf = str(args.get("swing_filter") or "all").strip().lower()
+            if sf == "holding_long":
+                filtered = [x for x in filtered if x["swing_pos"] == 1 or "持多" in x["swing_label"]]
+            elif sf == "empty":
+                filtered = [x for x in filtered if x["swing_pos"] == 0 and "空手" in x["swing_label"]]
+            elif sf == "pending_signal":
+                filtered = [x for x in filtered if x["has_pending_signal"]]
+
+            sort_key = str(args.get("sort_by") or "score").strip()
+            valid_sort_keys = {"score", "conc_5d", "conc_20d", "wave_20d_ctrl", "trust_streak", "tdcc_1w"}
+            if sort_key not in valid_sort_keys:
+                sort_key = "score"
+            asc = bool(args.get("ascending", False))
+            filtered.sort(
+                key=lambda x: (x.get(sort_key) is None, (x.get(sort_key) or 0) if asc else -(x.get(sort_key) or 0))
+            )
+
+            lim = max(1, min(60, int(args.get("limit") or 30)))
+            return {
+                "found": True,
+                "watchlist_summary": {
+                    "total_stocks": len(items),
+                    "holding_long_count": holding_cnt,
+                    "pending_signal_count": pending_cnt,
+                    "score_ge_65_count": bull65_cnt,
+                    "score_le_30_count": bear30_cnt,
+                },
+                "matched_count": len(filtered),
+                "sort_by": sort_key,
+                "ascending": asc,
+                "stocks": filtered[:lim],
+            }
+
+        # -------------------------------------------------------------
+        # Tool 5: query_market_top10_history
+        # -------------------------------------------------------------
+        if tool_name == "query_market_top10_history":
+            store = load_market_top10()
+            history = store.get("history") or {}
+            if not history:
+                return {"found": False, "message": "本地全市場 Top 10 資料庫（market_top10.json）尚無掃描紀錄"}
+
+            all_dates = sorted(history.keys())
+            q_dt = str(args.get("date") or "").strip()
+            s_dt = str(args.get("start_date") or "").strip()
+            e_dt = str(args.get("end_date") or "").strip()
+            board = str(args.get("board") or "both").strip().lower()
+            stock_q = str(args.get("stock_query") or "").strip().upper()
+            concept_q = str(args.get("concept_keyword") or "").strip().upper()
+            inc_post5 = bool(args.get("include_post5_stats", False))
+
+            if q_dt:
+                sel_dates = [q_dt] if q_dt in history else []
+            elif s_dt or e_dt:
+                sel_dates = [d for d in all_dates if (not s_dt or d >= s_dt) and (not e_dt or d <= e_dt)]
+            elif stock_q or concept_q:
+                n_d = max(1, min(60, int(args.get("last_n_days") or 60)))
+                sel_dates = all_dates[-n_d:]
+            else:
+                n_d = max(1, min(60, int(args.get("last_n_days") or 5)))
+                sel_dates = all_dates[-n_d:]
+
+            if not sel_dates:
+                return {
+                    "found": False,
+                    "available_date_range": f"{all_dates[0]} ~ {all_dates[-1]}（共 {len(all_dates)} 日）",
+                    "message": f"查無符合日期條件的 Top 10 紀錄（查詢日期：{q_dt or (s_dt + '~' + e_dt)}）",
+                }
+
+            concept_cache = load_concept_cache()
+            board_keys = (
+                ["breakout_top10"] if board == "breakout"
+                else (["top10"] if board == "strong" else ["breakout_top10", "top10"])
+            )
+
+            def _pack_top10_item(it: dict, b_key: str, rank_no: int) -> dict:
+                code_i = str(it.get("code", "")).strip()
+                base_cl = float(it.get("close", 0.0) or 0.0)
+                p5_hc = it.get("post5_high_close")
+                p5_pct = round((float(p5_hc) - base_cl) / base_cl * 100.0, 2) if (p5_hc is not None and base_cl > 0) else None
+                c_tags = ((concept_cache.get(code_i) or {}).get("tags") or it.get("concepts") or [])[:3]
+                return {
+                    "board": "起漲轉折" if b_key == "breakout_top10" else "強勢鎖碼",
+                    "rank": rank_no,
+                    "code": code_i,
+                    "name": str(it.get("name", "")),
+                    "score": _safe_num(it.get("score")),
+                    "breakout_score": _safe_num(it.get("breakout_score")),
+                    "trend_score": _safe_num(it.get("trend_score")),
+                    "momentum_score": _safe_num(it.get("momentum_score")),
+                    "breadth_5d": _safe_num(it.get("breadth_5d"), 1),
+                    "conc_5d": _safe_num(it.get("conc_5d"), 2),
+                    "conc_20d": _safe_num(it.get("conc_20d"), 2),
+                    "wave_20d_ctrl": _safe_num(it.get("wave_20d_ctrl"), 2),
+                    "close": _safe_num(base_cl, 2),
+                    "pct_chg": _safe_num(it.get("pct_chg"), 2),
+                    "dt_vol_pct": _safe_num(it.get("dt_vol_pct"), 1),
+                    "concepts": c_tags,
+                    "breakout_tags": list(it.get("breakout_tags") or [])[:3],
+                    "post5_high_close": _safe_num(p5_hc, 2) if p5_hc is not None else None,
+                    "post5_high_close_pct": p5_pct,
+                    "post5_days": int(it.get("post5_days", 0) or 0),
+                    "post5_locked": bool(it.get("post5_locked", False)),
+                }
+
+            # 模式 A：查特定股票或特定概念股的上榜紀錄
+            if stock_q or concept_q:
+                hits = []
+                for d_k in reversed(sel_dates):
+                    rec_d = history[d_k] or {}
+                    for bk in board_keys:
+                        for rk, it in enumerate(rec_d.get(bk) or [], 1):
+                            packed = _pack_top10_item(it, bk, rk)
+                            ok_stk = (not stock_q) or (stock_q == packed["code"].upper()) or (stock_q in packed["name"].upper())
+                            ok_con = (not concept_q) or any(concept_q in str(t).upper() for t in packed["concepts"])
+                            if ok_stk and ok_con:
+                                packed["date"] = d_k
+                                hits.append(packed)
+                if not hits:
+                    return {
+                        "found": False,
+                        "date_range": f"{sel_dates[0]} ~ {sel_dates[-1]}（共 {len(sel_dates)} 日）",
+                        "message": f"在全市場 Top 10 資料庫查無符合條件（stock={stock_q or '不限'}, concept={concept_q or '不限'}）之上榜紀錄",
+                    }
+                p5_vals = [h["post5_high_close_pct"] for h in hits if h["post5_high_close_pct"] is not None]
+                return {
+                    "found": True,
+                    "date_range": f"{sel_dates[0]} ~ {sel_dates[-1]}（共 {len(sel_dates)} 日）",
+                    "total_hits": len(hits),
+                    "post5_avg_high_close_pct": round(sum(p5_vals) / len(p5_vals), 2) if p5_vals else None,
+                    "hits": hits[:40],
+                }
+
+            # 模式 B：單日完整榜單 或 多日榜單＋統計
+            freq_map: dict[str, dict] = {}
+            concept_freq: dict[str, int] = {}
+            post5_records: list[dict] = []
+            days_out = []
+
+            for d_k in reversed(sel_dates):
+                rec_d = history[d_k] or {}
+                day_entry: dict = {
+                    "date": d_k,
+                    "scan_time": rec_d.get("scan_time", ""),
+                    "evaluated_count": rec_d.get("evaluated_count", 0),
+                }
+                for bk in board_keys:
+                    packed_list = [_pack_top10_item(it, bk, rk) for rk, it in enumerate(rec_d.get(bk) or [], 1)]
+                    if len(sel_dates) <= 5:
+                        day_entry[bk] = packed_list
+                    for pk in packed_list:
+                        fm = freq_map.setdefault(
+                            pk["code"],
+                            {"code": pk["code"], "name": pk["name"], "concepts": pk["concepts"], "breakout_hits": 0, "strong_hits": 0, "dates": []},
+                        )
+                        if bk == "breakout_top10":
+                            fm["breakout_hits"] += 1
+                        else:
+                            fm["strong_hits"] += 1
+                        if d_k not in fm["dates"]:
+                            fm["dates"].append(d_k)
+                        for ct in pk["concepts"]:
+                            concept_freq[ct] = concept_freq.get(ct, 0) + 1
+                        if inc_post5 and pk["post5_high_close_pct"] is not None:
+                            post5_records.append({
+                                "date": d_k,
+                                "board": pk["board"],
+                                "code": pk["code"],
+                                "name": pk["name"],
+                                "post5_high_close_pct": pk["post5_high_close_pct"],
+                                "post5_locked": pk["post5_locked"],
+                            })
+                if len(sel_dates) <= 5:
+                    days_out.append(day_entry)
+
+            top_freq = sorted(
+                freq_map.values(),
+                key=lambda x: (x["breakout_hits"] + x["strong_hits"], x["breakout_hits"]),
+                reverse=True,
+            )[:15]
+            top_concepts = sorted(concept_freq.items(), key=lambda x: -x[1])[:12]
+
+            res_obj: dict = {
+                "found": True,
+                "available_date_range": f"{all_dates[0]} ~ {all_dates[-1]}（資料庫共 {len(all_dates)} 日）",
+                "queried_date_range": f"{sel_dates[0]} ~ {sel_dates[-1]}（共 {len(sel_dates)} 日）",
+                "top_frequent_stocks": top_freq,
+                "top_concepts": [{"concept": k, "appearances": v} for k, v in top_concepts],
+            }
+            if days_out:
+                res_obj["daily_boards"] = days_out
+            if inc_post5:
+                vals_all = [r["post5_high_close_pct"] for r in post5_records]
+                vals_lk = [r["post5_high_close_pct"] for r in post5_records if r["post5_locked"]]
+                res_obj["post5_stats"] = {
+                    "samples_total": len(vals_all),
+                    "avg_high_close_pct": round(sum(vals_all) / len(vals_all), 2) if vals_all else None,
+                    "positive_rate_pct": round(sum(1 for v in vals_all if v > 0) / len(vals_all) * 100.0, 1) if vals_all else None,
+                    "locked_5d_samples": len(vals_lk),
+                    "locked_5d_avg_pct": round(sum(vals_lk) / len(vals_lk), 2) if vals_lk else None,
+                    "top5_performers": sorted(post5_records, key=lambda x: -x["post5_high_close_pct"])[:5],
+                    "worst5_performers": sorted(post5_records, key=lambda x: x["post5_high_close_pct"])[:5],
+                }
+            return res_obj
+
+        # -------------------------------------------------------------
+        # Tool 6: query_current_stock_backtest_and_factors
+        # -------------------------------------------------------------
+        if tool_name == "query_current_stock_backtest_and_factors":
+            sim_cur = env.get("sim_res")
+            df_p = env.get("df_price_snap")
+            df_h = env.get("df_health")
+            if not isinstance(sim_cur, dict) or not sim_cur.get("valid"):
+                return {"found": False, "message": "目前檢視個股有效評分交易日樣本不足，尚無回測與因子診斷資料"}
+
+            sk = str(args.get("strategy_key") or "long_pure").strip()
+            strats = sim_cur.get("strategies") or {}
+            if sk not in strats:
+                sk = "long_pure" if "long_pure" in strats else (sim_cur.get("strategy_order") or list(strats.keys()))[0]
+
+            strat_summary = {}
+            for k_s in (sim_cur.get("strategy_order") or []):
+                so = strats[k_s]
+                strat_summary[k_s] = {
+                    "label": so.get("label"),
+                    "trade_count": so.get("trade_count"),
+                    "win_rate": so.get("win_rate"),
+                    "payoff_ratio": so.get("payoff_ratio"),
+                    "avg_ret_pct": so.get("avg_ret_pct"),
+                    "avg_hold_days": so.get("avg_hold_days"),
+                    "total_ret_pct": so.get("total_ret_pct"),
+                    "mdd_pct": so.get("mdd_pct"),
+                    "next_signal": so.get("next_signal"),
+                }
+
+            trades_all = (strats.get(sk) or {}).get("trades") or []
+            factor_ic_list = []
+            bucket_list = []
+            if df_p is not None and df_h is not None and not df_h.empty:
+                df_diag = _build_factor_diag_df(df_p, df_h, sim_cur)
+                df_v = df_diag[pd.to_numeric(df_diag["health_score"], errors="coerce").notna()].copy()
+                if len(df_v) >= 10:
+                    for col_f, lbl_f in (
+                        ("health_score", "籌碼總分"),
+                        ("trend_score", "中線趨勢"),
+                        ("trend_wave", "波段合力"),
+                        ("trend_conc", "10/20日集中"),
+                        ("trend_tdcc", "集保大戶"),
+                        ("momentum_score", "短線動能"),
+                        ("mom_conc_breadth", "5日集中與廣度"),
+                        ("mom_credit_sbl", "融資與借券"),
+                        ("day_trade", "隔日沖濾網"),
+                    ):
+                        if col_f in df_v.columns:
+                            sf_s = pd.to_numeric(df_v[col_f], errors="coerce")
+                            factor_ic_list.append({
+                                "factor": lbl_f,
+                                "ic_5d": _calc_rank_ic(sf_s, df_v["fwd_5d"]),
+                                "ic_20d": _calc_rank_ic(sf_s, df_v["fwd_20d"]),
+                            })
+                    s_sc = pd.to_numeric(df_v["health_score"], errors="coerce")
+                    for b_nm, sub_b in (
+                        ("70~100", df_v[s_sc >= 70]),
+                        ("65~69", df_v[(s_sc >= 65) & (s_sc < 70)]),
+                        ("46~64", df_v[(s_sc > 45) & (s_sc < 65)]),
+                        ("31~45", df_v[(s_sc > 30) & (s_sc <= 45)]),
+                        ("0~30", df_v[s_sc <= 30]),
+                    ):
+                        s20 = pd.to_numeric(sub_b["fwd_20d"], errors="coerce").dropna()
+                        s5 = pd.to_numeric(sub_b["fwd_5d"], errors="coerce").dropna()
+                        bucket_list.append({
+                            "band": b_nm,
+                            "days": int(len(sub_b)),
+                            "fwd_5d_avg": round(float(s5.mean()), 2) if len(s5) else None,
+                            "fwd_20d_avg": round(float(s20.mean()), 2) if len(s20) else None,
+                            "fwd_20d_win_rate": round(float((s20 > 0).mean() * 100.0), 1) if len(s20) else None,
+                        })
+
+            return {
+                "found": True,
+                "stock": env.get("stock_title", target_stock),
+                "period": f"{sim_cur.get('start_date')} ~ {sim_cur.get('end_date')}（{sim_cur.get('total_days')}日）",
+                "summary_text": _strip_html(sim_cur.get("summary_text", "")),
+                "buy_and_hold": sim_cur.get("bh"),
+                "strategies": strat_summary,
+                "selected_strategy_trades": trades_all,
+                "threshold_compare": sim_cur.get("threshold_compare") or [],
+                "factor_ic": factor_ic_list,
+                "score_buckets": bucket_list,
+            }
+
+        return {"found": False, "message": f"未知的工具名稱：{tool_name}"}
+    except Exception as e:
+        return {"found": False, "error": f"查詢工具執行異常：{str(e)[:200]}"}
+
+
 def build_chip_ai_context(
     target_stock: str,
     stock_title: str,
@@ -676,7 +1579,7 @@ def build_chip_ai_context(
     sim_res: dict | None,
     saved_list: list,
 ) -> str:
-    """組裝目前檢視個股之完整籌碼資料庫與全自選股總覽，作為 AI 助理唯一數據依據"""
+    """組裝精簡基礎總覽（目前個股核心＋自選股總覽＋最新全市場 Top 10 摘要），其餘深層明細由 Python 確定性工具即時查詢"""
     lines: list[str] = []
     comp = analysis.get("completeness") or {}
     sc = analysis.get("scenario") or {}
@@ -703,10 +1606,11 @@ def build_chip_ai_context(
 
     if sb and comp.get("is_complete", True):
         lines.append(
-            f"- 分數拆解（基準 50）：中線趨勢(60%) {sb.get('trend_total', 0):+d} "
-            f"[全體波段合力 {sb.get('trend_wave', 0):+d} / 10&20日集中 {sb.get('trend_conc', 0):+d} / 集保 {sb.get('trend_tdcc', 0):+d}] ｜ "
+            f"- 分數拆解（基準 50｜中線趨勢上限±30、短線動能上限±20、隔日沖0~-10）："
+            f"中線趨勢(60%) {sb.get('trend_total', 0):+d} "
+            f"[波段合力(±16) {sb.get('trend_wave', 0):+d} / 10&20日集中(±10) {sb.get('trend_conc', 0):+d} / 集保(±4) {sb.get('trend_tdcc', 0):+d}] ｜ "
             f"短線動能(40%) {sb.get('momentum_total', 0):+d} "
-            f"[5日集中&廣度 {sb.get('mom_conc_breadth', 0):+d} / 融資&借券 {sb.get('mom_credit_sbl', 0):+d}] ｜ "
+            f"[5日集中&廣度(±6) {sb.get('mom_conc_breadth', 0):+d} / 融資&借券(±14) {sb.get('mom_credit_sbl', 0):+d}] ｜ "
             f"隔日沖濾網 {sb.get('day_trade', 0):+d}"
         )
 
@@ -728,7 +1632,7 @@ def build_chip_ai_context(
         f"- 波段(60日)三大主力（{', '.join(analysis.get('top3_names') or [])}）："
         f"本區間合計 {analysis.get('top3_period_net', 0):+,} 張（控盤 {analysis.get('top3_period_ctrl_pct', 0.0):+.1f}%），"
         f"近5日控盤 {analysis.get('top3_5d_ctrl_pct', 0.0):+.1f}%（Z={analysis.get('top3_5d_ctrl_z')}），"
-        f"60日合力成本 {analysis.get('top3_cost', 0.0):,.2f} 元"
+        f"60日合力成本 {analysis.get('top3_cost', 0.0):,.2f} 元（損益 {analysis.get('top3_pnl_pct')}%）"
     )
     for r in (analysis.get("top3_rows") or []):
         wr_s = f"20日勝率 {r['win_rate']:.1f}% (均報 {r['avg_fwd_ret']:+.1f}%)" if r.get("win_rate") is not None else "勝率累積中"
@@ -800,13 +1704,6 @@ def build_chip_ai_context(
             f"400張 {tdcc.get('whale_400_pct', 0):.2f}%（週 {tdcc.get('whale_400_chg_1w')}%）、"
             f"總股東 {tdcc.get('total_holders', 0):,}人（週 {tdcc.get('holders_chg_1w')}人）"
         )
-    tdcc_hist = meta_saved.get("tdcc_history") if isinstance(meta_saved, dict) else []
-    if isinstance(tdcc_hist, list) and len(tdcc_hist) >= 2:
-        hist_str = " → ".join(
-            f"{h.get('date', '')[5:]}:千張{h.get('whale_1000_pct', 0):.2f}%/股東{h.get('total_holders', 0):,}"
-            for h in tdcc_hist[-6:]
-        )
-        lines.append(f"- 集保近期週序列：{hist_str}")
 
     conc = analysis.get("concentrations") or {}
     c_parts = []
@@ -815,9 +1712,9 @@ def build_chip_ai_context(
         c_parts.append(f"{lbl_c} {ci.get('pct')}% (Z={ci.get('z_score')})")
     lines.append("- 全市場前 15 大籌碼集中度：" + " ｜ ".join(c_parts))
 
-    # --- 排行榜與單日全市場前 5 大 ---
+    # --- 排行榜與贏家摘要（全分點與更早日期可由 query_stock_brokers 工具查詢） ---
     lines.append("")
-    lines.append("【分點排行榜、全市場單日前 5 大與贏家雷達】")
+    lines.append("【分點排行榜摘要與贏家雷達（更多分點與逐日明細請呼叫 query_stock_brokers）】")
 
     def _fmt_dict_rank(d: dict) -> str:
         if not d:
@@ -832,22 +1729,18 @@ def build_chip_ai_context(
         return "、".join(items)
 
     daily_mkt = meta_saved.get("daily_market_top5") if isinstance(meta_saved, dict) else {}
-    if isinstance(daily_mkt, dict) and daily_mkt:
-        for d_k in sorted(daily_mkt.keys())[-5:]:
-            if d_k <= valid_anchor_date:
-                snap_m = daily_mkt[d_k] or {}
-                lines.append(
-                    f"- {d_k} 全市場真實前5大：買超[{_fmt_dict_rank(snap_m.get('buyers') or {})}] ｜ "
-                    f"賣超[{_fmt_dict_rank(snap_m.get('sellers') or {})}]"
-                )
+    if isinstance(daily_mkt, dict) and valid_anchor_date in daily_mkt:
+        snap_m = daily_mkt[valid_anchor_date] or {}
+        lines.append(
+            f"- {valid_anchor_date} 全市場真實前5大：買超[{_fmt_dict_rank(snap_m.get('buyers') or {})}] ｜ "
+            f"賣超[{_fmt_dict_rank(snap_m.get('sellers') or {})}]"
+        )
     else:
         lines.append(f"- {valid_anchor_date} 追蹤池單日買超前5：{_fmt_dict_rank(analysis.get('today_buyers') or {})}")
         lines.append(f"- {valid_anchor_date} 追蹤池單日賣超前5：{_fmt_dict_rank(analysis.get('today_sellers') or {})}")
 
     lines.append(f"- 近 60 日買超前 5：{_fmt_dict_rank(analysis.get('top_buyers') or {})}")
     lines.append(f"- 近 60 日賣超前 5：{_fmt_dict_rank(analysis.get('top_sellers') or {})}")
-    lines.append(f"- 今年累計買超前 5：{_fmt_dict_rank(analysis.get('ytd_top_buyers') or {})}")
-    lines.append(f"- 今年累計賣超前 5：{_fmt_dict_rank(analysis.get('ytd_top_sellers') or {})}")
     lines.append(f"- 近 10 日新崛起波段分點：{_fmt_dict_rank(analysis.get('recent_10d_rising') or {})}")
 
     winners = analysis.get("winner_brokers") or []
@@ -858,88 +1751,30 @@ def build_chip_ai_context(
         )
         lines.append(f"- 歷史高勝率贏家分點：{w_txt}")
 
-    if pure_cols and not df_chips_snap.empty:
-        sub60 = df_chips_snap.tail(60)[pure_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
-        sub20 = df_chips_snap.tail(20)[pure_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
-        sub5 = df_chips_snap.tail(5)[pure_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
-        sub1 = df_chips_snap.tail(1)[pure_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
-        sub_all = df_chips_snap[pure_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
-        top_active_cols = sub60.sum().abs().sort_values(ascending=False).head(20).index.tolist()
-        lines.append("")
-        lines.append("【追蹤池主要分點明細（近 60 日最活躍前 20 家｜單位：張）】")
-        lines.append("分點名稱 | 標籤 | 當日 | 近5日 | 近20日 | 近60日 | 今年累計")
-        for col_b in top_active_cols:
-            t_lbl = "/".join(broker_tags.get(col_b, [])) or ("⚡隔日沖" if col_b in DAY_TRADE_BROKERS else "波段")
-            lines.append(
-                f"{col_b} | {t_lbl} | {int(round(sub1[col_b].sum())):+,} | {int(round(sub5[col_b].sum())):+,} | "
-                f"{int(round(sub20[col_b].sum())):+,} | {int(round(sub60[col_b].sum())):+,} | {int(round(sub_all[col_b].sum())):+,}"
-            )
-
+    # --- 近 5 日簡表（完整年度歷史請呼叫 query_stock_daily_history） ---
     if not df_price_snap.empty:
-        df_seq = df_price_snap[["date", "close", "volume"]].copy()
+        df_seq = df_price_snap[["date", "close", "volume"]].tail(5).copy()
         df_seq["date"] = df_seq["date"].astype(str)
         if df_health is not None and not df_health.empty:
-            df_h_sub = df_health[["date", "health_score", "sub_type"]].copy()
+            df_h_sub = df_health[["date", "health_score", "trend_score", "momentum_score", "sub_type"]].drop_duplicates(subset=["date"], keep="last").copy()
             df_h_sub["date"] = df_h_sub["date"].astype(str)
             df_seq = df_seq.merge(df_h_sub, on="date", how="left")
-        if df_aux_snap is not None and not df_aux_snap.empty:
-            a_cols = [c for c in ["date", "conc_5d", "conc_10d", "conc_20d", "margin_bal", "sbl_bal"] if c in df_aux_snap.columns]
-            df_a_sub = df_aux_snap[a_cols].drop_duplicates(subset=["date"], keep="last").copy()
-            df_a_sub["date"] = df_a_sub["date"].astype(str)
-            df_seq = df_seq.merge(df_a_sub, on="date", how="left")
-
-        df_c_seq = df_chips_snap.copy()
-        df_c_seq["date"] = df_c_seq["date"].astype(str)
-        wave_names = [n for n in (analysis.get("wave_broker_names") or []) if n in df_c_seq.columns]
-        top3_valid = [n for n in (analysis.get("top3_names") or []) if n in df_c_seq.columns]
-        df_c_calc = pd.DataFrame({"date": df_c_seq["date"]})
-        df_c_calc["trust_net"] = pd.to_numeric(df_c_seq["投信"], errors="coerce").fillna(0.0) if "投信" in df_c_seq.columns else 0.0
-        df_c_calc["wave_net"] = df_c_seq[wave_names].apply(pd.to_numeric, errors="coerce").fillna(0.0).sum(axis=1) if wave_names else 0.0
-        df_c_calc["top3_net"] = df_c_seq[top3_valid].apply(pd.to_numeric, errors="coerce").fillna(0.0).sum(axis=1) if top3_valid else 0.0
-        df_seq = df_seq.merge(df_c_calc, on="date", how="left")
-
         lines.append("")
-        lines.append("【近 15 個交易日價量、籌碼分數與關鍵籌碼序列（由舊到新）】")
-        lines.append("日期 | 收盤 | 成交量(張) | 籌碼分數 | 狀態 | 波段合力(張) | 三大主力(張) | 投信(張) | 5日集中% | 20日集中% | 融資餘額 | 借券餘額")
-        for _, r in df_seq.tail(15).iterrows():
+        lines.append(f"【近 5 個交易日摘要（全年度共 {len(df_price_snap)} 交易日，查更早請呼叫 query_stock_daily_history）】")
+        lines.append("日期 | 收盤 | 量(張) | 總分 | 趨勢 | 動能 | 狀態")
+        for _, r in df_seq.iterrows():
             sc_v = f"{r['health_score']:.0f}" if ("health_score" in r and pd.notna(r["health_score"])) else "結算中"
-            st_v = str(r.get("sub_type", "") or "")
-            c5_v = f"{r['conc_5d']:+.2f}" if ("conc_5d" in r and pd.notna(r["conc_5d"])) else "-"
-            c20_v = f"{r['conc_20d']:+.2f}" if ("conc_20d" in r and pd.notna(r["conc_20d"])) else "-"
-            m_v = f"{r['margin_bal']:,.0f}" if ("margin_bal" in r and pd.notna(r["margin_bal"])) else "-"
-            sbl_v = f"{r['sbl_bal']:,.0f}" if ("sbl_bal" in r and pd.notna(r["sbl_bal"])) else "-"
+            tr_v = f"{r['trend_score']:+.0f}" if ("trend_score" in r and pd.notna(r["trend_score"])) else "-"
+            mo_v = f"{r['momentum_score']:+.0f}" if ("momentum_score" in r and pd.notna(r["momentum_score"])) else "-"
             lines.append(
-                f"{r['date']} | {float(r['close']):,.2f} | {float(r['volume']):,.0f} | {sc_v} | {st_v} | "
-                f"{int(round(r.get('wave_net', 0) or 0)):+,} | {int(round(r.get('top3_net', 0) or 0)):+,} | "
-                f"{int(round(r.get('trust_net', 0) or 0)):+,} | {c5_v} | {c20_v} | {m_v} | {sbl_v}"
+                f"{r['date']} | {float(r['close']):,.2f} | {float(r['volume']):,.0f} | {sc_v} | {tr_v} | {mo_v} | {r.get('sub_type', '') or ''}"
             )
 
-    if isinstance(sim_res, dict) and sim_res.get("valid"):
-        lines.append("")
-        lines.append(f"【100% 籌碼波段模擬回測摘要（{sim_res['start_date']} ~ {sim_res['end_date']}，共 {sim_res['total_days']} 日）】")
-        lines.append(f"- 總結：{_strip_html(sim_res.get('summary_text', ''))}")
-        for sk in (sim_res.get("strategy_order") or []):
-            s_obj = sim_res["strategies"][sk]
-            lines.append(
-                f"- {s_obj['label']}：{s_obj['trade_count']}筆、勝率 {s_obj.get('win_rate')}%、賺賠比 {s_obj.get('payoff_ratio')}、"
-                f"累積淨報酬 {s_obj.get('total_ret_pct'):+.2f}%、MDD {s_obj.get('mdd_pct'):.1f}% ｜ 狀態：{s_obj.get('next_signal', '')}"
-            )
-        main_trades = (
-            (sim_res["strategies"].get("long_pure") or sim_res["strategies"].get("both_pure") or {}).get("trades")
-            or []
-        )
-        if main_trades:
-            lines.append("- C3 純做多主策略近期交易明細（最近 6 筆）：")
-            for t in main_trades[-6:]:
-                lines.append(
-                    f"  * #{t['no']} {t['direction']}：{t['entry_date']}開盤 {t['entry_price']:,.2f}（{t['entry_score']}分）→ "
-                    f"{t['exit_date']} {t['exit_price']:,.2f}（持有{t['hold_days']}日 / 淨報 {t['net_ret_pct']:+.2f}% / {t['exit_reason']}）"
-                )
-
+    # --- 自選股總覽（跨檔篩選排序或查他股明細可呼叫工具） ---
     if saved_list:
         lines.append("")
-        lines.append(f"【全資料庫已存自選股總覽（共 {len(saved_list)} 檔，支援跨股篩選與比較）】")
-        lines.append("代號名稱 | 基準日 | 籌碼分數 | 波段狀態 | 狀態 | 5日/20日集中% | 波段20日控盤% | 投信連買賣 | 集保千張週變動 | 更新時間")
+        lines.append(f"【全資料庫已存自選股總覽（共 {len(saved_list)} 檔；進階篩選排序請呼叫 query_watchlist_screen，查他股明細請呼叫 query_stock_full_detail）】")
+        lines.append("代號名稱 | 基準日 | 籌碼分數 | 近3日 | 波段狀態 | 狀態 | 5日/20日集中% | 投信連買賣")
         for sid in saved_list:
             mo = _load_stock_meta(sid)
             if not mo:
@@ -950,22 +1785,36 @@ def build_chip_ai_context(
                 comp_o = mo.get("completeness") or {}
                 s_dt = comp_o.get("anchor_date") or str(mo.get("last_updated", ""))[:10]
                 s_sc, s_sub = get_stock_sidebar_score_info(sid)
+                t3_txt, _ = get_stock_sidebar_3d_trend(sid)
                 sw_o = get_stock_sidebar_swing(sid)
                 sw_lbl = sw_o.get("badge_label", "-")
                 c_o = mo.get("concentrations") or {}
                 c5_s = f"{c_o.get('d5', {}).get('pct'):+.1f}%" if c_o.get("d5", {}).get("pct") is not None else "-"
                 c20_s = f"{c_o.get('d20', {}).get('pct'):+.1f}%" if c_o.get("d20", {}).get("pct") is not None else "-"
-                w_o = mo.get("wave_agg_info") or {}
-                w20_s = f"{w_o.get('ctrl_20d_pct'):+.1f}%" if w_o.get("ctrl_20d_pct") is not None else "-"
                 t_o = mo.get("trust_info") or {}
                 t_st = f"{t_o.get('streak', 0):+d}日" if t_o else "-"
-                td_o = mo.get("tdcc_info") or {}
-                td_s = f"{td_o.get('whale_1000_chg_1w'):+.2f}%" if td_o.get("whale_1000_chg_1w") is not None else "-"
-                lines.append(
-                    f"{s_lbl} | {s_dt} | {s_sc} | {sw_lbl} | {s_sub} | {c5_s}/{c20_s} | {w20_s} | {t_st} | {td_s} | {mo.get('last_updated', '')}"
-                )
+                lines.append(f"{s_lbl} | {s_dt} | {s_sc} | {t3_txt} | {sw_lbl} | {s_sub} | {c5_s}/{c20_s} | {t_st}")
             except Exception:
                 continue
+
+    # --- 全市場 Top 10 掃描資料庫最新摘要 ---
+    try:
+        top10_store = load_market_top10()
+        t10_hist = top10_store.get("history") or {}
+        if t10_hist:
+            t10_dates = sorted(t10_hist.keys())
+            latest_t10_dt = t10_dates[-1]
+            latest_rec = t10_hist[latest_t10_dt] or {}
+            brk_items = latest_rec.get("breakout_top10") or []
+            str_items = latest_rec.get("top10") or []
+            brk_str = "、".join(f"{x.get('code')}{x.get('name')}({x.get('breakout_score')}/{x.get('score')}分)" for x in brk_items[:10]) or "無"
+            str_str = "、".join(f"{x.get('code')}{x.get('name')}({x.get('score')}分)" for x in str_items[:10]) or "無"
+            lines.append("")
+            lines.append(f"【全市場 Top 10 掃描資料庫摘要（留存 {t10_dates[0]} ~ {latest_t10_dt} 共 {len(t10_dates)} 日；詳細與歷史統計請呼叫 query_market_top10_history）】")
+            lines.append(f"- 最新掃描日（{latest_t10_dt}）起漲轉折 Top 10：{brk_str}")
+            lines.append(f"- 最新掃描日（{latest_t10_dt}）強勢鎖碼 Top 10：{str_str}")
+    except Exception:
+        pass
 
     return "\n".join(lines)
 
@@ -977,51 +1826,63 @@ def call_gemini_chip_assistant(
     anchor_date: str,
     chat_messages: list[dict],
     selected_model: str | None = None,
-) -> tuple[str, str | None]:
+    tool_env: dict | None = None,
+) -> tuple[str, str | None, list[str]]:
     system_prompt = (
-        "你是專屬於「台股主力分點吃貨／出貨追蹤系統」的首席量化與分點籌碼分析師。\n"
-        "你必須嚴格根據下方提供的【個股與全資料庫即時資料】進行拆解與問答，絕不可憑空編造任何數字、分點或未提供的交易行為；"
-        "語氣精煉專業、直接給結論，善用條列與粗體標出關鍵數據（注意：粗體標記 `**文字**` 內側不可留空格）。\n"
-        "防腦補鐵律：資料庫僅提供個別分點的區間彙總（當日／5／20／60 日），**並無單一分點的逐日買賣序列**，"
-        "嚴禁對未標記 `⚡` 的分點臆測「頻繁隔日沖／拉高倒貨」；隔日沖評論僅可引用標記 `⚡` 的分點或「隔日沖濾網」數值。\n"
-        "排版規範：每個標題與條列項目之間務必換行（使用標準 `- ` 條列），嚴禁把多個項目擠在同一行。\n\n"
+        "你是專屬於「台股主力分點吃貨／出貨追蹤系統」的 100% 封閉資料庫量化分析師。\n"
+        "【最高鐵律：100% 依據本地資料庫、零腦補、外部問題一律拒答】\n"
+        "1. **唯一資料來源**：你只能引用下方【基礎資料庫總覽】以及【Python 確定性查表工具】實際回傳的欄位與數值作答。\n"
+        "2. **嚴禁使用外部知識與預訓練記憶**：絕對禁止引用任何未出現在資料庫中的資訊，包含但不限於：公司新聞、法說會、營收財報、產品線、客戶傳聞、產業景氣推測、美股／台股大盤背景、或任何未收錄於本地資料庫的個股與分點。\n"
+        "3. **外部問題與查無資料強制拒答**：只要使用者的問題涉及新聞、基本面、財報、法說、漲跌題材原因（資料庫未記載者），或透過工具查詢後資料庫無收錄該股票／日期／分點／欄位，**必須直接明確回覆「資料庫無此資料」**，並可簡短說明目前資料庫僅收錄哪些項目，嚴禁補充「一般而言／公開資料顯示…」或進行任何猜測。\n"
+        "4. **確定性查表優先**：只要問題涉及特定日期、超過近 5 日歷史、個別分點或逐日分點流水、非當前頁面的其他自選股明細、跨自選股篩選與排名、完整回測交易明細／因子 IC、或全市場 Top 10 歷史榜單／概念股統計／後 5 日績效，**必須優先呼叫對應的 Python 查詢工具**，絕不可憑印象或自行估算。\n"
+        "5. **允許的推論邊界**：僅允許基於資料庫實際數值做「數學計算（例如分數差額、因子上限餘裕）」與「資料庫內籌碼指標交叉判讀（例如三大主力買超但 5 日廣度 ≤40% 屬少數硬撐）」，所有結論必須附上確切數據佐證；嚴禁對未標記 `⚡` 的分點臆測隔日沖行為。\n"
+        "6. **排版規範**：語氣精煉客觀、直接給結論，善用條列（`- `）與粗體（`**文字**` 內側不可留空格），每個標題與條列務必換行。\n\n"
         f"目前檢視標的為「{stock_title}」，籌碼基準日為「{anchor_date}」。\n"
-        "- **若使用者點擊「今日總結」要求產出籌碼總結**：嚴禁複誦畫面已顯示的總分、各期集中度清單或回測累計報酬，全篇精簡控制在 **300～450 字**，直接聚焦「交叉推論、距離觸發還差幾分、跨股位階」，完整輸出以下 3 個標題：\n"
+        "- **若使用者點擊「今日總結」要求產出籌碼總結**：嚴禁複誦畫面已列出的完整清單，全篇精簡控制在 **300～450 字**，完全依據資料庫與數學餘裕計算，輸出以下 3 個標題：\n"
         "### 1. 🔍 資金結構與換手對決\n"
-        "- （2 條列）對照「近 60 日三大主力（含成本盈虧）」、「近 10 日新崛起買盤」、「歷史贏家分點」與「全體波段合力」，直接指出目前是原主力抱單／倒貨，還是新舊主力／土洋換手；僅在有 `⚡` 隔日沖或投信顯著表態時才順帶點出。\n"
-        "### 2. 🎯 關鍵轉折與距離觸發推演\n"
-        f"- （2 條列）依目前 C3 純做多波段持倉與分數，**直接算出距離下一個關鍵觸發線還差幾分**（持多看 `<{STRATEGY_PARAMS['long_exit_score']}` 出場；空手看 `≥{STRATEGY_PARAMS['bull_score_min']} 且近5日廣度≥{int(round(STRATEGY_PARAMS['long_entry_min_breadth']))}%` 做多進場；若 `≤{STRATEGY_PARAMS['bear_score_max']}` 則提醒處於極度偏空／嚴禁抄底警戒區），並結合現行分數拆解（趨勢／動能各項目餘裕），點出未來 2～5 日最可能先引爆變盤的 1～2 個具體籌碼條件。\n"
-        "### 3. 🧭 自選股橫向位階\n"
-        "- （1 條列）引用【全資料庫已存自選股總覽】，指出本檔目前在所有追蹤個股中的籌碼強弱排位（前段／中段／後段），並點名 1～2 檔目前最強或同向對照標的。\n"
-        "- **若使用者直接提出具體問題（包含查詢特定分點、日期、歷史回測或跨檔比較全資料庫自選股）**：請直接針對問題引用資料庫精準回答，無需硬套上述三段總結格式。\n\n"
-        "=== 系統即時與全資料庫內容 ===\n"
+        "- （2 條列）對照「近 60 日三大主力（含成本損益）」、「近 10 日新崛起買盤」、「歷史贏家分點」與「全體波段合力」，點出原主力抱單／調節或新舊換手現況；僅在有 `⚡` 隔日沖或投信顯著表態時順帶引用數值。\n"
+        "### 2. 🎯 關鍵轉折與距離觸發試算\n"
+        f"- （2 條列）依目前 C3 純做多波段狀態與總分，**精確算出距離下一個觸發門檻還差幾分**（持多看 `<{STRATEGY_PARAMS['long_exit_score']}` 出場；空手看 `≥{STRATEGY_PARAMS['bull_score_min']} 且近5日廣度≥{int(round(STRATEGY_PARAMS['long_entry_min_breadth']))}%` 進場；若 `≤{STRATEGY_PARAMS['bear_score_max']}` 標註極度偏空／嚴禁抄底警戒區），並嚴格對照現行分數拆解的各項上限餘裕，列出純數學上可推動達標的 1～2 個籌碼因子條件。\n"
+        "### 3. 🧭 自選股與全市場位階\n"
+        "- （1 條列）引用【自選股總覽】指出本檔在自選股中的分數排位與最強對照標的，並對照【全市場 Top 10 摘要】說明是否上榜。\n"
+        "- **若使用者直接提出具體問題**：先判斷是否需呼叫 Python 工具查表；若屬資料庫外之新聞／基本面問題，直接拒答「資料庫無此資料」。\n\n"
+        "=== 基礎資料庫總覽 ===\n"
         f"{chip_context}"
     )
 
-    contents = []
+    base_contents = []
     for msg in chat_messages[-6:]:
         role = "user" if msg["role"] == "user" else "model"
-        contents.append({"role": role, "parts": [{"text": msg["content"]}]})
+        base_contents.append({"role": role, "parts": [{"text": msg["content"]}]})
 
     ssl_ctx = ssl.create_default_context()
+    tool_decls = _build_ai_tool_declarations() if tool_env else []
 
     base_ids = [m_id for _, m_id in GEMINI_MODEL_OPTIONS]
     primary_model = selected_model if (selected_model and selected_model in base_ids) else DEFAULT_GEMINI_MODEL
     model_priority = [primary_model] + [m for m in base_ids if m != primary_model]
 
-    def _send_req(model_name: str, use_thinking_budget: bool = True) -> str:
-        gen_cfg = {
-            "temperature": 0.35,
+    def _call_once(
+        model_name: str,
+        cur_contents: list[dict],
+        use_thinking_budget: bool = True,
+        allow_tools: bool = True,
+    ) -> dict:
+        gen_cfg: dict = {
+            "temperature": 0.0,
             "maxOutputTokens": 4096,
         }
         if use_thinking_budget:
             gen_cfg["thinkingConfig"] = {"thinkingBudget": 256}
 
-        payload = {
+        payload: dict = {
             "systemInstruction": {"parts": [{"text": system_prompt}]},
-            "contents": contents,
+            "contents": cur_contents,
             "generationConfig": gen_cfg,
         }
+        if allow_tools and tool_decls:
+            payload["tools"] = [{"functionDeclarations": tool_decls}]
+
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
         req = urllib.request.Request(
             url,
@@ -1030,14 +1891,50 @@ def call_gemini_chip_assistant(
             method="POST",
         )
         with urllib.request.urlopen(req, timeout=60, context=ssl_ctx) as resp:
-            res_json = json.loads(resp.read().decode("utf-8", errors="replace"))
-            cands = res_json.get("candidates", [])
-            if cands:
-                parts = cands[0].get("content", {}).get("parts", [])
-                reply_text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
-                if reply_text:
-                    return reply_text
-        return ""
+            return json.loads(resp.read().decode("utf-8", errors="replace"))
+
+    def _run_model_conversation(model_name: str, use_thinking_budget: bool) -> tuple[str, list[str]]:
+        loop_contents = [dict(c) for c in base_contents]
+        used_tools_log: list[str] = []
+        max_rounds = 5
+
+        for round_idx in range(max_rounds):
+            allow_t = bool(tool_decls) and (round_idx < max_rounds - 1)
+            res_json = _call_once(model_name, loop_contents, use_thinking_budget=use_thinking_budget, allow_tools=allow_t)
+            cands = res_json.get("candidates") or []
+            if not cands:
+                return "", used_tools_log
+            content_obj = cands[0].get("content") or {}
+            parts = content_obj.get("parts") or []
+
+            fn_calls = [p.get("functionCall") for p in parts if isinstance(p, dict) and p.get("functionCall")]
+            if fn_calls and tool_env and allow_t:
+                # 完整保留模型回傳的 parts（含 thoughtSignature）以相容 Gemini 思考型模型多輪工具呼叫
+                loop_contents.append({"role": "model", "parts": parts})
+                resp_parts = []
+                for fc in fn_calls:
+                    f_name = str(fc.get("name") or "")
+                    f_args = fc.get("args") if isinstance(fc.get("args"), dict) else {}
+                    arg_preview = ", ".join(f"{k}={v}" for k, v in f_args.items() if v not in ("", None, False))
+                    used_tools_log.append(f"{f_name}({arg_preview})" if arg_preview else f"{f_name}()")
+                    tool_result = _execute_ai_db_tool(f_name, f_args, tool_env)
+                    resp_parts.append({
+                        "functionResponse": {
+                            "name": f_name,
+                            "response": {"result": tool_result},
+                        }
+                    })
+                loop_contents.append({"role": "user", "parts": resp_parts})
+                continue
+
+            reply_text = "".join(
+                str(p.get("text", ""))
+                for p in parts
+                if isinstance(p, dict) and (not p.get("thought")) and p.get("text")
+            ).strip()
+            return reply_text, used_tools_log
+
+        return "", used_tools_log
 
     err_logs = []
     st.session_state["ai_last_fallback_err"] = ""
@@ -1048,35 +1945,35 @@ def call_gemini_chip_assistant(
             if attempt > 0:
                 time.sleep(1.5)
             try:
-                reply_text = _send_req(model_name, use_thinking_budget=True)
+                reply_text, tools_used = _run_model_conversation(model_name, use_thinking_budget=True)
                 if reply_text:
                     if err_logs:
                         st.session_state["ai_last_fallback_err"] = err_logs[0]
-                    return reply_text, model_name
+                    return reply_text, model_name, tools_used
             except urllib.error.HTTPError as e:
                 err_body = e.read().decode("utf-8", errors="ignore").strip()
                 if e.code == 400:
                     try:
-                        reply_text = _send_req(model_name, use_thinking_budget=False)
+                        reply_text, tools_used = _run_model_conversation(model_name, use_thinking_budget=False)
                         if reply_text:
                             if err_logs:
                                 st.session_state["ai_last_fallback_err"] = err_logs[0]
-                            return reply_text, model_name
+                            return reply_text, model_name, tools_used
                     except urllib.error.HTTPError as e2:
                         err_body2 = e2.read().decode("utf-8", errors="ignore").strip()
-                        err_logs.append(f"{model_name} HTTP {e2.code}: {err_body2[:120]}")
+                        err_logs.append(f"{model_name} HTTP {e2.code}: {err_body2[:140]}")
                         break
                     except Exception as e2:
-                        err_logs.append(f"{model_name}: {str(e2)[:120]}")
+                        err_logs.append(f"{model_name}: {str(e2)[:140]}")
                         break
-                err_logs.append(f"{model_name} HTTP {e.code}: {err_body[:120]}")
+                err_logs.append(f"{model_name} HTTP {e.code}: {err_body[:140]}")
                 if e.code not in (429, 500, 502, 503, 504):
                     break
             except Exception as e:
-                err_logs.append(f"{model_name}: {str(e)[:120]}")
+                err_logs.append(f"{model_name}: {str(e)[:140]}")
 
     full_err_msg = "\n\n".join(err_logs) if err_logs else "未知連線錯誤"
-    return f"⚠️ Gemini API 連線失敗（完整錯誤明細）：\n\n{full_err_msg}\n\n請稍後點擊「📊 今日總結」再試。", None
+    return f"⚠️ Gemini API 連線失敗（完整錯誤明細）：\n\n{full_err_msg}\n\n請稍後點擊「📊 今日總結」再試。", None, []
 
 
 @st.dialog("🤖 AI助理", width="large")
@@ -1099,9 +1996,11 @@ def show_ai_chip_dialog(
     gemini_key = get_gemini_api_key()
     n_days = len(df_price_snap) if df_price_snap is not None else 0
     n_brokers = len([c for c in df_chips_snap.columns if c not in ("date", "投信")]) if df_chips_snap is not None else 0
+    t10_days = len((load_market_top10().get("history") or {}))
     st.caption(
-        f"已載入 **{stock_title}**（基準日 **{valid_anchor_date}**｜{n_days} 交易日｜追蹤 {n_brokers} 分點）"
-        f"與 **全資料庫 {len(saved_list)} 檔自選股總覽**"
+        f"🔒 **100% 封閉資料庫模式（temperature=0.0｜外部問題一律拒答）** ｜ "
+        f"已掛載 **{stock_title}**（{valid_anchor_date}｜{n_days}日｜{n_brokers}分點）、"
+        f"**{len(saved_list)} 檔自選股** 與 **全市場 Top 10（{t10_days}日）** 確定性查表"
     )
 
     if not gemini_key:
@@ -1114,6 +2013,8 @@ def show_ai_chip_dialog(
             return
 
     saved_sig = tuple((sid, _get_stock_cache_key(sid)) for sid in (saved_list or []))
+    top10_path = os.path.join(DB_DIR, "market_top10.json")
+    top10_mtime = os.path.getmtime(top10_path) if os.path.exists(top10_path) else 0.0
     sim_p = (sim_res.get("params") or {}) if isinstance(sim_res, dict) else {}
     ctx_cache_key = (
         target_stock,
@@ -1121,6 +2022,7 @@ def show_ai_chip_dialog(
         period_label,
         SCORE_MODEL_VERSION,
         saved_sig,
+        round(top10_mtime, 2),
         tuple(sorted(sim_p.items())),
     )
     if st.session_state.get("_ai_ctx_cache_key") == ctx_cache_key and st.session_state.get("_ai_ctx_cache_val"):
@@ -1144,6 +2046,20 @@ def show_ai_chip_dialog(
         )
         st.session_state["_ai_ctx_cache_key"] = ctx_cache_key
         st.session_state["_ai_ctx_cache_val"] = chip_ctx
+
+    tool_env = {
+        "target_stock": target_stock,
+        "stock_title": stock_title,
+        "valid_anchor_date": valid_anchor_date,
+        "analysis": analysis,
+        "meta_saved": meta_saved,
+        "df_price_snap": df_price_snap,
+        "df_chips_snap": df_chips_snap,
+        "df_aux_snap": df_aux_snap,
+        "df_health": df_health,
+        "sim_res": sim_res,
+        "saved_list": saved_list,
+    }
 
     model_ids = [m_id for _, m_id in GEMINI_MODEL_OPTIONS]
     model_labels = {m_id: f"{title} ({m_id})" for title, m_id in GEMINI_MODEL_OPTIONS}
@@ -1171,23 +2087,24 @@ def show_ai_chip_dialog(
 
     if summary_clicked:
         init_q = (
-            f"請針對 {stock_title}（基準日 {valid_anchor_date}）產生精簡版「今日總結」（300～450 字、零複誦看板既有數字），"
+            f"請針對 {stock_title}（基準日 {valid_anchor_date}）產生精簡版「今日總結」（300～450 字、100% 依據資料庫零腦補），"
             f"直接依規定輸出三段分析："
             f"1. 資金結構與換手對決；"
-            f"2. 關鍵轉折與距離觸發推演（算出差幾分觸發）；"
-            f"3. 自選股橫向位階。"
+            f"2. 關鍵轉折與距離觸發試算（算出差幾分觸發）；"
+            f"3. 自選股與全市場位階。"
         )
-        with st.spinner(f"正在使用 {model_labels.get(selected_model, selected_model)} 讀取籌碼資料庫並產生今日總結..."):
-            summary_md, used_model = call_gemini_chip_assistant(
+        with st.spinner(f"正在使用 {model_labels.get(selected_model, selected_model)} 讀取資料庫並產生今日總結..."):
+            summary_md, used_model, used_tools = call_gemini_chip_assistant(
                 gemini_key,
                 chip_ctx,
                 stock_title,
                 valid_anchor_date,
                 [{"role": "user", "content": init_q}],
                 selected_model=selected_model,
+                tool_env=tool_env,
             )
         st.session_state[used_model_key] = used_model or selected_model
-        st.session_state[msg_key] = [{"role": "assistant", "content": summary_md}]
+        st.session_state[msg_key] = [{"role": "assistant", "content": summary_md, "tools": used_tools}]
 
     init_used = st.session_state.get(used_model_key)
     fb_err = st.session_state.get("ai_last_fallback_err", "")
@@ -1199,34 +2116,39 @@ def show_ai_chip_dialog(
     with msg_box:
         if not st.session_state[msg_key]:
             st.info(
-                "👋 請先在上方選擇模型，點擊「📊 今日總結」產生本檔個股籌碼深度診斷，"
-                "或直接在下方提問（例如：資料庫裡現在哪幾檔籌碼分數最強？這檔今天隔日沖有哪些分點？）。"
+                "👋 本助理已鎖定為 **100% 資料庫確定性查表模式（temperature=0.0）**，外部新聞與基本面問題一律拒答「資料庫無此資料」。"
+                "可點「📊 今日總結」，或直接查詢：任一自選股明細、特定日期／分點逐日進出、完整回測與因子 IC、或近 60 日全市場 Top 10 榜單與後 5 日表現。"
             )
         else:
             for msg in st.session_state[msg_key]:
                 with st.chat_message(msg["role"]):
                     st.markdown(msg["content"])
+                    if msg.get("tools"):
+                        st.caption("🛠️ Python 查表：" + " → ".join(f"`{t}`" for t in msg["tools"]))
 
-    follow_q = st.chat_input("輸入問題或追問（可問個股分點、近期走勢、回測或跨檔比較全資料庫個股）")
+    follow_q = st.chat_input("輸入問題（支援自選股跨檔篩選、任一日期/分點逐日流水、回測/因子IC、全市場Top10歷史）")
     if follow_q:
         st.session_state[msg_key].append({"role": "user", "content": follow_q})
         with msg_box:
             with st.chat_message("user"):
                 st.markdown(follow_q)
             with st.chat_message("assistant"):
-                with st.spinner(f"正在使用 {model_labels.get(selected_model, selected_model)} 查詢資料庫分析中..."):
-                    ans_md, used_follow_model = call_gemini_chip_assistant(
+                with st.spinner(f"正在透過 Python 確定性查表與 {model_labels.get(selected_model, selected_model)} 分析中..."):
+                    ans_md, used_follow_model, used_tools = call_gemini_chip_assistant(
                         gemini_key,
                         chip_ctx,
                         stock_title,
                         valid_anchor_date,
                         st.session_state[msg_key],
                         selected_model=selected_model,
+                        tool_env=tool_env,
                     )
                     if used_follow_model and used_follow_model != selected_model:
                         ans_md = f"*（⚠️ `{selected_model}` 暫時無法連線，已自動切換為 `{used_follow_model}` 回覆）*\n\n{ans_md}"
                 st.markdown(ans_md)
-        st.session_state[msg_key].append({"role": "assistant", "content": ans_md})
+                if used_tools:
+                    st.caption("🛠️ Python 查表：" + " → ".join(f"`{t}`" for t in used_tools))
+        st.session_state[msg_key].append({"role": "assistant", "content": ans_md, "tools": used_tools})
 
 
 @st.dialog("🏆 全市場籌碼 Top 10 掃描榜", width="large")
