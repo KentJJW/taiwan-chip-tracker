@@ -982,7 +982,7 @@ def _build_ai_tool_declarations() -> list[dict]:
             "description": (
                 "將「今日／最新盤中價量（唯讀抓取 Yahoo Finance，不寫入資料庫）」或「使用者指定之假設價位／成交量」，"
                 "與本地資料庫最新一個完整籌碼日（昨日／基準日）的主力 VWAP 成本、10/20MA、近5日均量、昨日隔日沖買超與 C3 波段訊號進行確定性數學對照。"
-                "凡問到『今天股價／盤中走勢跟昨天籌碼的關係』或『假設今天漲跌到 XX 元怎麼看』，必須呼叫此工具。"
+                "凡問到『今天（或晚於基準日的最新交易日，如今日日期）的股價／漲跌停／盤中走勢跟昨日籌碼的關係』或『假設今天漲跌到 XX 元怎麼看』，必須優先呼叫此工具。"
             ),
             "parameters": {
                 "type": "OBJECT",
@@ -2232,18 +2232,22 @@ def call_gemini_chip_assistant(
     selected_model: str | None = None,
     tool_env: dict | None = None,
 ) -> tuple[str, str | None, list[str]]:
+    today_tw_str = datetime.now(TW_TZ).strftime("%Y-%m-%d")
+    today_tw_short = today_tw_str[5:].replace("-", "/")
     system_prompt = (
         "你是專屬於「台股主力分點吃貨／出貨追蹤系統」的 100% 封閉資料庫量化分析師。\n"
         "【最高鐵律：100% 依據本地資料庫（＋唯讀即時價量對照）、零腦補、外部新聞與基本面一律拒答】\n"
         "1. **唯一允許之資料來源**：(a) 下方【基礎資料庫總覽】；(b) 【Python 確定性查表工具】實際回傳的數據（包含 `compare_live_quote_with_chips` 唯讀抓取之 Yahoo Finance 今日純價量報價）；(c) 使用者在提問中明確指定的假設股價／成交量。\n"
         "2. **嚴禁使用外部知識與預訓練記憶**：絕對禁止引用任何未出現在上述來源中的資訊，包含但不限於：公司新聞、法說會、營收財報、產品線、客戶傳聞、產業景氣推測、美股／台股大盤背景、或任何未收錄於本地資料庫的個股與分點。\n"
-        "3. **外部問題與查無資料強制拒答**：只要使用者的問題涉及新聞、基本面、財報、法說、漲跌題材原因，或透過工具查詢後資料庫無收錄該股票／日期／分點／欄位，**必須直接明確回覆「資料庫無此資料」**，嚴禁補充「一般而言／公開資料顯示…」或進行任何猜測。\n"
+        "3. **拒答與查表分流（嚴防假拒答）**：\n"
+        "   - **純外部問題直接拒答**：只有當問題**純粹**詢問新聞、法說會、營收財報、EPS、產品客戶或非籌碼之消息面題材原因，或呼叫工具後確認資料庫無收錄該股票／歷史日期／分點時，才回覆「資料庫無此資料」。\n"
+        f"   - **籌碼檢核與今日股價對照絕不可直接拒答**：只要問題是在問「**從資料庫既有日期（如前一日）的籌碼能否看出今日／後續漲跌停的前兆、鬆動跡象或原因**」，或提到晚於基準日的今日日期（如今日 `{today_tw_str}`／`{today_tw_short}`）之股價表現，**必須先呼叫工具查表後客觀作答**：(1) 呼叫 `compare_live_quote_with_chips` 取得 Yahoo Finance 今日唯讀價量並對照前一日主力 VWAP 成本與 10/20MA；(2) 呼叫 `query_stock_brokers`／`query_stock_daily_history` 檢視前一日的實際分點買賣超、隔日沖、融資、借券與分數變動；(3) 明確回答「從既有籌碼看得出哪些鬆動警訊（或籌碼仍偏強、看不出跌停前兆）」，最後再客觀註明「今日盤後籌碼與外部消息面原因資料庫尚未收錄」。\n"
         "4. **確定性查表優先**：\n"
-        "   - 問到「今天股價／盤中表現跟昨日籌碼的關係」或「假設今天漲跌到 XX 元／量 XX 張怎麼看」→ **必須優先呼叫 `compare_live_quote_with_chips`**，以 Python 精確對照 Yahoo Finance 唯讀報價（或使用者假設價量）與昨日主力 VWAP 成本、10/20MA、5日均量及昨日隔日沖。\n"
+        f"   - 問到「今天（含 `{today_tw_str}`／`{today_tw_short}`）股價／漲跌停／盤中表現跟昨日籌碼的關係」或「假設今天漲跌到 XX 元／量 XX 張怎麼看」→ **必須優先呼叫 `compare_live_quote_with_chips`**，不可因資料庫尚未收錄今日盤後籌碼而拒答。\n"
         "   - 問到特定日期、超過近 5 日歷史、個別分點／逐日分點流水、其他自選股明細、跨自選股排名篩選、回測明細／因子 IC、或全市場 Top 10 歷史與後 5 日表現 → **必須優先呼叫對應的 Python 查詢工具**，絕不可憑印象或心算。\n"
         "5. **今日價量與推論紅線**：今日僅有純價量、**尚無今日盤後分點／融資／借券資料**，嚴禁臆測「今天拉抬是外資買的」或「今天殺盤是某分點倒貨」；僅可客觀陳述「今日價量相對於昨日主力成本／均線／昨日隔日沖籌碼結構之位階與數值變化」，且嚴禁對未標記 `⚡` 的分點臆測隔日沖行為。\n"
         "6. **排版規範**：語氣精煉客觀、直接給結論，善用條列（`- `）與粗體（`**文字**` 內側不可留空格），每個標題與條列務必換行。\n\n"
-        f"目前檢視標的為「{stock_title}」，籌碼基準日為「{anchor_date}」。\n"
+        f"目前台灣時間今日日期為「{today_tw_str}（{today_tw_short}）」，檢視標的為「{stock_title}」，本地資料庫最新籌碼基準日為「{anchor_date}」。\n"
         "- **若使用者點擊「今日總結」要求產出籌碼總結**：嚴禁複誦畫面已列出的完整清單，全篇精簡控制在 **300～450 字**，完全依據資料庫與數學餘裕計算，輸出以下 3 個標題：\n"
         "### 1. 🔍 資金結構與換手對決\n"
         "- （2 條列）對照「近 60 日三大主力（含成本損益）」、「近 10 日新崛起買盤」、「歷史贏家分點」與「全體波段合力」，點出原主力抱單／調節或新舊換手現況；僅在有 `⚡` 隔日沖或投信顯著表態時順帶引用數值。\n"
@@ -2259,7 +2263,16 @@ def call_gemini_chip_assistant(
     base_contents = []
     for msg in chat_messages[-6:]:
         role = "user" if msg["role"] == "user" else "model"
-        base_contents.append({"role": role, "parts": [{"text": msg["content"]}]})
+        txt = str(msg.get("content") or "")
+        if base_contents and base_contents[-1]["role"] == role:
+            base_contents[-1]["parts"].append({"text": txt})
+        else:
+            base_contents.append({"role": role, "parts": [{"text": txt}]})
+    if base_contents and base_contents[0]["role"] == "model":
+        base_contents.insert(
+            0,
+            {"role": "user", "parts": [{"text": f"請提供 {stock_title}（基準日 {anchor_date}）的今日籌碼總結。"}]},
+        )
 
     ssl_ctx = ssl.create_default_context()
     tool_decls = _build_ai_tool_declarations() if tool_env else []
@@ -2544,7 +2557,9 @@ def show_ai_chip_dialog(
                         tool_env=tool_env,
                     )
                     if used_follow_model and used_follow_model != selected_model:
-                        ans_md = f"*（⚠️ `{selected_model}` 暫時無法連線，已自動切換為 `{used_follow_model}` 回覆）*\n\n{ans_md}"
+                        fb_follow_err = st.session_state.get("ai_last_fallback_err", "")
+                        fb_reason = f"；原因：`{fb_follow_err}`" if fb_follow_err else ""
+                        ans_md = f"*（⚠️ `{selected_model}` 暫時無法連線，已自動切換為 `{used_follow_model}` 回覆{fb_reason}）*\n\n{ans_md}"
                 st.markdown(ans_md)
                 if used_tools:
                     st.caption("🛠️ Python 查表：" + " → ".join(f"`{t}`" for t in used_tools))
