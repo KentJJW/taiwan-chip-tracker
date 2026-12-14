@@ -79,6 +79,16 @@
     "source": "gemini",
     "updated_at": "2026-12-12"
   },
+  "2023": {
+    "name": "燁輝",
+    "tags": [
+      "鍍鋅鋼捲",
+      "烤漆鋼捲"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-14"
+  },
   "2027": {
     "name": "大成鋼",
     "tags": [
@@ -118,6 +128,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-10"
+  },
+  "2254": {
+    "name": "巨鎧精密-創",
+    "tags": [
+      "汽車車燈",
+      "AM車燈"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-14"
   },
   "2312": {
     "name": "金寶",
@@ -377,6 +397,16 @@
     "source": "gemini",
     "updated_at": "2026-12-05"
   },
+  "3227": {
+    "name": "原相",
+    "tags": [
+      "CMOS感測",
+      "電競週邊"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-14"
+  },
   "3260": {
     "name": "威剛",
     "tags": [
@@ -435,6 +465,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-09"
+  },
+  "3653": {
+    "name": "健策",
+    "tags": [
+      "AI散熱",
+      "導線架"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-14"
   },
   "3661": {
     "name": "世芯-KY",
@@ -622,6 +662,16 @@
     "industry": "",
     "source": "moneydj",
     "updated_at": "2026-12-04"
+  },
+  "6231": {
+    "name": "系微",
+    "tags": [
+      "BIOS韌體",
+      "BMC韌體"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-14"
   },
   "6245": {
     "name": "立端",
