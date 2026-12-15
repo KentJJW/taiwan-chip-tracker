@@ -1,14 +1,11 @@
 {
   "completeness": {
-    "is_complete": false,
-    "missing_items": [
-      "融資融券",
-      "借券賣出"
-    ],
+    "is_complete": true,
+    "missing_items": [],
     "has_broker": true,
     "has_conc5": true,
-    "has_margin": false,
-    "has_sbl": false,
+    "has_margin": true,
+    "has_sbl": true,
     "has_trust": true,
     "anchor_date": "2026-12-15"
   },
@@ -37,7 +34,7 @@
         "detail": "全市場 5/10/20 日集中度同步為負（-1.6% / -1.1% / -0.6%）。"
       }
     ],
-    "conviction_score": null,
+    "conviction_score": 39,
     "score_breakdown": {
       "base": 50,
       "trend_total": -11,
@@ -58,12 +55,9 @@
     "margin_quadrant": 0,
     "sbl_mode": "neutral",
     "few_holding_up": false,
-    "is_incomplete": true,
-    "missing_items": [
-      "融資融券",
-      "借券賣出"
-    ],
-    "is_locked": false
+    "is_incomplete": false,
+    "missing_items": [],
+    "is_locked": true
   },
   "concentrations": {
     "d5": {
@@ -352,20 +346,20 @@
     "date": "2026-12-15",
     "is_pending": false,
     "pending_date": "",
-    "ytd": 19026,
-    "period": 19026,
-    "d1": -556,
-    "d5": -955,
-    "d10": -636,
-    "d20": 3655,
+    "ytd": 18902,
+    "period": 18902,
+    "d1": -680,
+    "d5": -1079,
+    "d10": -760,
+    "d20": 3531,
     "streak": -3,
-    "ctrl_pct": 1.8,
+    "ctrl_pct": 1.7,
     "cost": 2924.69,
-    "inv": 11896,
+    "inv": 11772,
     "pnl_pct": -24.61,
-    "holding_pct": 16.55,
+    "holding_pct": 16.52,
     "phase": {
-      "tier_label": "⚠️ 高水位警戒 (16.55%)",
+      "tier_label": "⚠️ 高水位警戒 (16.52%)",
       "tier_level": "warn",
       "momentum": "波段轉賣（連賣 3 日）",
       "momentum_level": "bear"
@@ -390,8 +384,32 @@
     "few_holding_up": false
   },
   "broker_diff_info": null,
-  "margin_info": null,
-  "sbl_info": null,
+  "margin_info": {
+    "date": "2026-12-15",
+    "lag_days": 0,
+    "is_latest": true,
+    "latest_bal": 3038,
+    "chg_5d": 134,
+    "chg_5d_pct": 4.61,
+    "chg_5d_z": 0.92,
+    "chg_5d_vol_pct": 0.99,
+    "short_bal": 20,
+    "short_margin_ratio": 0.66,
+    "quadrant": 0,
+    "domestic_top_buy_5d": 53
+  },
+  "sbl_info": {
+    "date": "2026-12-15",
+    "lag_days": 0,
+    "is_latest": true,
+    "latest_bal": 3611,
+    "chg_5d": 86,
+    "chg_5d_pct": 2.44,
+    "chg_5d_z": -0.24,
+    "chg_5d_vol_pct": 0.63,
+    "chg_1d": 11,
+    "sbl_mode": "neutral"
+  },
   "tdcc_info": {
     "date": "2026-12-11",
     "age_days": 4,
@@ -939,7 +957,7 @@
       "total_holders": 119021
     }
   ],
-  "last_updated": "2026-12-15 19:28",
+  "last_updated": "2026-12-15 21:54",
   "debug_notes": [],
-  "github_sync": "✅ GitHub Actions 自動滾動同步（近 22 日）"
+  "github_sync": "✅ 已單次打包同步（全部更新 14 檔）"
 }

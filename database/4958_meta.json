@@ -1,14 +1,11 @@
 {
   "completeness": {
-    "is_complete": false,
-    "missing_items": [
-      "融資融券",
-      "借券賣出"
-    ],
+    "is_complete": true,
+    "missing_items": [],
     "has_broker": true,
     "has_conc5": true,
-    "has_margin": false,
-    "has_sbl": false,
+    "has_margin": true,
+    "has_sbl": true,
     "has_trust": true,
     "anchor_date": "2026-12-15"
   },
@@ -47,7 +44,7 @@
         "detail": "近 5 日波段分點僅 11 買 / 24 賣，搭配負集中度確認大戶全面撤離。"
       }
     ],
-    "conviction_score": null,
+    "conviction_score": 34,
     "score_breakdown": {
       "base": 50,
       "trend_total": -13,
@@ -68,12 +65,9 @@
     "margin_quadrant": 0,
     "sbl_mode": "neutral",
     "few_holding_up": false,
-    "is_incomplete": true,
-    "missing_items": [
-      "融資融券",
-      "借券賣出"
-    ],
-    "is_locked": false
+    "is_incomplete": false,
+    "missing_items": [],
+    "is_locked": true
   },
   "concentrations": {
     "d5": {
@@ -422,8 +416,32 @@
     "few_holding_up": false
   },
   "broker_diff_info": null,
-  "margin_info": null,
-  "sbl_info": null,
+  "margin_info": {
+    "date": "2026-12-15",
+    "lag_days": 0,
+    "is_latest": true,
+    "latest_bal": 21649,
+    "chg_5d": -890,
+    "chg_5d_pct": -3.95,
+    "chg_5d_z": 0.06,
+    "chg_5d_vol_pct": 0.89,
+    "short_bal": 189,
+    "short_margin_ratio": 0.87,
+    "quadrant": 0,
+    "domestic_top_buy_5d": 309
+  },
+  "sbl_info": {
+    "date": "2026-12-15",
+    "lag_days": 0,
+    "is_latest": true,
+    "latest_bal": 55863,
+    "chg_5d": 475,
+    "chg_5d_pct": 0.86,
+    "chg_5d_z": -0.11,
+    "chg_5d_vol_pct": 0.48,
+    "chg_1d": 0,
+    "sbl_mode": "neutral"
+  },
   "tdcc_info": {
     "date": "2026-12-11",
     "age_days": 4,
@@ -982,7 +1000,7 @@
       "total_holders": 223870
     }
   ],
-  "last_updated": "2026-12-15 19:30",
+  "last_updated": "2026-12-15 21:56",
   "debug_notes": [],
-  "github_sync": "✅ GitHub Actions 自動滾動同步（近 22 日）"
+  "github_sync": "✅ 已單次打包同步（全部更新 14 檔）"
 }

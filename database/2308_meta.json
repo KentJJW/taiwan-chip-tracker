@@ -1,14 +1,11 @@
 {
   "completeness": {
-    "is_complete": false,
-    "missing_items": [
-      "融資融券",
-      "借券賣出"
-    ],
+    "is_complete": true,
+    "missing_items": [],
     "has_broker": true,
     "has_conc5": true,
-    "has_margin": false,
-    "has_sbl": false,
+    "has_margin": true,
+    "has_sbl": true,
     "has_trust": true,
     "anchor_date": "2026-12-15"
   },
@@ -47,7 +44,7 @@
         "detail": "千張大戶比率下滑且總股東人數增加。"
       }
     ],
-    "conviction_score": null,
+    "conviction_score": 32,
     "score_breakdown": {
       "base": 50,
       "trend_total": -17,
@@ -68,12 +65,9 @@
     "margin_quadrant": 0,
     "sbl_mode": "neutral",
     "few_holding_up": false,
-    "is_incomplete": true,
-    "missing_items": [
-      "融資融券",
-      "借券賣出"
-    ],
-    "is_locked": false
+    "is_incomplete": false,
+    "missing_items": [],
+    "is_locked": true
   },
   "concentrations": {
     "d5": {
@@ -350,16 +344,16 @@
     "date": "2026-12-15",
     "is_pending": false,
     "pending_date": "",
-    "ytd": -3146,
-    "period": -3146,
-    "d1": -1599,
-    "d5": -5306,
-    "d10": -7839,
-    "d20": -4174,
+    "ytd": -3135,
+    "period": -3135,
+    "d1": -1588,
+    "d5": -5295,
+    "d10": -7828,
+    "d20": -4163,
     "streak": -1,
     "ctrl_pct": -0.1,
     "cost": 1329.49,
-    "inv": 944,
+    "inv": 955,
     "pnl_pct": -30.88,
     "holding_pct": 4.3,
     "phase": {
@@ -388,8 +382,32 @@
     "few_holding_up": false
   },
   "broker_diff_info": null,
-  "margin_info": null,
-  "sbl_info": null,
+  "margin_info": {
+    "date": "2026-12-15",
+    "lag_days": 0,
+    "is_latest": true,
+    "latest_bal": 9253,
+    "chg_5d": -11,
+    "chg_5d_pct": -0.12,
+    "chg_5d_z": 0.03,
+    "chg_5d_vol_pct": 0.02,
+    "short_bal": 44,
+    "short_margin_ratio": 0.48,
+    "quadrant": 0,
+    "domestic_top_buy_5d": 1755
+  },
+  "sbl_info": {
+    "date": "2026-12-15",
+    "lag_days": 0,
+    "is_latest": true,
+    "latest_bal": 10782,
+    "chg_5d": -683,
+    "chg_5d_pct": -5.96,
+    "chg_5d_z": -0.55,
+    "chg_5d_vol_pct": 1.01,
+    "chg_1d": 0,
+    "sbl_mode": "neutral"
+  },
   "tdcc_info": {
     "date": "2026-12-11",
     "age_days": 4,
@@ -943,7 +961,7 @@
       "total_holders": 736900
     }
   ],
-  "last_updated": "2026-12-15 19:27",
+  "last_updated": "2026-12-15 21:57",
   "debug_notes": [],
-  "github_sync": "✅ GitHub Actions 自動滾動同步（近 22 日）"
+  "github_sync": "✅ 已單次打包同步（全部更新 14 檔）"
 }
