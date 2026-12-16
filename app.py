@@ -2569,7 +2569,8 @@ def show_ai_chip_dialog(
 @st.dialog("🏆 全市場籌碼 Top 10 掃描榜", width="large")
 def show_market_top10_dialog(saved_list: list):
     store = load_market_top10()
-    tw_today_str = datetime.now(TW_TZ).strftime("%Y-%m-%d")
+    now_dlg = datetime.now(TW_TZ)
+    tw_today_str = now_dlg.strftime("%Y-%m-%d")
 
     def _fmt_date_wd(d_str: str) -> str:
         try:
@@ -2577,38 +2578,67 @@ def show_market_top10_dialog(saved_list: list):
         except Exception:
             return str(d_str)
 
+    def _build_date_options(hist_dict: dict) -> tuple[list[str], list[str]]:
+        """合併已留存日期與近 5 個工作日（供漏掃日期直接選擇補掃）"""
+        saved_dts = sorted(hist_dict.keys(), reverse=True)
+        recent_wd: list[str] = []
+        d_cursor = now_dlg
+        # 盤中（14:00 前）尚未收盤，不把今日列為「未掃描」預設補掃選項，改從前一個工作日往回列 5 個工作日
+        if d_cursor.weekday() < 5 and d_cursor.hour < 14:
+            d_cursor = d_cursor - timedelta(days=1)
+        for _ in range(14):
+            if d_cursor.weekday() < 5:
+                recent_wd.append(d_cursor.strftime("%Y-%m-%d"))
+                if len(recent_wd) >= 5:
+                    break
+            d_cursor = d_cursor - timedelta(days=1)
+        merged = sorted(set(saved_dts) | set(recent_wd), reverse=True)
+        return saved_dts, merged
+
     pre_history = store.get("history") or {}
-    pre_dates = sorted(pre_history.keys(), reverse=True)
+    pre_saved_dates, pre_all_dates = _build_date_options(pre_history)
     cur_sel_date = st.session_state.get("top10_view_date")
-    if cur_sel_date not in pre_dates:
-        cur_sel_date = pre_dates[0] if pre_dates else ""
+    if cur_sel_date not in pre_all_dates:
+        cur_sel_date = pre_saved_dates[0] if pre_saved_dates else (pre_all_dates[0] if pre_all_dates else "")
+    cur_is_saved = bool(cur_sel_date and cur_sel_date in pre_history)
 
     ctl_l, ctl_mid, ctl_r1, ctl_r2 = st.columns([0.78, 1.62, 1.18, 1.07], vertical_alignment="center")
     with ctl_r1:
         run_now = st.button("🔍 立即手動掃描", key="btn_run_top10_scan_now", type="primary", width="stretch")
     with ctl_r2:
+        rescan_lbl = "🔁 重掃此日期" if cur_is_saved else "📥 補掃此日期"
+        rescan_help = (
+            f"以現行新規則（含隔日沖階梯扣分與警示標籤）重新掃描 {cur_sel_date}，"
+            f"並保留該日原榜個股優先複驗及自動補算後 5 日最高收盤"
+            if cur_is_saved
+            else (
+                f"精準補掃尚未留存之 {cur_sel_date} 雙榜（並自動補算前序榜單後 5 日最高收盤）"
+                if cur_sel_date
+                else "尚無可掃描日期"
+            )
+        )
         rescan_cur = st.button(
-            "🔁 重掃此日期",
+            rescan_lbl,
             key="btn_rescan_top10_view_date",
             type="secondary",
             disabled=not bool(cur_sel_date),
-            help=(
-                f"以現行新規則（含隔日沖階梯扣分與警示標籤）重新掃描 {cur_sel_date}，"
-                f"並保留該日原榜個股優先複驗及自動補算後 5 日最高收盤"
-                if cur_sel_date
-                else "尚無可重掃的留存日期"
-            ),
+            help=rescan_help,
             width="stretch",
         )
 
     scan_feedback = None
     if run_now or (rescan_cur and cur_sel_date):
         is_rescan_mode = bool(rescan_cur and cur_sel_date and not run_now)
+        is_backfill_mode = bool(is_rescan_mode and not cur_is_saved)
         override_arg = cur_sel_date if is_rescan_mode else None
         init_txt = (
-            f"準備以最新規則重掃 {cur_sel_date} 雙榜..."
-            if is_rescan_mode
-            else "準備啟動全市場兩階段雙榜掃描..."
+            f"準備精準補掃 {cur_sel_date} 雙榜..."
+            if is_backfill_mode
+            else (
+                f"準備以最新規則重掃 {cur_sel_date} 雙榜..."
+                if is_rescan_mode
+                else "準備啟動全市場兩階段雙榜掃描..."
+            )
         )
         prog_bar = st.progress(0.0, text=init_txt)
         try:
@@ -2621,7 +2651,9 @@ def show_market_top10_dialog(saved_list: list):
             )
             prog_bar.empty()
             if scan_res.get("status") == "no_today_data":
-                if is_rescan_mode:
+                if is_backfill_mode:
+                    scan_feedback = ("warn", f"⏳ 無法補掃 {cur_sel_date}：{scan_res.get('reason', '該日盤後資料尚未齊全或為休市日')}")
+                elif is_rescan_mode:
                     scan_feedback = ("warn", f"⏳ 無法重掃 {cur_sel_date}：{scan_res.get('reason', '該日盤後資料尚未齊全')}")
                 else:
                     scan_feedback = ("warn", f"⏳ 尚無今日（{scan_res.get('today', tw_today_str)}）資料：{scan_res.get('reason', '上市或上櫃盤後資料尚未完整公布')}")
@@ -2631,7 +2663,11 @@ def show_market_top10_dialog(saved_list: list):
                 rec = scan_res.get("record") or {}
                 st.session_state["top10_view_date"] = rec.get("anchor_date", override_arg or tw_today_str)
                 b_cnt = len(rec.get("breakout_top10") or [])
-                act_verb = "已以新規則重掃完成" if is_rescan_mode else "雙榜掃描完成"
+                act_verb = (
+                    "補掃完成"
+                    if is_backfill_mode
+                    else ("已以新規則重掃完成" if is_rescan_mode else "雙榜掃描完成")
+                )
                 scan_feedback = (
                     "ok",
                     f"{act_verb}！基準日 {_fmt_date_wd(rec.get('anchor_date', ''))}，共評估 {rec.get('evaluated_count')} 檔純市場候選股"
@@ -2642,7 +2678,8 @@ def show_market_top10_dialog(saved_list: list):
             scan_feedback = ("err", f"掃描過程發生異常：{e}")
 
     history = store.get("history") or {}
-    avail_dates = sorted(history.keys(), reverse=True)
+    saved_dates, all_date_options = _build_date_options(history)
+    latest_saved_dt = saved_dates[0] if saved_dates else ""
 
     with ctl_l:
         st.markdown(
@@ -2651,18 +2688,24 @@ def show_market_top10_dialog(saved_list: list):
         )
 
     view_date = ""
-    if avail_dates:
-        if st.session_state.get("top10_view_date") not in avail_dates:
-            st.session_state["top10_view_date"] = avail_dates[0]
+    if all_date_options:
+        if st.session_state.get("top10_view_date") not in all_date_options:
+            st.session_state["top10_view_date"] = latest_saved_dt or all_date_options[0]
+
+        def _fmt_opt_date(d: str) -> str:
+            if d not in history:
+                return f"{_fmt_date_wd(d)}（尚未掃描）"
+            if d == tw_today_str:
+                return f"{_fmt_date_wd(d)}（今日）"
+            if d == latest_saved_dt:
+                return f"{_fmt_date_wd(d)}（最新留存）"
+            return _fmt_date_wd(d)
+
         with ctl_mid:
             view_date = st.selectbox(
                 "回看榜單日期",
-                options=avail_dates,
-                format_func=lambda d: (
-                    f"{_fmt_date_wd(d)}（今日）"
-                    if d == tw_today_str
-                    else (f"{_fmt_date_wd(d)}（最新留存）" if d == avail_dates[0] else _fmt_date_wd(d))
-                ),
+                options=all_date_options,
+                format_func=_fmt_opt_date,
                 key="top10_view_date",
                 label_visibility="collapsed",
             )
@@ -2678,12 +2721,20 @@ def show_market_top10_dialog(saved_list: list):
             st.warning(msg)
         else:
             st.error(msg)
+    elif view_date and view_date not in history:
+        st.info(f"📅 **{_fmt_date_wd(view_date)}** 尚未留存掃描紀錄；請點擊右上方「📥 **補掃此日期**」精準補掃該日雙榜。")
     else:
-        now_dlg = datetime.now(TW_TZ)
         if now_dlg.weekday() >= 5:
             last_fri_str = (now_dlg - timedelta(days=now_dlg.weekday() - 4)).strftime("%Y-%m-%d")
             if last_fri_str not in history:
                 st.info(f"ℹ️ 尚無最近交易日（{_fmt_date_wd(last_fri_str)}）掃描紀錄；可點擊「🔍 立即手動掃描」補掃最新交易日榜單。")
+        elif now_dlg.hour < 14:
+            prev_wd = now_dlg - timedelta(days=1)
+            while prev_wd.weekday() >= 5:
+                prev_wd -= timedelta(days=1)
+            prev_wd_str = prev_wd.strftime("%Y-%m-%d")
+            if prev_wd_str not in history:
+                st.info(f"ℹ️ 尚無前一個交易日（{_fmt_date_wd(prev_wd_str)}）掃描紀錄；可點擊「🔍 立即手動掃描」，或在日期選單切換至該日按「📥 補掃此日期」。")
         elif tw_today_str not in history:
             st.info(f"ℹ️ 尚無今日（{_fmt_date_wd(tw_today_str)}）掃描紀錄；待上市與上櫃盤後資料皆公布後可點擊「🔍 立即手動掃描」補掃或更新。")
 
@@ -2694,10 +2745,12 @@ def show_market_top10_dialog(saved_list: list):
     ch = data.get("channel_stats") or {}
     diag = data.get("diagnostics") or {}
     rescan_tag = "（已重掃）" if diag.get("rescanned") else ""
+    warn_list = diag.get("warnings") or []
+    warn_seg = f" ｜ ⚠️ {'；'.join(str(w) for w in warn_list)}" if warn_list else ""
     st.caption(
         f"掃描時間：**{data.get('scan_time', '-')}{rescan_tag}** ｜ 基準日：**{_fmt_date_wd(data.get('anchor_date', view_date))}** ｜ "
         f"純市場評估 **{data.get('evaluated_count', 0)}/{diag.get('selected', ch.get('selected', '?'))}** 檔"
-        f"（上市 {diag.get('twse_ok', '?')} ＋ 上櫃 {diag.get('tpex_ok', '?')}）｜ 已保存 **{len(avail_dates)}/60** 日"
+        f"（上市 {diag.get('twse_ok', '?')} ＋ 上櫃 {diag.get('tpex_ok', '?')}）｜ 已保存 **{len(saved_dates)}/60** 日{warn_seg}"
     )
     drops = diag.get("drops") or {}
     drop_txt = "、".join(f"{k}:{v}" for k, v in drops.items()) if drops else "無異常剔除"
