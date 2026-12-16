@@ -985,17 +985,23 @@ def _fetch_moneydj_5d_main_buy(market_code: str = "0", limit: int = 25, mirror: 
 # =====================================================================
 def _extract_ticker_df(raw: pd.DataFrame, tk: str, single_mode: bool) -> pd.DataFrame | None:
     try:
-        if single_mode:
-            sub = raw.copy()
-        elif isinstance(raw.columns, pd.MultiIndex):
+        if isinstance(raw.columns, pd.MultiIndex):
             lvl0 = set(raw.columns.get_level_values(0))
             lvl1 = set(raw.columns.get_level_values(1))
             if tk in lvl0:
                 sub = raw[tk].copy()
             elif tk in lvl1:
                 sub = raw.xs(tk, axis=1, level=1).copy()
+            elif single_mode:
+                sub = raw.copy()
+                if "Close" in lvl1 and "Close" not in lvl0:
+                    sub.columns = sub.columns.get_level_values(1)
+                else:
+                    sub.columns = sub.columns.get_level_values(0)
             else:
                 return None
+        elif single_mode:
+            sub = raw.copy()
         else:
             return None
         if isinstance(sub.columns, pd.MultiIndex):
@@ -1747,23 +1753,35 @@ def _update_history_post5_highs(
     if not history or not target_date:
         return history
 
-    # 1. 收集所有尚未鎖定之歷史日期與個股清單
+    # 1. 收集所有尚未鎖定之歷史日期與個股清單（並自癒舊版誤鎖定且 post5_high_close 為空之 20 日曆日內紀錄）
     need_tickers: dict[str, str] = {}
     min_hist_date = ""
     open_dates: list[str] = []
+    target_dt_obj = datetime.strptime(target_date, "%Y-%m-%d")
 
     for d_hist, rec in history.items():
         if not isinstance(rec, dict) or d_hist >= target_date:
             continue
+        try:
+            hist_cal_gap = (target_dt_obj - datetime.strptime(d_hist, "%Y-%m-%d")).days
+        except Exception:
+            hist_cal_gap = 999
         has_open_item = False
         for board_key in ("top10", "breakout_top10"):
             for it in (rec.get(board_key) or []):
                 if not isinstance(it, dict):
                     continue
-                if it.get("post5_locked") or int(it.get("post5_days", 0) or 0) >= 5:
+                has_p5_val = (it.get("post5_high_close") is not None) or (it.get("post5_high") is not None)
+                is_finalized = (
+                    (it.get("post5_locked") or int(it.get("post5_days", 0) or 0) >= 5)
+                    and (has_p5_val or hist_cal_gap > 20)
+                )
+                if is_finalized:
                     it["post5_locked"] = True
                     it.pop("post5_daily", None)
                     continue
+                if it.get("post5_locked") and not has_p5_val:
+                    it["post5_locked"] = False
                 code = str(it.get("code", "")).strip()
                 if not code:
                     continue
@@ -1835,7 +1853,6 @@ def _update_history_post5_highs(
     if official_today:
         all_mkt_dates_set.add(target_date)
     all_mkt_dates = sorted(all_mkt_dates_set)
-    target_dt_obj = datetime.strptime(target_date, "%Y-%m-%d")
 
     for d_hist in open_dates:
         rec = history.get(d_hist)
@@ -1878,7 +1895,8 @@ def _update_history_post5_highs(
                     merged[target_date] = official_today[code]
 
                 if not merged:
-                    if window_complete:
+                    # 單次 yf 暫時抓空時保留重試機會，僅在超過 20 日曆日仍完全無報價（如停牌／下市）才鎖定
+                    if window_complete and cal_gap > 20:
                         it["post5_locked"] = True
                         it.pop("post5_daily", None)
                     continue
@@ -1898,14 +1916,15 @@ def _update_history_post5_highs(
                         worst_lo = lo_v
                 last_close = merged[ordered_days[-1]][2]
 
+                should_lock = (len(ordered_days) >= 5) or (window_complete and (len(ordered_days) >= 3 or cal_gap > 20))
                 it["post5_high_close"] = round(float(best_hi_close), 2)
                 it["post5_high"] = round(float(best_hi), 2)
                 it["post5_high_date"] = best_hi_dt
                 it["post5_low"] = round(float(worst_lo), 2)
                 it["post5_last_close"] = round(float(last_close), 2)
-                it["post5_days"] = 5 if window_complete else len(ordered_days)
+                it["post5_days"] = 5 if should_lock else len(ordered_days)
 
-                if window_complete or len(ordered_days) >= 5:
+                if should_lock:
                     it["post5_locked"] = True
                     it.pop("post5_daily", None)
                 else:
@@ -2310,8 +2329,8 @@ def run_market_top10_scan(
         def _refine_one(c_code: str):
             rp = refine_map[c_code]
             sess = _get_thread_session()
-            tdcc_wks = 4 if (override_dt and override_dt < tw_today) else 2
-            hist_2w = _fetch_tdcc_from_qry_stock(sess, c_code, max_weeks=tdcc_wks)
+            tdcc_anchor = rp["anchor_dt"] if (override_dt and override_dt < tw_today) else None
+            hist_2w = _fetch_tdcc_from_qry_stock(sess, c_code, max_weeks=2, anchor_date=tdcc_anchor)
             by_d = {h["date"]: h for h in (rp["tdcc_init"] + hist_2w) if isinstance(h, dict) and h.get("date")}
             tdcc_hist = sorted(by_d.values(), key=lambda x: x["date"])
             if len(tdcc_hist) < 2:
