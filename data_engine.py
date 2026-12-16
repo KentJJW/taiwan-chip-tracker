@@ -718,7 +718,7 @@ def _extract_brokers_from_html(html: str, symmetric: bool = False, limit: int | 
     return list(brokers.values())
 
 
-def _parse_zco_totals(html: str) -> tuple[float, float]:
+def _parse_zco_totals(html: str) -> tuple[float | None, float | None]:
     soup = BeautifulSoup(html, "html.parser")
     buy_total = None
     sell_total = None
@@ -740,6 +740,7 @@ def _parse_zco_totals(html: str) -> tuple[float, float]:
 
     b_sum = 0.0
     s_sum = 0.0
+    found_rows = False
     for tr in soup.find_all("tr"):
         tds = tr.find_all("td", recursive=False)
         if len(tds) >= 10:
@@ -749,10 +750,14 @@ def _parse_zco_totals(html: str) -> tuple[float, float]:
                 v = _to_clean_float(tds[3].get_text(strip=True))
                 if v is not None:
                     b_sum += abs(v)
+                    found_rows = True
             if right_a and "zco0" in right_a["href"].lower():
                 v = _to_clean_float(tds[8].get_text(strip=True))
                 if v is not None:
                     s_sum += abs(v)
+                    found_rows = True
+    if not found_rows:
+        return None, None
     return b_sum, s_sum
 
 
@@ -815,6 +820,8 @@ def fetch_period_concentration(stock_id: str, start_date: str, end_date: str, pe
         return {"pct": None, "net": 0, "buy15": 0, "sell15": 0}
 
     buy15, sell15 = _parse_zco_totals(html)
+    if buy15 is None or sell15 is None:
+        return {"pct": None, "net": 0, "buy15": 0, "sell15": 0}
     net_15 = buy15 - sell15
     pct = round((net_15 / period_vol) * 100, 2)
     return {
@@ -1131,11 +1138,20 @@ def fetch_sbl_history(
         markets = [preferred_suffix] if preferred_suffix in (".TW", ".TWO") else [".TW", ".TWO"]
         official_rows = []
         for ad_date in dates_to_fetch:
+            found_val = None
+            non_empty_mkts = 0
             for mkt in markets:
                 day_map = _fetch_official_sbl_day_map(sess, ad_date, mkt)
-                if stock_id in day_map:
-                    official_rows.append({"date": ad_date, "sbl_bal": day_map[stock_id]})
-                    break
+                if day_map:
+                    non_empty_mkts += 1
+                    if stock_id in day_map:
+                        found_val = float(day_map[stock_id])
+                        break
+            if found_val is not None:
+                official_rows.append({"date": ad_date, "sbl_bal": found_val})
+            elif non_empty_mkts == len(markets):
+                # 官方借券表已公布但未列示該股，代表當日借券賣出餘額歸零 (0.0)，避免誤判缺件卡在結算中
+                official_rows.append({"date": ad_date, "sbl_bal": 0.0})
         if official_rows:
             df_off = pd.DataFrame(official_rows)
             if df_out.empty:
@@ -1237,7 +1253,12 @@ def _get_tdcc_market_map(session: requests.Session | None = None) -> dict[str, d
         return _TDCC_CACHE.get("map") or {}
 
 
-def _fetch_tdcc_from_qry_stock(session: requests.Session | None, stock_id: str, max_weeks: int = 2) -> list[dict]:
+def _fetch_tdcc_from_qry_stock(
+    session: requests.Session | None,
+    stock_id: str,
+    max_weeks: int = 2,
+    anchor_date: str | None = None,
+) -> list[dict]:
     """
     備援／首週補歷史：透過集保官方單股查詢頁 (qryStock) 直接抓最新 1～2 週股權分散表，
     避免全市場大檔超時，並讓新加入的個股當下即可算出週變化。
@@ -1270,7 +1291,12 @@ def _fetch_tdcc_from_qry_stock(session: requests.Session | None, stock_id: str, 
         if not token or not avail_dates:
             return []
 
-        for target_dt in avail_dates[:max_weeks]:
+        avail_sorted = sorted(set(avail_dates), reverse=True)
+        if anchor_date:
+            anchor_compact = re.sub(r"\D", "", str(anchor_date))[:8]
+            if len(anchor_compact) == 8:
+                avail_sorted = [d for d in avail_sorted if d <= anchor_compact]
+        for target_dt in avail_sorted[:max_weeks]:
             if not token:
                 break
             payload = {
@@ -1994,8 +2020,9 @@ def analyze_main_force(
 
         wave_cols_full = [c for c in wave_broker_names if c in full_df.columns]
         if wave_cols_full:
-            merged_wave = full_price.merge(full_df[["date"] + wave_cols_full], on="date", how="left").fillna(0.0)
-            wave_daily_series = merged_wave[wave_cols_full].apply(pd.to_numeric, errors="coerce").fillna(0.0).sum(axis=1)
+            merged_wave = full_price.merge(full_df[["date"] + wave_cols_full], on="date", how="left")
+            merged_wave[wave_cols_full] = merged_wave[wave_cols_full].apply(pd.to_numeric, errors="coerce").fillna(0.0)
+            wave_daily_series = merged_wave[wave_cols_full].sum(axis=1)
             _, w_cost_20d, w_inv_20d = calculate_main_force_cost(merged_wave, wave_daily_series, window_days=20)
             w_pnl_20d = round((latest_close_full - w_cost_20d) / w_cost_20d * 100.0, 2) if (w_cost_20d > 0 and w_inv_20d > 0) else None
         else:
@@ -2083,6 +2110,20 @@ def analyze_main_force(
         "single_dom_broker": top_dom_broker,
     }
 
+    price_1d_pct = 0.0
+    if len(full_price) >= 2:
+        close_now_1d = float(full_price.iloc[-1]["close"])
+        close_prev_1d = float(full_price.iloc[-2]["close"])
+        price_1d_pct = ((close_now_1d - close_prev_1d) / close_prev_1d * 100.0) if close_prev_1d > 0 else 0.0
+
+    price_5d_pct = 0.0
+    if len(full_price) >= 5:
+        close_now = float(full_price.iloc[-1]["close"])
+        close_5d_ago = float(full_price.iloc[-6]["close"]) if len(full_price) >= 6 else float(full_price.iloc[0]["close"])
+        price_5d_pct = ((close_now - close_5d_ago) / close_5d_ago * 100.0) if close_5d_ago > 0 else 0.0
+
+    c5_pct = conc_out.get("d5", {}).get("pct")
+
     if not top3_names:
         scenario = evaluate_chip_scenario(
             top3_5d=0,
@@ -2111,13 +2152,34 @@ def analyze_main_force(
             aux_aligned=aux_aligned,
             use_locked_score=use_locked_score,
         )
+        divergence_alert_bear = (
+            evaluate_divergence_alert(
+                price_5d_pct=price_5d_pct,
+                top3_5d=0,
+                top3_5d_ctrl_pct=0.0,
+                latest_close=latest_close_full,
+                top3_5d_amount_ntd=0.0,
+                top3_5d_ctrl_z=None,
+                conc_5d=c5_pct,
+                trust_info=trust_info,
+                margin_info=margin_info,
+                sbl_info=sbl_info,
+                wave_agg_info=wave_agg_info,
+                price_1d_pct=price_1d_pct,
+                conviction_score=scenario.get("conviction_score"),
+                top3_1d=0,
+                day_trade_info=day_trade_info,
+            )
+            if completeness["is_complete"]
+            else None
+        )
         return {
             "completeness": completeness,
             "main_force_html": "無波段買超分點主力（偏空格局）",
             "main_force_sub_lines": ["近 60 日追蹤券商分點累計皆為淨賣超"],
             "status_html": "🟢 空方主導／出貨格局",
             "status_sub": "",
-            "divergence_alert": None,
+            "divergence_alert": divergence_alert_bear,
             "scenario": scenario,
             "concentrations": conc_out,
             "broker_tags": broker_tags,
@@ -2156,7 +2218,8 @@ def analyze_main_force(
     merged_p1 = full_price.merge(full_df[["date", primary_player]], on="date", how="left").fillna({primary_player: 0.0})
     _, p1_cost, p1_inv = calculate_main_force_cost(merged_p1, merged_p1[primary_player], window_days=lb_days)
 
-    merged_top3 = full_price.merge(full_df[["date"] + top3_names], on="date", how="left").fillna(0.0)
+    merged_top3 = full_price.merge(full_df[["date"] + top3_names], on="date", how="left")
+    merged_top3[top3_names] = merged_top3[top3_names].apply(pd.to_numeric, errors="coerce").fillna(0.0)
     top3_daily_series = merged_top3[top3_names].sum(axis=1)
     _, top3_cost, top3_inv = calculate_main_force_cost(merged_top3, top3_daily_series, window_days=lb_days)
 
@@ -2198,20 +2261,7 @@ def analyze_main_force(
     else:
         top3_5d_ctrl_z = None
 
-    price_1d_pct = 0.0
-    if len(full_price) >= 2:
-        close_now_1d = float(full_price.iloc[-1]["close"])
-        close_prev_1d = float(full_price.iloc[-2]["close"])
-        price_1d_pct = ((close_now_1d - close_prev_1d) / close_prev_1d * 100.0) if close_prev_1d > 0 else 0.0
-
-    price_5d_pct = 0.0
-    if len(full_price) >= 5:
-        close_now = float(full_price.iloc[-1]["close"])
-        close_5d_ago = float(full_price.iloc[-6]["close"]) if len(full_price) >= 6 else float(full_price.iloc[0]["close"])
-        price_5d_pct = ((close_now - close_5d_ago) / close_5d_ago * 100.0) if close_5d_ago > 0 else 0.0
-
     top3_1d = int(round(top3_daily_series.iloc[-1])) if len(top3_daily_series) >= 1 else 0
-    c5_pct = conc_out.get("d5", {}).get("pct")
 
     scenario = evaluate_chip_scenario(
         top3_5d=top3_5d,
