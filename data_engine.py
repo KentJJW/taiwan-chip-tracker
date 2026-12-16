@@ -30,6 +30,7 @@ from strategy import (
     compute_broker_breadth,
     evaluate_trust_phase,
     evaluate_chip_scenario,
+    rebuild_locked_scenario_text,
     evaluate_divergence_alert,
     simulate_swing_backtest,
     extract_swing_status,
@@ -256,6 +257,7 @@ def calculate_main_force_cost(
     df_price: pd.DataFrame,
     daily_net: pd.Series,
     window_days: int | None = None,
+    start_date_min: str | None = None,
 ) -> tuple[pd.Series, float, float]:
     """移動加權平均成本法（純視覺參考線用，含真實 VWAP 與除權息向下校正）"""
     ohlc_cols = [c for c in ["open", "high", "low", "close"] if c in df_price.columns]
@@ -278,6 +280,10 @@ def calculate_main_force_cost(
         adj_series = pd.Series(1.0, index=df_price.index)
 
     start_idx = max(0, len(df_price) - window_days) if (window_days and window_days > 0) else 0
+    if start_date_min and "date" in df_price.columns:
+        dates_col = df_price["date"].astype(str).tolist()
+        date_start_idx = next((idx_d for idx_d, d_v in enumerate(dates_col) if d_v >= str(start_date_min)), len(dates_col))
+        start_idx = max(start_idx, date_start_idx)
 
     inv = 0.0
     avg_cost = 0.0
@@ -1550,6 +1556,153 @@ def check_chip_completeness(
     }
 
 
+
+def _apply_locked_score_overlay(
+    scenario: dict,
+    completeness: dict,
+    aux_aligned: pd.DataFrame | None,
+    use_locked_score: bool = True,
+) -> dict:
+    """
+    統一套用 _aux.csv 已鎖定之歷史分數與子因子（供「有波段買超主力」與「純空方無買超主力」兩條分支共用）：
+    - 正確對齊 locked_trend_score / locked_momentum_score 欄位名稱
+    - 若鎖定分數／狀態／拆解與即時重算結果不同，自動同步重建 title / desc / action 並清理矛盾標籤
+    """
+    if not completeness.get("is_complete", True):
+        scenario["is_incomplete"] = True
+        scenario["missing_items"] = completeness.get("missing_items") or []
+        scenario["conviction_score"] = None
+        scenario["is_locked"] = False
+        return scenario
+
+    scenario["is_incomplete"] = False
+    scenario["missing_items"] = []
+    scenario["is_locked"] = False
+
+    if (
+        not use_locked_score
+        or aux_aligned is None
+        or aux_aligned.empty
+        or "locked_score_ver" not in aux_aligned.columns
+        or "locked_health_score" not in aux_aligned.columns
+    ):
+        return scenario
+
+    last_a = aux_aligned.iloc[-1]
+    lk_ver = str(last_a.get("locked_score_ver", "") or "").strip()
+    lk_sc_raw = pd.to_numeric(last_a.get("locked_health_score"), errors="coerce")
+    if lk_ver != SCORE_MODEL_VERSION or pd.isna(lk_sc_raw):
+        return scenario
+
+    orig_sc = scenario.get("conviction_score")
+    orig_id = int(scenario.get("id", 0) or 0)
+    orig_type = str(scenario.get("type", "neutral") or "neutral")
+    orig_sb = dict(scenario.get("score_breakdown") or {})
+
+    lk_sc = int(round(float(lk_sc_raw)))
+    scenario["conviction_score"] = lk_sc
+    scenario["is_locked"] = True
+
+    sb_cur = dict(orig_sb)
+    col_mappings = (
+        ("trend_total", ("locked_trend_score", "locked_trend_total")),
+        ("trend_wave", ("locked_trend_wave",)),
+        ("trend_conc", ("locked_trend_conc",)),
+        ("trend_tdcc", ("locked_trend_tdcc",)),
+        ("momentum_total", ("locked_momentum_score", "locked_momentum_total")),
+        ("mom_conc_breadth", ("locked_mom_conc_breadth",)),
+        ("mom_credit_sbl", ("locked_mom_credit_sbl",)),
+        ("day_trade", ("locked_day_trade",)),
+    )
+    for target_k, cand_cols in col_mappings:
+        for lk_col in cand_cols:
+            if lk_col in aux_aligned.columns:
+                num_v = pd.to_numeric(last_a.get(lk_col), errors="coerce")
+                if pd.notna(num_v):
+                    sb_cur[target_k] = int(round(float(num_v)))
+                    break
+
+    if "trend_tdcc" in sb_cur:
+        sb_cur["trend_inst"] = sb_cur["trend_tdcc"]
+        sb_cur["tdcc"] = sb_cur["trend_tdcc"]
+    if "trend_wave" in sb_cur:
+        sb_cur["wave_trust"] = sb_cur["trend_wave"]
+    if "mom_conc_breadth" in sb_cur:
+        sb_cur["conc_breadth"] = sb_cur["mom_conc_breadth"]
+        sb_cur["conc_diff"] = sb_cur["mom_conc_breadth"]
+    if "mom_credit_sbl" in sb_cur:
+        sb_cur["credit_sbl"] = sb_cur["mom_credit_sbl"]
+    scenario["score_breakdown"] = sb_cur
+
+    lk_id_val = None
+    if "locked_scenario_id" in aux_aligned.columns:
+        raw_id = pd.to_numeric(last_a.get("locked_scenario_id"), errors="coerce")
+        if pd.notna(raw_id):
+            cand_id = int(round(float(raw_id)))
+            if 1 <= cand_id <= 5:
+                lk_id_val = cand_id
+                scenario["id"] = cand_id
+                scenario["type"] = "bull" if cand_id in (1, 2) else ("bear" if cand_id == 5 else "neutral")
+
+    lk_sub_val = ""
+    if "locked_sub_type" in aux_aligned.columns:
+        raw_sub = str(last_a.get("locked_sub_type", "") or "").strip()
+        if raw_sub and raw_sub.lower() != "nan":
+            lk_sub_val = raw_sub
+            scenario["sub_type"] = raw_sub
+
+    # 檢查鎖定結果是否與即時重算出現落差（例如日後新分點入池導致即時重算變動）
+    sb_changed = any(
+        sb_cur.get(k) != orig_sb.get(k)
+        for k in ("trend_total", "trend_wave", "trend_conc", "trend_tdcc", "momentum_total", "mom_conc_breadth", "mom_credit_sbl", "day_trade")
+    )
+    score_drifted = (orig_sc is None) or (int(orig_sc) != lk_sc)
+    id_drifted = (lk_id_val is not None) and (lk_id_val != orig_id)
+
+    if score_drifted or id_drifted or sb_changed:
+        def _opt_float(col_name: str) -> float | None:
+            if col_name in aux_aligned.columns:
+                v = pd.to_numeric(last_a.get(col_name), errors="coerce")
+                if pd.notna(v):
+                    return round(float(v), 2)
+            return None
+
+        rebuilt = rebuild_locked_scenario_text(
+            conviction_score=lk_sc,
+            score_breakdown=sb_cur,
+            scenario_id=lk_id_val,
+            sub_type=lk_sub_val or str(scenario.get("sub_type", "") or ""),
+            wave_20d_ctrl=_opt_float("locked_wave_20d_ctrl"),
+            breadth_5d=_opt_float("locked_breadth_5d"),
+            conc_5d=_opt_float("locked_conc_5d"),
+            conc_20d=_opt_float("locked_conc_20d"),
+        )
+        scenario["id"] = rebuilt["id"]
+        scenario["type"] = rebuilt["type"]
+        scenario["sub_type"] = rebuilt["sub_type"]
+        scenario["title"] = rebuilt["title"]
+        scenario["desc"] = rebuilt["desc"]
+        scenario["action"] = rebuilt["action"]
+
+        # 若狀態或方向跨過門檻，移除可能與鎖定狀態互相矛盾之即時標籤，改掛鎖定快照提示
+        cur_badges = list(scenario.get("badges") or [])
+        if rebuilt["id"] != orig_id or rebuilt["type"] != orig_type:
+            if rebuilt["type"] == "bull":
+                cur_badges = [b for b in cur_badges if b.get("level") != "bear"]
+            elif rebuilt["type"] == "bear":
+                cur_badges = [b for b in cur_badges if b.get("level") != "bull"]
+            elif rebuilt["id"] == 3:
+                cur_badges = [b for b in cur_badges if b.get("level") == "info"]
+        orig_sc_txt = f"（即時重算 {int(orig_sc)} 分）" if orig_sc is not None else ""
+        cur_badges.insert(0, {
+            "label": f"🔒 鎖定快照 ({lk_sc}分)",
+            "level": "info",
+            "detail": f"此基準日分數已依原結算當下分點池鎖定為 {lk_sc} 分{orig_sc_txt}，不隨日後新分點入池回改歷史評分。",
+        })
+        scenario["badges"] = cur_badges
+
+    return scenario
+
 def analyze_main_force(
     df_price: pd.DataFrame,
     df_chips: pd.DataFrame,
@@ -1693,7 +1846,9 @@ def analyze_main_force(
             t_period_vol = period_vol
             t_close_ref = latest_close_full
 
-        t_ytd = int(round(t_full_df["投信"].sum()))
+        t_year_prefix = str(t_eff_date)[:4]
+        t_ytd_mask = t_full_df["date"].astype(str).str.startswith(t_year_prefix) if t_year_prefix else pd.Series(True, index=t_full_df.index)
+        t_ytd = int(round(t_full_df.loc[t_ytd_mask, "投信"].sum())) if t_ytd_mask.any() else int(round(t_full_df["投信"].sum()))
         t_period = int(round(t_period_chips["投信"].sum())) if "投信" in t_period_chips.columns else 0
         t_d1 = int(round(t_full_df.tail(1)["投信"].sum()))
         t_d5 = int(round(t_full_df.tail(5)["投信"].sum()))
@@ -1950,13 +2105,12 @@ def analyze_main_force(
             sbl_info["sbl_mode"] = scenario.get("sbl_mode", "neutral")
         if breadth_info is not None:
             breadth_info["few_holding_up"] = bool(scenario.get("few_holding_up", False))
-        if not completeness["is_complete"]:
-            scenario["is_incomplete"] = True
-            scenario["missing_items"] = completeness["missing_items"]
-            scenario["conviction_score"] = None
-        else:
-            scenario["is_incomplete"] = False
-            scenario["missing_items"] = []
+        scenario = _apply_locked_score_overlay(
+            scenario=scenario,
+            completeness=completeness,
+            aux_aligned=aux_aligned,
+            use_locked_score=use_locked_score,
+        )
         return {
             "completeness": completeness,
             "main_force_html": "無波段買超分點主力（偏空格局）",
@@ -2084,58 +2238,12 @@ def analyze_main_force(
     if breadth_info is not None:
         breadth_info["few_holding_up"] = bool(scenario.get("few_holding_up", False))
 
-    if not completeness["is_complete"]:
-        scenario["is_incomplete"] = True
-        scenario["missing_items"] = completeness["missing_items"]
-        scenario["conviction_score"] = None
-        scenario["is_locked"] = False
-    else:
-        scenario["is_incomplete"] = False
-        scenario["missing_items"] = []
-        scenario["is_locked"] = False
-        if (
-            use_locked_score
-            and aux_aligned is not None
-            and not aux_aligned.empty
-            and "locked_score_ver" in aux_aligned.columns
-            and "locked_health_score" in aux_aligned.columns
-        ):
-            last_a = aux_aligned.iloc[-1]
-            lk_ver = str(last_a.get("locked_score_ver", "") or "").strip()
-            lk_sc_raw = pd.to_numeric(last_a.get("locked_health_score"), errors="coerce")
-            if lk_ver == SCORE_MODEL_VERSION and pd.notna(lk_sc_raw):
-                lk_sc = int(round(float(lk_sc_raw)))
-                scenario["conviction_score"] = lk_sc
-                scenario["is_locked"] = True
-                sb_cur = dict(scenario.get("score_breakdown") or {})
-                for col_k in (
-                    "trend_total", "trend_wave", "trend_conc", "trend_tdcc",
-                    "momentum_total", "mom_conc_breadth", "mom_credit_sbl", "day_trade",
-                ):
-                    lk_col = f"locked_{col_k}"
-                    if lk_col in aux_aligned.columns and pd.notna(pd.to_numeric(last_a.get(lk_col), errors="coerce")):
-                        sb_cur[col_k] = int(round(float(last_a.get(lk_col))))
-                if "trend_tdcc" in sb_cur:
-                    sb_cur["trend_inst"] = sb_cur["trend_tdcc"]
-                    sb_cur["tdcc"] = sb_cur["trend_tdcc"]
-                if "trend_wave" in sb_cur:
-                    sb_cur["wave_trust"] = sb_cur["trend_wave"]
-                if "mom_conc_breadth" in sb_cur:
-                    sb_cur["conc_breadth"] = sb_cur["mom_conc_breadth"]
-                    sb_cur["conc_diff"] = sb_cur["mom_conc_breadth"]
-                if "mom_credit_sbl" in sb_cur:
-                    sb_cur["credit_sbl"] = sb_cur["mom_credit_sbl"]
-                scenario["score_breakdown"] = sb_cur
-
-                if "locked_scenario_id" in aux_aligned.columns and pd.notna(pd.to_numeric(last_a.get("locked_scenario_id"), errors="coerce")):
-                    lk_id = int(round(float(last_a.get("locked_scenario_id"))))
-                    if 1 <= lk_id <= 5:
-                        scenario["id"] = lk_id
-                        scenario["type"] = "bull" if lk_id in (1, 2) else ("bear" if lk_id == 5 else "neutral")
-                if "locked_sub_type" in aux_aligned.columns:
-                    lk_sub = str(last_a.get("locked_sub_type", "") or "").strip()
-                    if lk_sub and lk_sub != "nan":
-                        scenario["sub_type"] = lk_sub
+    scenario = _apply_locked_score_overlay(
+        scenario=scenario,
+        completeness=completeness,
+        aux_aligned=aux_aligned,
+        use_locked_score=use_locked_score,
+    )
 
     divergence_alert = (
         evaluate_divergence_alert(
@@ -2637,13 +2745,18 @@ def _get_github_config():
     return token, repo
 
 
-def sync_files_to_github_batch(file_pairs: list[tuple[str, str]], commit_message: str = "Sync database") -> tuple[bool, str]:
+def sync_files_to_github_batch(
+    file_pairs: list[tuple[str, str]],
+    commit_message: str = "Sync database",
+    delete_paths: list[str] | None = None,
+) -> tuple[bool, str]:
     token, repo = _get_github_config()
     if not token or not repo:
         return False, "未讀取到 GITHUB_TOKEN 或 REPO_NAME（請確認 Streamlit Secrets）"
 
-    valid_pairs = [(lp, rp) for lp, rp in file_pairs if os.path.exists(lp)]
-    if not valid_pairs:
+    valid_pairs = [(lp, rp) for lp, rp in (file_pairs or []) if os.path.exists(lp)]
+    clean_deletes = list(dict.fromkeys(str(p).strip().lstrip("/") for p in (delete_paths or []) if str(p).strip()))
+    if not valid_pairs and not clean_deletes:
         return True, "無需同步檔案"
 
     headers = {
@@ -2658,19 +2771,8 @@ def sync_files_to_github_batch(file_pairs: list[tuple[str, str]], commit_message
             return False, f"讀取儲存庫失敗 (HTTP {repo_resp.status_code})"
         default_branch = repo_resp.json().get("default_branch", "main")
 
-        ref_resp = requests.get(f"{base_api}/git/ref/heads/{default_branch}", headers=headers, timeout=10)
-        if ref_resp.status_code != 200:
-            return False, f"讀取分支 {default_branch} 失敗 (HTTP {ref_resp.status_code})"
-        head_sha = ref_resp.json()["object"]["sha"]
-
-        commit_resp = requests.get(f"{base_api}/git/commits/{head_sha}", headers=headers, timeout=10)
-        if commit_resp.status_code != 200:
-            return False, f"讀取 HEAD Commit 失敗 (HTTP {commit_resp.status_code})"
-        base_tree_sha = commit_resp.json()["tree"]["sha"]
-
-        # 純文字檔（CSV/JSON）直接內嵌進 Git Tree 請求，免去逐檔建立 Blob 的大量 HTTP 往返；
-        # 若為非 UTF-8 檔案或總內嵌量過大 (> 5MB) 才退回建立 Blob
-        tree_items = []
+        # 預先組裝檔案內容（純文字內嵌；超長或二進位檔案只建立一次 Blob，避免重試重複上傳）
+        base_tree_items = []
         inline_bytes = 0
         blob_pairs: list[tuple[str, str, bytes]] = []
         for local_path, repo_path in valid_pairs:
@@ -2679,7 +2781,7 @@ def sync_files_to_github_batch(file_pairs: list[tuple[str, str]], commit_message
             if inline_bytes + len(raw_bytes) <= 5_000_000:
                 try:
                     text_str = raw_bytes.decode("utf-8")
-                    tree_items.append({
+                    base_tree_items.append({
                         "path": repo_path,
                         "mode": "100644",
                         "type": "blob",
@@ -2707,43 +2809,90 @@ def sync_files_to_github_batch(file_pairs: list[tuple[str, str]], commit_message
                 for r_path, status_c, sha_v in ex.map(_upload_blob, blob_pairs):
                     if status_c != 201 or not sha_v:
                         return False, f"建立 Blob 失敗 ({r_path}: HTTP {status_c})"
-                    tree_items.append({
+                    base_tree_items.append({
                         "path": r_path,
                         "mode": "100644",
                         "type": "blob",
                         "sha": sha_v,
                     })
 
-        tree_resp = requests.post(
-            f"{base_api}/git/trees",
-            headers=headers,
-            json={"base_tree": base_tree_sha, "tree": tree_items},
-            timeout=30,
-        )
-        if tree_resp.status_code != 201:
-            return False, f"建立 Tree 失敗 (HTTP {tree_resp.status_code})"
-        new_tree_sha = tree_resp.json()["sha"]
+        # 遇 GitHub Actions 排程同時推送產生 HTTP 409/422 衝突時，自動重抓最新 HEAD 重試最多 3 次
+        last_patch_status = 0
+        for attempt in range(3):
+            if attempt > 0:
+                time.sleep(0.8 * attempt)
 
-        new_commit_resp = requests.post(
-            f"{base_api}/git/commits",
-            headers=headers,
-            json={"message": commit_message, "tree": new_tree_sha, "parents": [head_sha]},
-            timeout=15,
-        )
-        if new_commit_resp.status_code != 201:
-            return False, f"建立 Commit 失敗 (HTTP {new_commit_resp.status_code})"
-        new_commit_sha = new_commit_resp.json()["sha"]
+            ref_resp = requests.get(f"{base_api}/git/ref/heads/{default_branch}", headers=headers, timeout=10)
+            if ref_resp.status_code != 200:
+                return False, f"讀取分支 {default_branch} 失敗 (HTTP {ref_resp.status_code})"
+            head_sha = ref_resp.json()["object"]["sha"]
 
-        patch_resp = requests.patch(
-            f"{base_api}/git/refs/heads/{default_branch}",
-            headers=headers,
-            json={"sha": new_commit_sha},
-            timeout=15,
-        )
-        if patch_resp.status_code not in (200, 201):
-            return False, f"更新分支失敗 (HTTP {patch_resp.status_code})"
+            commit_resp = requests.get(f"{base_api}/git/commits/{head_sha}", headers=headers, timeout=10)
+            if commit_resp.status_code != 200:
+                return False, f"讀取 HEAD Commit 失敗 (HTTP {commit_resp.status_code})"
+            base_tree_sha = commit_resp.json()["tree"]["sha"]
 
-        return True, f"已單次打包同步 {len(valid_pairs)} 個檔案至 GitHub database/"
+            tree_items = list(base_tree_items)
+            applied_deletes = 0
+            if clean_deletes:
+                existing_paths: set[str] | None = None
+                try:
+                    t_chk = requests.get(f"{base_api}/git/trees/{base_tree_sha}?recursive=1", headers=headers, timeout=15)
+                    if t_chk.status_code == 200:
+                        existing_paths = {str(x.get("path", "")) for x in (t_chk.json().get("tree") or [])}
+                except Exception:
+                    existing_paths = None
+
+                for dp in clean_deletes:
+                    if existing_paths is None or dp in existing_paths:
+                        tree_items.append({
+                            "path": dp,
+                            "mode": "100644",
+                            "type": "blob",
+                            "sha": None,
+                        })
+                        applied_deletes += 1
+
+            if not tree_items:
+                return True, "遠端已無需異動之檔案"
+
+            tree_resp = requests.post(
+                f"{base_api}/git/trees",
+                headers=headers,
+                json={"base_tree": base_tree_sha, "tree": tree_items},
+                timeout=30,
+            )
+            if tree_resp.status_code != 201:
+                return False, f"建立 Tree 失敗 (HTTP {tree_resp.status_code})"
+            new_tree_sha = tree_resp.json()["sha"]
+
+            new_commit_resp = requests.post(
+                f"{base_api}/git/commits",
+                headers=headers,
+                json={"message": commit_message, "tree": new_tree_sha, "parents": [head_sha]},
+                timeout=15,
+            )
+            if new_commit_resp.status_code != 201:
+                return False, f"建立 Commit 失敗 (HTTP {new_commit_resp.status_code})"
+            new_commit_sha = new_commit_resp.json()["sha"]
+
+            patch_resp = requests.patch(
+                f"{base_api}/git/refs/heads/{default_branch}",
+                headers=headers,
+                json={"sha": new_commit_sha},
+                timeout=15,
+            )
+            last_patch_status = patch_resp.status_code
+            if last_patch_status in (200, 201):
+                if clean_deletes and not valid_pairs:
+                    return True, f"已單次打包刪除 {applied_deletes} 個遠端檔案"
+                if clean_deletes:
+                    return True, f"已單次打包更新 {len(valid_pairs)} 檔並刪除 {applied_deletes} 檔至 GitHub database/"
+                return True, f"已單次打包同步 {len(valid_pairs)} 個檔案至 GitHub database/"
+            if last_patch_status not in (409, 422):
+                return False, f"更新分支失敗 (HTTP {last_patch_status})"
+
+        return False, f"更新分支衝突重試仍失敗 (HTTP {last_patch_status})"
     except Exception as e:
         return False, f"GitHub 打包同步異常 ({type(e).__name__})"
 
@@ -2828,17 +2977,28 @@ def delete_stock_database(stock_id: str) -> tuple[bool, str]:
         local_path = os.path.join(DB_DIR, fname)
         if os.path.exists(local_path):
             os.remove(local_path)
-        _delete_file_from_github(f"database/{fname}")
 
+    order_updated = False
     if os.path.exists(ORDER_FILE):
         try:
             with open(ORDER_FILE, "r", encoding="utf-8") as f:
                 cur_order = json.load(f)
             if isinstance(cur_order, list) and stock_id in cur_order:
                 cur_order = [x for x in cur_order if x != stock_id]
-                save_stock_order(cur_order, sync_github=True)
+                save_stock_order(cur_order, sync_github=False)
+                order_updated = True
         except Exception:
             pass
+
+    is_gha = os.environ.get("GITHUB_ACTIONS", "").lower() == "true"
+    if not is_gha:
+        del_repo_paths = [f"database/{fname}" for fname in target_files]
+        upd_pairs = [(ORDER_FILE, "database/stock_order.json")] if (order_updated and os.path.exists(ORDER_FILE)) else []
+        sync_files_to_github_batch(
+            upd_pairs,
+            commit_message=f"Delete {stock_id} from database",
+            delete_paths=del_repo_paths,
+        )
 
     return True, f"已刪除 {stock_id}"
 
@@ -3218,8 +3378,14 @@ def update_stock_database(
             df_aux["locked_score_ver"] = df_aux["locked_score_ver"].fillna("").astype(str)
             for col_c in _LOCKED_SCORE_VALUE_COLS:
                 lk_c = f"locked_{col_c}"
-                if lk_c not in df_aux.columns:
-                    df_aux[lk_c] = "" if col_c == "sub_type" else np.nan
+                if col_c == "sub_type":
+                    if lk_c not in df_aux.columns:
+                        df_aux[lk_c] = ""
+                    df_aux[lk_c] = df_aux[lk_c].fillna("").astype(str)
+                else:
+                    if lk_c not in df_aux.columns:
+                        df_aux[lk_c] = np.nan
+                    df_aux[lk_c] = pd.to_numeric(df_aux[lk_c], errors="coerce")
             h_by_dt = df_health_meta.drop_duplicates(subset=["date"], keep="last").set_index("date")
             for idx_a in range(len(df_aux)):
                 dt_a = str(df_aux.loc[idx_a, "date"])
@@ -3234,9 +3400,14 @@ def update_stock_database(
                 if pd.notna(sc_h):
                     df_aux.loc[idx_a, "locked_score_ver"] = SCORE_MODEL_VERSION
                     for col_c in _LOCKED_SCORE_VALUE_COLS:
-                        df_aux.loc[idx_a, f"locked_{col_c}"] = row_h.get(col_c)
-    except Exception:
-        pass
+                        raw_v = row_h.get(col_c)
+                        if col_c == "sub_type":
+                            df_aux.loc[idx_a, f"locked_{col_c}"] = "" if pd.isna(raw_v) else str(raw_v)
+                        else:
+                            num_v = pd.to_numeric(raw_v, errors="coerce")
+                            df_aux.loc[idx_a, f"locked_{col_c}"] = float(num_v) if pd.notna(num_v) else np.nan
+    except Exception as e:
+        debug_notes.append(f"歷史分數鎖定寫入異常: {type(e).__name__}: {str(e)[:120]}")
 
     df_price.to_csv(price_path, index=False, encoding="utf-8-sig")
     df_chips.to_csv(chips_path, index=False, encoding="utf-8-sig")
