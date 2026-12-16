@@ -239,6 +239,14 @@ def profile_brokers(
     fwd_days = STRATEGY_PARAMS["winner_fwd_days"]
     cooldown = STRATEGY_PARAMS["winner_cooldown_days"]
     lb_start = max(0, n - lookback_days)
+    anchor_year = str(df_m["date"].iloc[-1])[:4] if n >= 1 else ""
+    ytd_mask = (
+        df_m["date"].astype(str).str.startswith(anchor_year).to_numpy(dtype=bool)
+        if anchor_year
+        else np.ones(n, dtype=bool)
+    )
+    if not np.any(ytd_mask):
+        ytd_mask = np.ones(n, dtype=bool)
 
     profiles = {}
     for col in pure_cols:
@@ -250,7 +258,7 @@ def profile_brokers(
         net_10d = int(round(arr[-10:].sum())) if n >= 1 else 0
         net_20d = int(round(arr[-20:].sum())) if n >= 1 else 0
         net_60d = int(round(arr_lb.sum()))
-        net_ytd = int(round(arr.sum()))
+        net_ytd = int(round(arr[ytd_mask].sum()))
 
         gross_60d = float(np.abs(arr_lb).sum())
         churn_ratio = round(gross_60d / max(abs(float(net_60d)), 1.0), 2) if gross_60d > 0 else 0.0
@@ -1349,6 +1357,137 @@ def evaluate_chip_scenario(
         "few_holding_up": few_holding_up,
     }
 
+
+
+def rebuild_locked_scenario_text(
+    conviction_score: int,
+    score_breakdown: dict,
+    scenario_id: int | None = None,
+    sub_type: str = "",
+    wave_20d_ctrl: float | None = None,
+    breadth_5d: float | None = None,
+    conc_5d: float | None = None,
+    conc_20d: float | None = None,
+) -> dict:
+    """
+    依據 _aux.csv 已鎖定之歷史分數與子因子拆解，重建 100% 一致的 title / desc / action / id / type / sub_type，
+    避免日後新分點入池造成即時重算分數跨過門檻時，看板左側鎖定分數與右側標題／說明互相矛盾。
+    """
+    p = STRATEGY_PARAMS
+    bull_min = int(p.get("bull_score_min", 65))
+    strong_bull_min = int(p.get("strong_bull_score_min", 70))
+    bear_max = int(p.get("bear_score_max", 30))
+    long_exit_min = int(p.get("long_exit_score", 40))
+    short_exit_max = int(p.get("short_exit_score", 45))
+
+    sb = score_breakdown or {}
+    t_tot = int(sb.get("trend_total", 0) or 0)
+    t_wave = int(sb.get("trend_wave", 0) or 0)
+    t_conc = int(sb.get("trend_conc", 0) or 0)
+    t_tdcc = int(sb.get("trend_tdcc", sb.get("tdcc", 0)) or 0)
+    m_tot = int(sb.get("momentum_total", 0) or 0)
+    m_cb = int(sb.get("mom_conc_breadth", sb.get("conc_breadth", 0)) or 0)
+    m_cs = int(sb.get("mom_credit_sbl", sb.get("credit_sbl", 0)) or 0)
+    dt_sc = int(sb.get("day_trade", 0) or 0)
+
+    def _fmt_s(v: int) -> str:
+        return f"{v:+d}" if v != 0 else "0"
+
+    if scenario_id is not None and 1 <= int(scenario_id) <= 5:
+        sc_id = int(scenario_id)
+    else:
+        trend_mom_conflict = (t_tot >= 8 and m_tot <= -8) or (t_tot <= -8 and m_tot >= 8)
+        heavy_dt = dt_sc <= -6
+        if conviction_score <= bear_max or (t_tot <= -12 and conviction_score < 45):
+            sc_id = 5
+        elif trend_mom_conflict or heavy_dt:
+            sc_id = 4
+        elif conviction_score >= strong_bull_min and t_tot > 0:
+            sc_id = 1
+        elif conviction_score >= bull_min:
+            sc_id = 2
+        else:
+            sc_id = 3
+
+    sc_type = "bull" if sc_id in (1, 2) else ("bear" if sc_id == 5 else "neutral")
+    default_sub_map = {
+        1: "波段強多共振",
+        2: "偏多吸籌",
+        3: "籌碼中性",
+        4: "籌碼分歧",
+        5: "波段全面發散",
+    }
+    clean_sub = str(sub_type or "").strip()
+    if not clean_sub or clean_sub.lower() == "nan":
+        clean_sub = default_sub_map.get(sc_id, "籌碼中性")
+
+    # 依鎖定子因子組裝精簡拆解說明
+    t_parts = []
+    if t_wave != 0:
+        w_extra = f"（20日控盤 {wave_20d_ctrl:+.1f}%）" if wave_20d_ctrl is not None else ""
+        t_parts.append(f"波段合力 {_fmt_s(t_wave)}{w_extra}")
+    if t_conc != 0:
+        c20_extra = f"（20日 {conc_20d:+.1f}%）" if conc_20d is not None else ""
+        t_parts.append(f"10/20日集中 {_fmt_s(t_conc)}{c20_extra}")
+    if t_tdcc != 0:
+        t_parts.append(f"集保大戶 {_fmt_s(t_tdcc)}")
+
+    m_parts = []
+    if m_cb != 0:
+        b5_extra = f"（5日廣度 {breadth_5d:.0f}%）" if breadth_5d is not None else (f"（5日 {conc_5d:+.1f}%）" if conc_5d is not None else "")
+        m_parts.append(f"5日/廣度 {_fmt_s(m_cb)}{b5_extra}")
+    if m_cs != 0:
+        m_parts.append(f"融資/借券 {_fmt_s(m_cs)}")
+
+    t_detail = "、".join(t_parts) if t_parts else "力道持平"
+    m_detail = "、".join(m_parts) if m_parts else "力道持平"
+    dt_detail = f"隔日沖濾網 {_fmt_s(dt_sc)}" if dt_sc < 0 else "隔日沖無扣分"
+
+    desc = (
+        f"<b>歷史鎖定拆解：</b>中線趨勢（{_fmt_s(t_tot)}）— {t_detail}；短線動能（{_fmt_s(m_tot)}）— {m_detail}。"
+        f"<br><b>其他因子：</b>{dt_detail}（🔒 採該日原始結算鎖定值，不受後續新入池分點回改影響）。"
+    )
+
+    if sc_id == 1:
+        title = f"🔥 籌碼結構：1. 波段趨勢強多共振（≥{strong_bull_min} 分）"
+        action = f"<b>大資金波段鎖碼共振</b>｜中線趨勢（{_fmt_s(t_tot)}）主導偏多結構、籌碼紮實。<br><b>轉折觀察：</b>籌碼分數未跌破波段出場線（&lt;{long_exit_min}）前皆維持偏多視角。"
+    elif sc_id == 5:
+        if conviction_score <= bear_max:
+            title = f"🟢 籌碼結構：5. 波段全面發散（≤{bear_max} 分｜大戶撤退）"
+            action = f"<b>中短線同步潰散（嚴禁抄底警戒）</b>｜波段主力持續撤離且籌碼流向散戶，結構明顯不利多方。<br><b>轉折觀察：</b>須等主力止賣且籌碼分數回升轉強（&gt;{short_exit_max}）後再觀察止穩。"
+        else:
+            title = f"🟢 籌碼結構：5. 波段全面發散（中線趨勢重挫 {t_tot:+d}｜大戶撤退）"
+            action = f"<b>中線走空、短線暫歇</b>｜總分 {conviction_score} 雖在中性區間，但中線趨勢已達重挫警戒（{t_tot:+d}），大戶仍在撤退而非築底。<br><b>轉折觀察：</b>須等波段分點停止倒貨、庫存重返 20 日均線後再看止穩。"
+    elif sc_id == 4:
+        title = "⚡ 籌碼結構：4. 籌碼分歧（趨勢動能衝突／少數硬撐）"
+        if dt_sc <= -6:
+            action = f"<b>弱勢隔日沖拉抬灌水</b>｜中線趨勢偏弱且當日隔日沖濾網扣 {dt_sc:+d} 分，表面買盤缺乏波段大戶跟進。<br><b>轉折觀察：</b>須提防隔日開高倒貨賣壓。"
+        elif t_tot > 0 and m_tot < 0:
+            action = "<b>中線偏多、短線遇壓</b>｜波段大戶庫存結構仍在，但短線動能轉弱調節。<br><b>轉折觀察：</b>留意回檔時波段分點是否續守均線。"
+        elif t_tot < 0 and m_tot > 0:
+            action = "<b>中線偏空、短線反彈</b>｜雖有短線資金進場拉抬，但中線波段分點尚未翻多。<br><b>轉折觀察：</b>留意反彈遇壓是否再遭逢高調節。"
+        else:
+            action = "<b>表面集中、共識不足</b>｜少數分點撐盤與多數波段大戶動向分歧。<br><b>轉折觀察：</b>須提防撐盤失敗後的回吐風險。"
+    elif sc_id == 2:
+        title = f"📈 籌碼結構：2. 偏多吸籌／沉澱區（{bull_min}～{strong_bull_min - 1} 分）"
+        action = f"<b>大資金穩步吸籌、尚未過熱</b>｜中線庫存與集中度逐步往大戶端靠攏。<br><b>轉折觀察：</b>若主力廣度與集中度續擴，有望轉強進入強多共振區（≥{strong_bull_min}）。"
+    else:
+        title = f"⚪ 籌碼結構：3. 籌碼中性／換手觀望（{bear_max + 1}～{bull_min - 1} 分）"
+        if t_tot <= -8:
+            action = "<b>中線偏空、短線觀望</b>｜波段主力持續調節，僅因短線動能持平暫未跌破發散線。<br><b>轉折觀察：</b>須留意中線賣壓是否擴大，靜待波段分點止賣轉買。"
+        elif t_tot >= 4:
+            action = f"<b>中性偏多、蓄勢待發</b>｜中線波段分點略占上風但短線動能尚未點火。<br><b>轉折觀察：</b>追蹤籌碼分數是否突破做多門檻（≥{bull_min}）。"
+        else:
+            action = "<b>多空平衡、橫向換手</b>｜大資金尚未展現單邊波段傾向。<br><b>轉折觀察：</b>靜待全體波段分點庫存方向表態。"
+
+    return {
+        "id": sc_id,
+        "type": sc_type,
+        "sub_type": clean_sub,
+        "title": title,
+        "desc": desc,
+        "action": action,
+    }
 
 def simulate_swing_backtest(
     df_price_full: pd.DataFrame,
