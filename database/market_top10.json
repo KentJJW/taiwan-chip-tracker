@@ -6128,10 +6128,10 @@
       ]
     },
     "2026-12-16": {
-      "scan_time": "2026-12-16 21:47",
+      "scan_time": "2026-12-17 06:14",
       "market_date": "2026-12-16",
       "anchor_date": "2026-12-16",
-      "elapsed_sec": 322.6,
+      "elapsed_sec": 131.3,
       "channel_stats": {
         "twse_daily": 1089,
         "tpex_daily": 874,
@@ -6382,6 +6382,53 @@
           ]
         },
         {
+          "code": "6221",
+          "name": "晉泰",
+          "market": ".TWO",
+          "anchor_date": "2026-12-16",
+          "score": 75,
+          "trend_score": 24,
+          "trend_wave": 15,
+          "trend_conc": 6,
+          "momentum_score": 1,
+          "day_trade_score": 0,
+          "dt_vol_pct": 0.0,
+          "dt_buyers": [
+            "富邦-建國"
+          ],
+          "single_dom_vol_pct": 0.3,
+          "single_dom_broker": "元大-虎尾",
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 6.97,
+          "conc_20d": 4.12,
+          "breadth_5d": 52.4,
+          "wave_20d_ctrl": 4.22,
+          "wave_20d_net": 6008,
+          "close": 49.2,
+          "pct_chg": -1.8,
+          "top_buyer": "台灣摩根士丹利",
+          "sources": [
+            "主力5日"
+          ],
+          "score_chg_5d": 19,
+          "score_chg_10d": 12,
+          "trend_chg_5d": 17,
+          "trend_chg_10d": 12,
+          "consec_65": 3,
+          "breakout_score": 88,
+          "breakout_tags": [
+            "5日趨勢+17",
+            "站穩第3日",
+            "5D集中加速"
+          ],
+          "concepts": [
+            "系統整合",
+            "資安概念"
+          ]
+        },
+        {
           "code": "3609",
           "name": "三一東林",
           "market": ".TWO",
@@ -6473,53 +6520,6 @@
           "concepts": [
             "DRAM模組",
             "快閃記憶體"
-          ]
-        },
-        {
-          "code": "6221",
-          "name": "晉泰",
-          "market": ".TWO",
-          "anchor_date": "2026-12-16",
-          "score": 72,
-          "trend_score": 21,
-          "trend_wave": 15,
-          "trend_conc": 6,
-          "momentum_score": 1,
-          "day_trade_score": 0,
-          "dt_vol_pct": 0.0,
-          "dt_buyers": [
-            "富邦-建國"
-          ],
-          "single_dom_vol_pct": 0.3,
-          "single_dom_broker": "元大-虎尾",
-          "scenario_id": 1,
-          "scenario_type": "bull",
-          "sub_type": "波段強多共振",
-          "conc_5d": 6.97,
-          "conc_20d": 4.12,
-          "breadth_5d": 52.4,
-          "wave_20d_ctrl": 4.22,
-          "wave_20d_net": 6008,
-          "close": 49.2,
-          "pct_chg": -1.8,
-          "top_buyer": "台灣摩根士丹利",
-          "sources": [
-            "主力5日"
-          ],
-          "score_chg_5d": 16,
-          "score_chg_10d": 9,
-          "trend_chg_5d": 14,
-          "trend_chg_10d": 9,
-          "consec_65": 3,
-          "breakout_score": 92,
-          "breakout_tags": [
-            "5日趨勢+14",
-            "站穩第3日",
-            "5D集中加速"
-          ],
-          "concepts": [
-            "系統整合",
-            "資安概念"
           ]
         },
         {
@@ -6617,8 +6617,8 @@
           "name": "晉泰",
           "market": ".TWO",
           "anchor_date": "2026-12-16",
-          "score": 72,
-          "trend_score": 21,
+          "score": 75,
+          "trend_score": 24,
           "trend_wave": 15,
           "trend_conc": 6,
           "momentum_score": 1,
@@ -6643,14 +6643,14 @@
           "sources": [
             "主力5日"
           ],
-          "score_chg_5d": 16,
-          "score_chg_10d": 9,
-          "trend_chg_5d": 14,
-          "trend_chg_10d": 9,
+          "score_chg_5d": 19,
+          "score_chg_10d": 12,
+          "trend_chg_5d": 17,
+          "trend_chg_10d": 12,
           "consec_65": 3,
-          "breakout_score": 92,
+          "breakout_score": 88,
           "breakout_tags": [
-            "5日趨勢+14",
+            "5日趨勢+17",
             "站穩第3日",
             "5D集中加速"
           ],
