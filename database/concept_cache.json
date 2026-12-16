@@ -9,6 +9,16 @@
     "source": "gemini",
     "updated_at": "2026-12-12"
   },
+  "1229": {
+    "name": "聯華",
+    "tags": [
+      "系統整合",
+      "食品加工"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-16"
+  },
   "1309": {
     "name": "台達化",
     "tags": [
@@ -367,6 +377,16 @@
     "source": "gemini",
     "updated_at": "2026-12-09"
   },
+  "3059": {
+    "name": "華晶科",
+    "tags": [
+      "AI影像處理",
+      "車載鏡頭"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-16"
+  },
   "3062": {
     "name": "建漢",
     "tags": [
@@ -693,6 +713,16 @@
     "source": "gemini",
     "updated_at": "2026-12-07"
   },
+  "6416": {
+    "name": "瑞祺電通",
+    "tags": [
+      "網路安全",
+      "邊緣運算"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-16"
+  },
   "6446": {
     "name": "藥華藥",
     "tags": [
@@ -766,11 +796,12 @@
   "8299": {
     "name": "群聯",
     "tags": [
-      "記憶體"
+      "記憶體控制IC",
+      "NAND快閃記憶體"
     ],
     "industry": "",
-    "source": "moneydj",
-    "updated_at": "2026-12-04"
+    "source": "gemini",
+    "updated_at": "2026-12-16"
   },
   "8415": {
     "name": "大國鋼",
