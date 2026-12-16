@@ -348,8 +348,15 @@ def load_market_top10() -> dict:
 
 
 def _parse_roc_compact_date(raw: str) -> str:
-    """解析 7 碼民國日期（例如 1151203）或 8 碼西元日期（20261203）為 YYYY-MM-DD"""
-    s = re.sub(r"\D", "", str(raw or "").strip())
+    """解析民國日期（1151203 / 115/12/3）或西元日期（20261203 / 2026/12/3）為 YYYY-MM-DD"""
+    raw_s = str(raw or "").strip()
+    m_sep = re.match(r"^(\d{2,4})[/\-.](\d{1,2})[/\-.](\d{1,2})$", raw_s)
+    if m_sep:
+        y_i, m_i, d_i = int(m_sep.group(1)), int(m_sep.group(2)), int(m_sep.group(3))
+        if y_i < 1900:
+            y_i += 1911
+        return f"{y_i:04d}-{m_i:02d}-{d_i:02d}"
+    s = re.sub(r"\D", "", raw_s)
     if len(s) == 8:
         return f"{s[:4]}-{s[4:6]}-{s[6:8]}"
     if len(s) == 7:
@@ -758,8 +765,121 @@ def _fetch_twse_insti_net(target_today: str, exact_date: str | None = None) -> t
 
 
 def _fetch_tpex_insti_net(target_today: str, exact_date: str | None = None) -> tuple[str, dict[str, float]]:
-    """抓取上櫃三大法人買賣超股數，回傳 (資料日期, {代號: 買賣超股數})"""
+    """
+    抓取上櫃三大法人買賣超股數，回傳 (資料日期, {代號: 買賣超股數})。
+    多層備援：TPEx OpenAPI → 官網 dailyTrade (GET/POST × EW/AL ＋ 重試) → 舊版 PHP 端點。
+    """
     session = _get_thread_session()
+    tpex_headers = {
+        "Referer": "https://www.tpex.org.tw/zh-tw/mainboard/trading/major-institutional/detail/day.html",
+        "X-Requested-With": "XMLHttpRequest",
+        "Accept": "application/json, text/javascript, */*; q=0.01",
+    }
+
+    def _query_openapi_insti() -> tuple[str, dict[str, float]]:
+        dt_o = ""
+        res_o: dict[str, float] = {}
+        try:
+            url_open = "https://www.tpex.org.tw/openapi/v1/tpex_3insti_daily_trading"
+            resp = session.get(url_open, timeout=15, verify=False)
+            if resp.status_code != 200:
+                return "", {}
+            rows = resp.json()
+            if not isinstance(rows, list) or not rows:
+                return "", {}
+            for item in rows:
+                if not isinstance(item, dict):
+                    continue
+                code = str(
+                    item.get("SecuritiesCompanyCode")
+                    or item.get("Code")
+                    or item.get("代號")
+                    or ""
+                ).strip()
+                if not VALID_STOCK_RE.match(code):
+                    continue
+                if not dt_o:
+                    raw_dt = item.get("Date") or item.get("資料日期") or ""
+                    if raw_dt:
+                        dt_o = _parse_roc_compact_date(str(raw_dt))
+                net_sh = None
+                for k_try in (
+                    "TotalDifference",
+                    "ThreeMajorInstitutionalInvestorsNetBuySell",
+                    "TotalNetBuySell",
+                    "三大法人買賣超股數合計",
+                    "三大法人買賣超股數",
+                ):
+                    if k_try in item:
+                        net_sh = _to_clean_float(item.get(k_try))
+                        if net_sh is not None:
+                            break
+                if net_sh is None:
+                    for k_any, v_any in item.items():
+                        kl = str(k_any).lower()
+                        if ("三大法人" in str(k_any) and "買賣超" in str(k_any)) or (
+                            "total" in kl and ("diff" in kl or "net" in kl)
+                        ):
+                            net_sh = _to_clean_float(v_any)
+                            if net_sh is not None:
+                                break
+                if net_sh is None:
+                    f_d = _to_clean_float(
+                        item.get("ForeignInvestorsIncludeMainlandAreaDifference")
+                        or item.get("ForeignInvestorsDifference")
+                    )
+                    it_d = _to_clean_float(item.get("InvestmentTrustDifference"))
+                    dl_d = _to_clean_float(item.get("DealerDifference"))
+                    if dl_d is None:
+                        d1 = _to_clean_float(item.get("DealerSelfDifference"))
+                        d2 = _to_clean_float(item.get("DealerHedgingDifference"))
+                        if d1 is not None or d2 is not None:
+                            dl_d = (d1 or 0.0) + (d2 or 0.0)
+                    if f_d is not None or it_d is not None or dl_d is not None:
+                        net_sh = (f_d or 0.0) + (it_d or 0.0) + (dl_d or 0.0)
+                if net_sh is not None:
+                    res_o[code] = net_sh
+        except Exception:
+            pass
+        return dt_o, res_o
+
+    def _parse_daily_trade_payload(payload: dict, expected_ad_dt: str) -> tuple[str, dict[str, float]]:
+        if not isinstance(payload, dict):
+            return "", {}
+        tables = payload.get("tables") or []
+        if not (tables and isinstance(tables[0], dict) and tables[0].get("data")):
+            return "", {}
+        raw_pdt = payload.get("date") or tables[0].get("date") or ""
+        parsed_pdt = _parse_roc_compact_date(str(raw_pdt)) if raw_pdt else ""
+        ret_dt = parsed_pdt if re.match(r"^\d{4}-\d{2}-\d{2}$", parsed_pdt) else expected_ad_dt
+        if exact_date and ret_dt != exact_date:
+            return "", {}
+        if parsed_pdt and ret_dt != expected_ad_dt:
+            return "", {}
+        fields = [str(f).replace(" ", "") for f in (tables[0].get("fields") or [])]
+        idx_net = next((i for i, f in enumerate(fields) if "三大法人買賣超" in f), -1)
+        res_p: dict[str, float] = {}
+        for row in tables[0]["data"]:
+            if not isinstance(row, list) or len(row) < 5:
+                continue
+            code = str(row[0]).strip()
+            if not VALID_STOCK_RE.match(code):
+                continue
+            net_sh = _to_clean_float(row[idx_net])
+            if net_sh is not None:
+                res_p[code] = net_sh
+        return (ret_dt, res_p) if res_p else ("", {})
+
+    # 1. 優先嘗試 TPEx OpenAPI（快且不受官網分頁參數影響；若日期吻合目標日直接回傳）
+    open_dt, open_res = _query_openapi_insti()
+    if open_res and open_dt:
+        if exact_date:
+            if open_dt == exact_date:
+                return open_dt, open_res
+        elif open_dt == target_today:
+            return open_dt, open_res
+
+    # 2. 依日期精準查詢官網 dailyTrade（支援重試、GET→POST 與 sect=EW→AL 備援）
     base_dt = datetime.strptime(exact_date or target_today, "%Y-%m-%d")
     day_offsets = [0] if exact_date else list(range(0, 5))
     for d_back in day_offsets:
@@ -768,50 +888,55 @@ def _fetch_tpex_insti_net(target_today: str, exact_date: str | None = None) -> t
             continue
         y_slash = dt_obj.strftime("%Y/%m/%d")
         ad_dt = dt_obj.strftime("%Y-%m-%d")
-        try:
-            url = f"https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade?type=Daily&sect=EW&date={y_slash}&id=&response=json"
-            resp = session.get(url, timeout=12, verify=False)
-            if resp.status_code == 200:
-                payload = resp.json()
-                tables = payload.get("tables") or []
-                if tables and isinstance(tables[0], dict) and tables[0].get("data"):
-                    fields = [str(f).replace(" ", "") for f in (tables[0].get("fields") or [])]
-                    idx_net = next((i for i, f in enumerate(fields) if "三大法人買賣超" in f), -1)
-                    res: dict[str, float] = {}
-                    for row in tables[0]["data"]:
-                        if len(row) < 5:
+        if (not exact_date) and open_res and open_dt and ad_dt <= open_dt:
+            return open_dt, open_res
+
+        base_url = "https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade"
+        query_plans = (
+            ("GET", "EW"),
+            ("POST", "EW"),
+            ("GET", "AL"),
+        )
+        for attempt_idx, (method, sect_val) in enumerate(query_plans):
+            if attempt_idx > 0:
+                time.sleep(0.5)
+            params_d = {"type": "Daily", "sect": sect_val, "date": y_slash, "id": "", "response": "json"}
+            try:
+                if method == "GET":
+                    resp = session.get(base_url, params=params_d, headers=tpex_headers, timeout=14, verify=False)
+                else:
+                    resp = session.post(base_url, data=params_d, headers=tpex_headers, timeout=14, verify=False)
+                if resp.status_code == 200:
+                    ret_dt, res = _parse_daily_trade_payload(resp.json(), ad_dt)
+                    if res:
+                        return ret_dt, res
+            except Exception:
+                continue
+
+        roc_d = f"{dt_obj.year - 1911:03d}/{dt_obj.month:02d}/{dt_obj.day:02d}"
+        for se_val in ("EW", "AL"):
+            try:
+                old_url = f"https://www.tpex.org.tw/web/stock/3insti/daily_trade/3itrade_hedge_result.php?l=zh-tw&o=json&se={se_val}&t=D&d={roc_d}"
+                resp = session.get(old_url, headers=tpex_headers, timeout=10, verify=False)
+                if resp.status_code == 200:
+                    rows = resp.json().get("aaData") or []
+                    res = {}
+                    for row in rows:
+                        if len(row) < 10:
                             continue
                         code = str(row[0]).strip()
                         if not VALID_STOCK_RE.match(code):
                             continue
-                        net_sh = _to_clean_float(row[idx_net])
+                        net_sh = _to_clean_float(row[-1])
                         if net_sh is not None:
                             res[code] = net_sh
                     if res:
                         return ad_dt, res
-        except Exception:
-            pass
+            except Exception:
+                continue
 
-        roc_d = f"{dt_obj.year - 1911:03d}/{dt_obj.month:02d}/{dt_obj.day:02d}"
-        try:
-            old_url = f"https://www.tpex.org.tw/web/stock/3insti/daily_trade/3itrade_hedge_result.php?l=zh-tw&o=json&se=EW&t=D&d={roc_d}"
-            resp = session.get(old_url, timeout=10, verify=False)
-            if resp.status_code == 200:
-                rows = resp.json().get("aaData") or []
-                res = {}
-                for row in rows:
-                    if len(row) < 10:
-                        continue
-                    code = str(row[0]).strip()
-                    if not VALID_STOCK_RE.match(code):
-                        continue
-                    net_sh = _to_clean_float(row[-1])
-                    if net_sh is not None:
-                        res[code] = net_sh
-                if res:
-                    return ad_dt, res
-        except Exception:
-            continue
+    if (not exact_date) and open_res and open_dt:
+        return open_dt, open_res
     return "", {}
 
 
@@ -997,7 +1122,7 @@ def _fetch_recent_official_sbl_maps(
         return ad_date, m_tw, m_otc
 
     raw_by_mkt: dict[str, dict[str, dict[str, float]]] = {".TW": {}, ".TWO": {}}
-    with ThreadPoolExecutor(max_workers=4) as ex:
+    with ThreadPoolExecutor(max_workers=2) as ex:
         for ad_dt, m_tw, m_otc in ex.map(_fetch_one, cand_dates):
             if m_tw:
                 raw_by_mkt[".TW"][ad_dt] = m_tw
@@ -1875,25 +2000,46 @@ def run_market_top10_scan(
             return _no_today(f"今日（{tw_today}）盤後報價尚未公布，最新交易日 {target_date} 已留存", tw_today)
 
     # --- 2. 檢核 target_date 的上市櫃三大法人及官方借券，並同步抓 MoneyDJ 5 日主力 ---
-    _emit(0.12, f"第一關：抓取 {target_date} 法人買超、近 16 日官方借券與 MoneyDJ 5 日主力排行...")
+    # 分段抓取：先取三大法人與 MoneyDJ 5 日主力，再抓 16 日官方借券，避免同時高併發觸發櫃買中心限流
+    _emit(0.10, f"第一關：抓取 {target_date} 上市／上櫃三大法人買超與 MoneyDJ 5 日主力排行...")
     exact_arg = override_dt or None
-    with ThreadPoolExecutor(max_workers=5) as ex:
+    with ThreadPoolExecutor(max_workers=4) as ex:
         f_twse_insti = ex.submit(_fetch_twse_insti_net, target_date, exact_arg)
         f_tpex_insti = ex.submit(_fetch_tpex_insti_net, target_date, exact_arg)
         f_dj_twse = ex.submit(_fetch_moneydj_5d_main_buy, "0", 25, DJ_MIRRORS[0])
         f_dj_tpex = ex.submit(_fetch_moneydj_5d_main_buy, "1", 15, DJ_MIRRORS[1])
-        f_sbl = ex.submit(_fetch_recent_official_sbl_maps, target_date, 16)
 
         twse_insti_dt, twse_insti = f_twse_insti.result()
         tpex_insti_dt, tpex_insti = f_tpex_insti.result()
         ch_a_twse = f_dj_twse.result()
         ch_a_tpex = f_dj_tpex.result()
-        latest_sbl_by_mkt, sbl_by_mkt = f_sbl.result()
+
+    _emit(0.15, f"第一關：抓取 {target_date} 近 16 日上市／上櫃官方借券餘額...")
+    latest_sbl_by_mkt, sbl_by_mkt = _fetch_recent_official_sbl_maps(target_date, 16)
+
+    # 若上市法人與上市櫃借券皆已齊全至 target_date，唯獨上櫃三大法人初次抓取失手，補做一次精準重試
+    scan_warnings: list[str] = []
+    if (
+        (not tpex_insti or tpex_insti_dt != target_date)
+        and twse_insti
+        and twse_insti_dt == target_date
+        and latest_sbl_by_mkt.get(".TW") == target_date
+        and latest_sbl_by_mkt.get(".TWO") == target_date
+    ):
+        time.sleep(0.8)
+        retry_dt, retry_map = _fetch_tpex_insti_net(target_date, exact_date=target_date)
+        if retry_map and retry_dt == target_date:
+            tpex_insti_dt, tpex_insti = retry_dt, retry_map
+        else:
+            # 盤後借券表均已公布代表上櫃已收盤結算；若櫃買三大法人端點仍暫時異常，降級略過上櫃法人海選通道（不影響第二關 100 分精算）
+            tpex_insti = {}
+            tpex_insti_dt = target_date
+            scan_warnings.append("上櫃三大法人端點暫時異常，上櫃改以主力5日與收紅量值海選")
 
     miss_chips = []
     if not twse_insti or twse_insti_dt != target_date:
         miss_chips.append(f"上市三大法人（最新：{twse_insti_dt or '無'}）")
-    if not tpex_insti or tpex_insti_dt != target_date:
+    if (not tpex_insti and not scan_warnings) or tpex_insti_dt != target_date:
         miss_chips.append(f"上櫃三大法人（最新：{tpex_insti_dt or '無'}）")
     if latest_sbl_by_mkt.get(".TW") != target_date:
         miss_chips.append(f"上市借券餘額（最新：{latest_sbl_by_mkt.get('.TW') or '無'}）")
@@ -2267,6 +2413,7 @@ def run_market_top10_scan(
             "drops": drop_counts,
             "rescanned": bool(override_dt),
             "prior_injected": len(prior_board_codes),
+            "warnings": scan_warnings,
         },
         "evaluated_count": len(scored_items),
         "top10": top_list,
