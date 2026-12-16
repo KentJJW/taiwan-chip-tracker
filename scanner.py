@@ -499,11 +499,12 @@ def _fetch_twse_daily_all(target_today: str, exact_date: str | None = None) -> t
                 if idx_diff >= 0 and len(row) > idx_diff:
                     diff_v = _to_clean_float(row[idx_diff])
                     if diff_v is not None:
-                        dir_txt = str(row[idx_dir]) if (idx_dir >= 0 and len(row) > idx_dir) else ""
+                        raw_dir_txt = str(row[idx_dir]) if (idx_dir >= 0 and len(row) > idx_dir) else ""
+                        dir_txt = re.sub(r"<[^>]+>", "", raw_dir_txt).strip()
                         if "X" in dir_txt.upper():
                             pct_v = 0.0
                         else:
-                            signed_diff = -abs(diff_v) if ("-" in dir_txt) else abs(diff_v)
+                            signed_diff = -abs(diff_v) if (("-" in dir_txt) or ("－" in dir_txt)) else abs(diff_v)
                             prev_c = cl - signed_diff
                             pct_v = round(signed_diff / prev_c * 100.0, 2) if prev_c > 0 else 0.0
 
@@ -1062,14 +1063,14 @@ def _fetch_batch_yf_prices(
 
     missing_cands = [c for c in candidates if c["code"] not in price_dfs or len(price_dfs[c["code"]]) < 20]
     if missing_cands:
-        def _fb_one(mc: dict):
-            df_fb, _ = fetch_price_history(mc["code"], start_date, market_date, preferred_suffix=mc["market"])
-            return mc["code"], df_fb
-
-        with ThreadPoolExecutor(max_workers=4) as ex:
-            for c_code, df_fb in ex.map(_fb_one, missing_cands):
+        # 循序補抓極少數缺漏標的，避免多執行緒同時呼叫 yf.download 產生執行緒安全錯置風險
+        for mc in missing_cands:
+            try:
+                df_fb, _ = fetch_price_history(mc["code"], start_date, market_date, preferred_suffix=mc["market"])
                 if df_fb is not None and len(df_fb) >= 20:
-                    price_dfs[c_code] = df_fb
+                    price_dfs[mc["code"]] = df_fb
+            except Exception:
+                continue
 
     for c in candidates:
         code = c["code"]
