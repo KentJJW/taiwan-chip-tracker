@@ -1022,7 +1022,7 @@
       "total_holders": 179144
     }
   ],
-  "last_updated": "2026-12-15 21:52",
+  "last_updated": "2026-12-16 15:00",
   "debug_notes": [],
-  "github_sync": "✅ 已單次打包同步（全部更新 14 檔）"
+  "github_sync": "✅ GitHub Actions 自動滾動同步（近 22 日）"
 }
