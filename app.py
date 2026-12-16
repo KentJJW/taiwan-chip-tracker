@@ -178,7 +178,9 @@ st.markdown("""
 .matrix-active-bear td { background-color: rgba(38, 166, 154, 0.14); color: #ffffff; border-top: 1px solid rgba(38, 166, 154, 0.45); border-bottom: 1px solid rgba(38, 166, 154, 0.45); }
 .matrix-active-neutral td { background-color: rgba(245, 158, 11, 0.13); color: #ffffff; border-top: 1px solid rgba(245, 158, 11, 0.45); border-bottom: 1px solid rgba(245, 158, 11, 0.45); }
 .sidebar-help-box { background-color: #1a1f2b; border: 1px solid #2d3548; border-radius: 6px; padding: 7px 10px; font-size: 0.78rem; color: #94a3b8; line-height: 1.5; margin-bottom: 8px; }
-.sidebar-legend { font-size: 0.73rem; color: #94a3b8; margin: 4px 0 8px 2px; line-height: 1.45; }
+.sidebar-alert-box { background-color: rgba(245, 158, 11, 0.10); border: 1px solid rgba(245, 158, 11, 0.45); border-left: 3px solid #f59e0b; border-radius: 7px; padding: 7px 10px; margin: 2px 0 8px 0; font-size: 0.79rem; color: #e2e8f0; line-height: 1.5; }
+.sidebar-alert-title { font-weight: 700; color: #fde68a; margin-bottom: 3px; font-size: 0.8rem; }
+.sidebar-alert-row { padding: 1px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .snap-bar-label { font-size: 0.82rem; color: #94a3b8; padding-top: 8px; font-weight: 600; line-height: 1.4; }
 [data-testid="stMarkdownContainer"]:has(.snap-bar-label) { margin-bottom: 0 !important; }
 /* 主畫面與圖表標題玩股網技術分析連結 */
@@ -203,9 +205,14 @@ section[data-testid="stSidebar"] [class*="st-key-sel_"] button {
     padding-right: 10px !important;
     font-variant-numeric: tabular-nums;
 }
+section[data-testid="stSidebar"] [class*="st-key-sel_pending_buy_"] button {
+    border-color: rgba(239, 83, 80, 0.72) !important;
+    background-color: rgba(239, 83, 80, 0.10) !important;
+}
+section[data-testid="stSidebar"] [class*="st-key-sel_pending_sell_"] button,
 section[data-testid="stSidebar"] [class*="st-key-sel_pending_"] button {
-    border-color: rgba(245, 158, 11, 0.65) !important;
-    background-color: rgba(245, 158, 11, 0.08) !important;
+    border-color: rgba(245, 158, 11, 0.70) !important;
+    background-color: rgba(245, 158, 11, 0.09) !important;
 }
 section[data-testid="stSidebar"] [class*="st-key-sel_active_"] button {
     background-color: rgba(56, 189, 248, 0.16) !important;
@@ -213,6 +220,13 @@ section[data-testid="stSidebar"] [class*="st-key-sel_active_"] button {
     border-left: 4px solid #38bdf8 !important;
     padding-left: 6px !important;
 }
+section[data-testid="stSidebar"] [class*="st-key-sel_active_pending_buy_"] button {
+    background-color: rgba(56, 189, 248, 0.16) !important;
+    border-color: #ef5350 !important;
+    border-left: 4px solid #38bdf8 !important;
+    padding-left: 6px !important;
+}
+section[data-testid="stSidebar"] [class*="st-key-sel_active_pending_sell_"] button,
 section[data-testid="stSidebar"] [class*="st-key-sel_active_pending_"] button {
     background-color: rgba(56, 189, 248, 0.16) !important;
     border-color: #f59e0b !important;
@@ -3452,13 +3466,13 @@ def _get_latest_score_and_sub_cached(
     stock_id: str,
     cache_key: str,
     model_ver: str = SCORE_MODEL_VERSION,
-) -> tuple[int | None, str, bool]:
-    """當 _meta.json 屬於舊評分版本時，以現行模型即時重算最新日分數與狀態（依 mtime 與版本快取）"""
+) -> tuple[int | None, str, int, bool]:
+    """當 _meta.json 屬於舊評分版本時，以現行模型即時重算最新日分數與籌碼結構狀態（依 mtime 與版本快取）"""
     _ = model_ver
     try:
         df_price_raw, df_chips_raw, df_aux_raw, meta_saved = _load_stock_data_cached(stock_id, cache_key)
         if df_price_raw is None or df_price_raw.empty or df_chips_raw is None or df_chips_raw.empty:
-            return None, "", True
+            return None, "", 0, True
         df_p_full = df_price_raw.sort_values("date").reset_index(drop=True)
         df_c_full = df_chips_raw.sort_values("date").reset_index(drop=True)
         df_a_full = (
@@ -3485,10 +3499,15 @@ def _get_latest_score_and_sub_cached(
         if isinstance(sc, dict) and (not sc.get("is_incomplete")):
             score = sc.get("conviction_score")
             if score is not None and not pd.isna(score):
-                return int(round(float(score))), str(sc.get("sub_type", "") or ""), False
+                return (
+                    int(round(float(score))),
+                    str(sc.get("sub_type", "") or ""),
+                    int(sc.get("id", 0) or 0),
+                    False,
+                )
     except Exception:
         pass
-    return None, "結算中", True
+    return None, "結算中", 0, True
 
 
 @st.cache_data(show_spinner=False)
@@ -3668,7 +3687,7 @@ def get_stock_sidebar_score_info(stock_id: str) -> tuple[str, str]:
                 if score is not None and not pd.isna(score):
                     return str(int(round(float(score)))), str(sc.get("sub_type", "") or "")
         else:
-            live_sc, live_sub, is_incomp = _get_latest_score_and_sub_cached(
+            live_sc, live_sub, _, is_incomp = _get_latest_score_and_sub_cached(
                 stock_id, cache_key, SCORE_MODEL_VERSION
             )
             if (not is_incomp) and live_sc is not None:
@@ -3685,6 +3704,48 @@ def get_stock_sidebar_score_info(stock_id: str) -> tuple[str, str]:
 def get_stock_sidebar_score(stock_id: str) -> str:
     """最新日已結算直接顯示分數；結算中自動顯示前一個完整日『前日:XX』，無完整歷史才顯示 TBD"""
     return get_stock_sidebar_score_info(stock_id)[0]
+
+
+_STRUCTURE_DOT_MAP = {
+    1: ("🔴", "1. 波段趨勢強多共振"),
+    2: ("🟠", "2. 偏多吸籌／沉澱區"),
+    3: ("⚪", "3. 籌碼中性／換手觀望"),
+    4: ("🟡", "4. 籌碼分歧／少數硬撐"),
+    5: ("🟢", "5. 波段全面發散（大戶撤退）"),
+}
+
+
+def get_stock_sidebar_structure(stock_id: str) -> dict:
+    """回傳左側已存個股之最新籌碼結構色點與狀態名稱（對應 5 大籌碼結構矩陣，結算中顯示 ⏳）"""
+    meta_data = _load_stock_meta(stock_id)
+    if not meta_data:
+        return {"dot": "⚪", "scenario_id": 0, "label": "尚無籌碼資料", "is_incomplete": True}
+    try:
+        sc_id = 0
+        is_incomp = True
+        sub_t = ""
+        if meta_data.get("score_model_version") == SCORE_MODEL_VERSION:
+            sc = meta_data.get("scenario")
+            if isinstance(sc, dict) and (not sc.get("is_incomplete")):
+                sc_id = int(sc.get("id", 0) or 0)
+                sub_t = str(sc.get("sub_type", "") or "")
+                is_incomp = False
+        else:
+            cache_key = _get_stock_cache_key(stock_id)
+            live_sc, live_sub, live_id, live_incomp = _get_latest_score_and_sub_cached(
+                stock_id, cache_key, SCORE_MODEL_VERSION
+            )
+            if (not live_incomp) and live_sc is not None:
+                sc_id = live_id
+                sub_t = live_sub
+                is_incomp = False
+
+        if is_incomp:
+            return {"dot": "⏳", "scenario_id": 0, "label": "籌碼結算中", "is_incomplete": True}
+        dot, lbl = _STRUCTURE_DOT_MAP.get(sc_id, ("⚪", sub_t or "籌碼中性"))
+        return {"dot": dot, "scenario_id": sc_id, "label": lbl, "is_incomplete": False}
+    except Exception:
+        return {"dot": "⚪", "scenario_id": 0, "label": "籌碼中性", "is_incomplete": False}
 
 
 @st.cache_data(show_spinner=False)
@@ -5131,30 +5192,69 @@ with st.sidebar:
                             st.session_state["sort_draft_order"] = new_list
                             st.rerun()
         else:
-            st.markdown(
-                '<div class="sidebar-legend">C3純多：🔴持多 ⚪空手 🔺🟡明日訊號｜右：近3日分數</div>',
-                unsafe_allow_html=True,
-            )
+            sidebar_rows = []
+            pending_alerts = []
             for sid in saved_list:
-                col_s, col_del = st.columns([4.3, 0.7])
                 display_name = get_stock_display_label(sid)
                 trend_3d_txt, trend_3d_tip = get_stock_sidebar_3d_trend(sid)
+                struct_info = get_stock_sidebar_structure(sid)
                 sw_info = get_stock_sidebar_swing(sid)
-                sw_dot = sw_info.get("sidebar_dot", "⚪")
-                sw_dot_md = ":green[▼]" if sw_dot == "▼" else sw_dot
-                sw_pending = bool(sw_info.get("has_pending", False))
-                sw_help_base = f"{sw_info.get('badge_label', '')}｜{sw_info.get('next_signal', '')}" if sw_info.get("valid") else "波段資料累積中"
-                sw_help = f"{trend_3d_tip}｜{sw_help_base}" if trend_3d_tip else sw_help_base
+                pa = sw_info.get("pending_action")
+                if pa in ("enter_long", "rev_to_long"):
+                    pending_kind = "buy"
+                    pending_alerts.append(("buy", display_name))
+                elif pa == "exit":
+                    pending_kind = "sell"
+                    pending_alerts.append(("sell", display_name))
+                else:
+                    pending_kind = ""
+                sidebar_rows.append((sid, display_name, trend_3d_txt, trend_3d_tip, struct_info, sw_info, pending_kind))
+
+            if pending_alerts:
+                alert_lines = []
+                for p_kind, p_name in pending_alerts:
+                    if p_kind == "buy":
+                        alert_lines.append(
+                            f'<div class="sidebar-alert-row">🔺 <b style="color:#fca5a5;">明日買進</b>：{html.escape(p_name)}</div>'
+                        )
+                    else:
+                        alert_lines.append(
+                            f'<div class="sidebar-alert-row">📤 <b style="color:#fde68a;">明日賣出</b>：{html.escape(p_name)}</div>'
+                        )
+                st.markdown(
+                    f'<div class="sidebar-alert-box">'
+                    f'  <div class="sidebar-alert-title">🔔 明日開盤買賣提醒</div>'
+                    f'  {"".join(alert_lines)}'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+
+            for sid, display_name, trend_3d_txt, trend_3d_tip, struct_info, sw_info, pending_kind in sidebar_rows:
+                col_s, col_del = st.columns([4.3, 0.7])
+                struct_dot = struct_info.get("dot", "⚪")
+                struct_lbl = struct_info.get("label", "")
+                help_parts = [f"籌碼結構：{struct_lbl}"] if struct_lbl else []
+                if trend_3d_tip:
+                    help_parts.append(trend_3d_tip)
+                if pending_kind == "buy":
+                    help_parts.append(f"🔔 明日開盤買進（{sw_info.get('next_signal', '')}）")
+                elif pending_kind == "sell":
+                    help_parts.append(f"🔔 明日開盤賣出（{sw_info.get('next_signal', '')}）")
+                elif sw_info.get("valid"):
+                    help_parts.append(f"波段狀態：{sw_info.get('badge_label', '')}")
+                sw_help = "｜".join(help_parts)
+
                 with col_s:
                     is_current = (sid == st.session_state.get("active_stock"))
                     safe_disp_name = display_name.replace("\\", "\\\\").replace("_", "\\_").replace("*", "\\*")
-                    btn_label = f"{sw_dot_md} _{safe_disp_name}_ **{trend_3d_txt}**"
-                    if is_current and sw_pending:
-                        btn_key = f"sel_active_pending_{sid}"
+                    pend_suffix = " 🔺買" if pending_kind == "buy" else (" 📤賣" if pending_kind == "sell" else "")
+                    btn_label = f"{struct_dot} _{safe_disp_name}{pend_suffix}_ **{trend_3d_txt}**"
+                    if is_current and pending_kind:
+                        btn_key = f"sel_active_pending_{pending_kind}_{sid}"
                     elif is_current:
                         btn_key = f"sel_active_{sid}"
-                    elif sw_pending:
-                        btn_key = f"sel_pending_{sid}"
+                    elif pending_kind:
+                        btn_key = f"sel_pending_{pending_kind}_{sid}"
                     else:
                         btn_key = f"sel_{sid}"
                     if st.button(btn_label, key=btn_key, help=sw_help, width="stretch"):
