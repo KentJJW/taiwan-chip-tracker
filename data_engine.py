@@ -50,9 +50,9 @@ SCORE_MODEL_VERSION = "v3.0_smooth_long_b50"
 
 GEMINI_MODEL_OPTIONS = [
     ("Gemini 3.8 Flash", "gemini-3.8-flash"),
-    ("Gemini 3.6 Flash", "gemini-3.6-flash"),
     ("Gemini 4 Hydrogen", "gemini-4-hydrogen"),
     ("Gemini 3 Flash", "gemini-3-flash-preview"),
+    ("Gemini 3.6 Flash", "gemini-3.6-flash"),
 ]
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 
