@@ -7152,10 +7152,10 @@
       ]
     },
     "2026-12-17": {
-      "scan_time": "2026-12-17 21:55",
+      "scan_time": "2026-12-18 03:02",
       "market_date": "2026-12-17",
       "anchor_date": "2026-12-17",
-      "elapsed_sec": 394.0,
+      "elapsed_sec": 164.3,
       "channel_stats": {
         "twse_daily": 1086,
         "tpex_daily": 876,
@@ -7217,11 +7217,11 @@
           "sources": [
             "主力5日"
           ],
-          "score_chg_5d": 14,
+          "score_chg_5d": 13,
           "score_chg_10d": 16,
-          "trend_chg_5d": 8,
+          "trend_chg_5d": 7,
           "trend_chg_10d": 9,
-          "consec_65": 27,
+          "consec_65": 28,
           "breakout_score": 0,
           "breakout_tags": [],
           "concepts": [
@@ -7393,10 +7393,10 @@
             "主力5日"
           ],
           "score_chg_5d": -2,
-          "score_chg_10d": 17,
+          "score_chg_10d": 13,
           "trend_chg_5d": 2,
-          "trend_chg_10d": 21,
-          "consec_65": 9,
+          "trend_chg_10d": 18,
+          "consec_65": 10,
           "breakout_score": 0,
           "breakout_tags": [],
           "concepts": [
@@ -7524,14 +7524,12 @@
             "法人佔量"
           ],
           "score_chg_5d": 1,
-          "score_chg_10d": 18,
+          "score_chg_10d": 5,
           "trend_chg_5d": 2,
-          "trend_chg_10d": 17,
-          "consec_65": 10,
-          "breakout_score": 92,
+          "trend_chg_10d": 4,
+          "consec_65": 11,
+          "breakout_score": 63,
           "breakout_tags": [
-            "10日趨勢+17",
-            "站穩第10日",
             "5D集中加速"
           ],
           "concepts": [
@@ -7573,15 +7571,15 @@
             "法人金額",
             "收紅量值"
           ],
-          "score_chg_5d": 10,
-          "score_chg_10d": 21,
-          "trend_chg_5d": 10,
-          "trend_chg_10d": 20,
-          "consec_65": 2,
-          "breakout_score": 78,
+          "score_chg_5d": 14,
+          "score_chg_10d": 19,
+          "trend_chg_5d": 12,
+          "trend_chg_10d": 17,
+          "consec_65": 3,
+          "breakout_score": 92,
           "breakout_tags": [
-            "10日趨勢+20",
-            "剛破65線",
+            "10日趨勢+17",
+            "站穩第3日",
             "5D集中加速"
           ],
           "concepts": [
@@ -7638,51 +7636,53 @@
       ],
       "breakout_top10": [
         {
-          "code": "3479",
-          "name": "安勤",
+          "code": "3260",
+          "name": "威剛",
           "market": ".TWO",
           "anchor_date": "2026-12-17",
           "score": 75,
-          "trend_score": 24,
-          "trend_wave": 16,
+          "trend_score": 23,
+          "trend_wave": 12,
           "trend_conc": 8,
-          "momentum_score": 1,
+          "momentum_score": 2,
           "day_trade_score": 0,
-          "dt_vol_pct": 6.9,
+          "dt_vol_pct": 0.1,
           "dt_buyers": [
-            "凱基-台北",
-            "凱基-市政"
+            "國票-敦北法人",
+            "永豐金-敦南"
           ],
-          "single_dom_vol_pct": 0.0,
-          "single_dom_broker": "",
+          "single_dom_vol_pct": 6.2,
+          "single_dom_broker": "永豐金證券",
           "scenario_id": 1,
           "scenario_type": "bull",
           "sub_type": "波段強多共振",
-          "conc_5d": 8.04,
-          "conc_20d": 5.2,
-          "breadth_5d": 56.2,
-          "wave_20d_ctrl": 6.4,
-          "wave_20d_net": 517,
-          "close": 109.5,
-          "pct_chg": 2.34,
-          "top_buyer": "台灣摩根士丹利",
+          "conc_5d": 11.7,
+          "conc_20d": 5.52,
+          "breadth_5d": 55.0,
+          "wave_20d_ctrl": 6.04,
+          "wave_20d_net": 9410,
+          "close": 313.0,
+          "pct_chg": 7.75,
+          "top_buyer": "統一",
           "sources": [
-            "法人佔量"
+            "主力5日",
+            "法人金額",
+            "收紅量值"
           ],
-          "score_chg_5d": 1,
-          "score_chg_10d": 18,
-          "trend_chg_5d": 2,
+          "score_chg_5d": 14,
+          "score_chg_10d": 19,
+          "trend_chg_5d": 12,
           "trend_chg_10d": 17,
-          "consec_65": 10,
+          "consec_65": 3,
           "breakout_score": 92,
           "breakout_tags": [
             "10日趨勢+17",
-            "站穩第10日",
+            "站穩第3日",
             "5D集中加速"
           ],
           "concepts": [
-            "工業電腦",
-            "智慧醫療"
+            "DRAM模組",
+            "快閃記憶體"
           ]
         },
         {
@@ -7717,70 +7717,20 @@
           "sources": [
             "主力5日"
           ],
-          "score_chg_5d": 13,
-          "score_chg_10d": 5,
-          "trend_chg_5d": 12,
-          "trend_chg_10d": 6,
-          "consec_65": 3,
-          "breakout_score": 85,
+          "score_chg_5d": 7,
+          "score_chg_10d": 11,
+          "trend_chg_5d": 7,
+          "trend_chg_10d": 10,
+          "consec_65": 4,
+          "breakout_score": 82,
           "breakout_tags": [
-            "5日趨勢+12",
-            "站穩第3日",
+            "10日轉強+10",
+            "站穩第4日",
             "5D集中加速"
           ],
           "concepts": [
             "系統整合",
             "資安概念"
-          ]
-        },
-        {
-          "code": "3260",
-          "name": "威剛",
-          "market": ".TWO",
-          "anchor_date": "2026-12-17",
-          "score": 75,
-          "trend_score": 23,
-          "trend_wave": 12,
-          "trend_conc": 8,
-          "momentum_score": 2,
-          "day_trade_score": 0,
-          "dt_vol_pct": 0.1,
-          "dt_buyers": [
-            "國票-敦北法人",
-            "永豐金-敦南"
-          ],
-          "single_dom_vol_pct": 6.2,
-          "single_dom_broker": "永豐金證券",
-          "scenario_id": 1,
-          "scenario_type": "bull",
-          "sub_type": "波段強多共振",
-          "conc_5d": 11.7,
-          "conc_20d": 5.52,
-          "breadth_5d": 55.0,
-          "wave_20d_ctrl": 6.04,
-          "wave_20d_net": 9410,
-          "close": 313.0,
-          "pct_chg": 7.75,
-          "top_buyer": "統一",
-          "sources": [
-            "主力5日",
-            "法人金額",
-            "收紅量值"
-          ],
-          "score_chg_5d": 10,
-          "score_chg_10d": 21,
-          "trend_chg_5d": 10,
-          "trend_chg_10d": 20,
-          "consec_65": 2,
-          "breakout_score": 78,
-          "breakout_tags": [
-            "10日趨勢+20",
-            "剛破65線",
-            "5D集中加速"
-          ],
-          "concepts": [
-            "DRAM模組",
-            "快閃記憶體"
           ]
         },
         {
@@ -7814,14 +7764,14 @@
           "sources": [
             "法人佔量"
           ],
-          "score_chg_5d": 30,
-          "score_chg_10d": 7,
-          "trend_chg_5d": 20,
-          "trend_chg_10d": 6,
+          "score_chg_5d": 20,
+          "score_chg_10d": 6,
+          "trend_chg_5d": 17,
+          "trend_chg_10d": 5,
           "consec_65": 1,
           "breakout_score": 71,
           "breakout_tags": [
-            "5日趨勢+20",
+            "5日趨勢+17",
             "剛破65線",
             "5D集中加速"
           ],
@@ -7861,20 +7811,66 @@
           "sources": [
             "主力5日"
           ],
-          "score_chg_5d": 16,
-          "score_chg_10d": -2,
-          "trend_chg_5d": 8,
-          "trend_chg_10d": -4,
+          "score_chg_5d": 19,
+          "score_chg_10d": -4,
+          "trend_chg_5d": 11,
+          "trend_chg_10d": -5,
           "consec_65": 1,
           "breakout_score": 66,
           "breakout_tags": [
-            "5日轉強+8",
+            "5日轉強+11",
             "剛破65線",
             "5D集中加速"
           ],
           "concepts": [
             "工業電腦",
             "機器人"
+          ]
+        },
+        {
+          "code": "3479",
+          "name": "安勤",
+          "market": ".TWO",
+          "anchor_date": "2026-12-17",
+          "score": 75,
+          "trend_score": 24,
+          "trend_wave": 16,
+          "trend_conc": 8,
+          "momentum_score": 1,
+          "day_trade_score": 0,
+          "dt_vol_pct": 6.9,
+          "dt_buyers": [
+            "凱基-台北",
+            "凱基-市政"
+          ],
+          "single_dom_vol_pct": 0.0,
+          "single_dom_broker": "",
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 8.04,
+          "conc_20d": 5.2,
+          "breadth_5d": 56.2,
+          "wave_20d_ctrl": 6.4,
+          "wave_20d_net": 517,
+          "close": 109.5,
+          "pct_chg": 2.34,
+          "top_buyer": "台灣摩根士丹利",
+          "sources": [
+            "法人佔量"
+          ],
+          "score_chg_5d": 1,
+          "score_chg_10d": 5,
+          "trend_chg_5d": 2,
+          "trend_chg_10d": 4,
+          "consec_65": 11,
+          "breakout_score": 63,
+          "breakout_tags": [
+            "5D集中加速"
+          ],
+          "concepts": [
+            "工業電腦",
+            "智慧醫療"
           ]
         },
         {
