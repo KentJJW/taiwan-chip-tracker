@@ -4,6 +4,7 @@ import ssl
 import html
 import json
 import time
+import inspect
 import urllib.request
 import urllib.error
 from datetime import datetime, timezone, timedelta
@@ -774,7 +775,7 @@ def _fetch_yahoo_live_quote_readonly(
             url = f"https://{host}/v8/finance/chart/{sym}?range=5d&interval=1d"
             try:
                 req = urllib.request.Request(url, headers=ua_headers, method="GET")
-                with urllib.request.urlopen(req, timeout=8, context=ssl_ctx) as resp:
+                with urllib.request.urlopen(req, timeout=4, context=ssl_ctx) as resp:
                     data = json.loads(resp.read().decode("utf-8", errors="replace"))
                 res_list = ((data.get("chart") or {}).get("result")) or []
                 if not res_list:
@@ -864,44 +865,10 @@ def _fetch_yahoo_live_quote_readonly(
                 continue
         return None
 
-    def _parse_yfinance_fallback(sym: str) -> dict | None:
-        try:
-            import yfinance as yf  # type: ignore
-            df_yf = yf.Ticker(sym).history(period="5d", interval="1d", auto_adjust=False)
-            if df_yf is None or df_yf.empty:
-                return None
-            df_yf = df_yf.dropna(subset=["Close"])
-            if df_yf.empty:
-                return None
-            last_row = df_yf.iloc[-1]
-            idx_last = df_yf.index[-1]
-            q_date = idx_last.strftime("%Y-%m-%d")
-            price_v = float(last_row["Close"])
-            if price_v <= 0:
-                return None
-            df_yf_prev = df_yf[df_yf.index.strftime("%Y-%m-%d") < q_date]
-            prev_cl = float(df_yf_prev.iloc[-1]["Close"]) if not df_yf_prev.empty else None
-            vol_sh = float(last_row["Volume"]) if pd.notna(last_row.get("Volume")) else None
-            return {
-                "found": True,
-                "symbol": sym,
-                "quote_date": q_date,
-                "quote_time_tw": f"{q_date} (Yahoo Finance 日線)",
-                "open": round(float(last_row["Open"]), 2) if pd.notna(last_row.get("Open")) else None,
-                "high": round(float(last_row["High"]), 2) if pd.notna(last_row.get("High")) else None,
-                "low": round(float(last_row["Low"]), 2) if pd.notna(last_row.get("Low")) else None,
-                "price": round(price_v, 2),
-                "prev_close": round(prev_cl, 2) if prev_cl else None,
-                "volume_lots": int(round(vol_sh / 1000.0)) if (vol_sh is not None and vol_sh >= 0) else None,
-                "source": f"Yahoo Finance ({sym}｜唯讀最新報價，未寫入資料庫)",
-            }
-        except Exception:
-            return None
-
     candidates = []
     for suf in suffixes:
         sym = f"{code}{suf}"
-        got = _parse_chart_api(sym) or _parse_yfinance_fallback(sym)
+        got = _parse_chart_api(sym)
         if not got:
             continue
         # 若有資料庫收盤參考價，驗證報價是否合理（避開同名/下市錯誤尾碼）
@@ -1878,12 +1845,25 @@ def _execute_ai_db_tool(
             assumed_op = args.get("assumed_open")
             assumed_vol = args.get("assumed_volume_lots")
 
+            now_tw_q = datetime.now(TW_TZ)
+            today_tw_q = now_tw_q.strftime("%Y-%m-%d")
+            is_after_close_today = (
+                db_last_date == today_tw_q
+                and (now_tw_q.weekday() >= 5 or now_tw_q.hour > 13 or (now_tw_q.hour == 13 and now_tw_q.minute >= 35))
+            )
+            last_fri_q = (
+                (now_tw_q - timedelta(days=now_tw_q.weekday() - 4)).strftime("%Y-%m-%d")
+                if now_tw_q.weekday() >= 5
+                else ""
+            )
+            is_weekend_latest_db = bool(last_fri_q and db_last_date >= last_fri_q)
+
             if assumed_px is not None and float(assumed_px) > 0:
                 q_info = {
                     "found": True,
                     "mode": "user_assumed",
                     "source": "使用者口述指定假設價量（未寫入資料庫）",
-                    "quote_date": datetime.now(TW_TZ).strftime("%Y-%m-%d"),
+                    "quote_date": today_tw_q,
                     "quote_time_tw": "假設試算",
                     "open": round(float(assumed_op), 2) if (assumed_op is not None and float(assumed_op) > 0) else None,
                     "high": None,
@@ -1892,6 +1872,27 @@ def _execute_ai_db_tool(
                     "prev_close": round(db_last_close, 2) if db_last_close > 0 else None,
                     "volume_lots": int(round(float(assumed_vol))) if (assumed_vol is not None and float(assumed_vol) >= 0) else None,
                 }
+            elif (is_after_close_today or is_weekend_latest_db) and db_last_close > 0:
+                # 資料庫已含今日盤後（或週末最新交易日）完整官方收盤價量，直接讀取本地資料免打 Yahoo Finance
+                last_r_p = df_p.iloc[-1]
+                prev_cl_db = float(closes_s.iloc[-2]) if len(closes_s) >= 2 else None
+                q_info = {
+                    "found": True,
+                    "mode": "local_db_today_close",
+                    "source": f"本地官方盤後資料庫 ({db_last_date} 收盤價量｜免外部連線)",
+                    "quote_date": db_last_date,
+                    "quote_time_tw": f"{db_last_date} 收盤",
+                    "open": _safe_num(last_r_p.get("open"), 2),
+                    "high": _safe_num(last_r_p.get("high"), 2),
+                    "low": _safe_num(last_r_p.get("low"), 2),
+                    "price": round(db_last_close, 2),
+                    "prev_close": round(prev_cl_db, 2) if (prev_cl_db and prev_cl_db > 0) else None,
+                    "volume_lots": db_last_vol,
+                }
+                if assumed_op is not None and float(assumed_op) > 0:
+                    q_info["open"] = round(float(assumed_op), 2)
+                if assumed_vol is not None and float(assumed_vol) >= 0:
+                    q_info["volume_lots"] = int(round(float(assumed_vol)))
             else:
                 mkt_hint = str(mo.get("ticker_suffix") or mo.get("market") or mo.get("yf_symbol") or "") if isinstance(mo, dict) else ""
                 q_info = _fetch_yahoo_live_quote_readonly(sid, ref_close=db_last_close, market_hint=mkt_hint)
@@ -1920,7 +1921,7 @@ def _execute_ai_db_tool(
             intraday_from_open_pct = round((live_px - live_open) / live_open * 100.0, 2) if (live_open and live_open > 0) else None
 
             is_same_day_db = bool(
-                q_info.get("mode") == "yahoo_live_readonly"
+                q_info.get("mode") in ("yahoo_live_readonly", "local_db_today_close")
                 and q_info.get("quote_date")
                 and str(q_info.get("quote_date")) == db_last_date
             )
@@ -2348,6 +2349,7 @@ def call_gemini_chip_assistant(
     chat_messages: list[dict],
     selected_model: str | None = None,
     tool_env: dict | None = None,
+    status_cb=None,
 ) -> tuple[str, str | None, list[str]]:
     today_tw_str = datetime.now(TW_TZ).strftime("%Y-%m-%d")
     today_tw_short = today_tw_str[5:].replace("-", "/")
@@ -2397,6 +2399,14 @@ def call_gemini_chip_assistant(
     base_ids = [m_id for _, m_id in GEMINI_MODEL_OPTIONS]
     primary_model = selected_model if (selected_model and selected_model in base_ids) else DEFAULT_GEMINI_MODEL
     model_priority = [primary_model] + [m for m in base_ids if m != primary_model]
+    deadline_ts = time.monotonic() + 55.0
+
+    def _notify(msg_txt: str):
+        if callable(status_cb):
+            try:
+                status_cb(msg_txt)
+            except Exception:
+                pass
 
     def _call_once(
         model_name: str,
@@ -2405,6 +2415,11 @@ def call_gemini_chip_assistant(
         allow_tools: bool = True,
         has_tool_history: bool = False,
     ) -> dict:
+        remain_sec = deadline_ts - time.monotonic()
+        if remain_sec <= 1.0:
+            raise TimeoutError("整體分析已達 55 秒上限，中止等待")
+        req_timeout = max(8.0, min(25.0, remain_sec))
+
         gen_cfg: dict = {
             "temperature": 0.0,
             "maxOutputTokens": 4096,
@@ -2430,13 +2445,13 @@ def call_gemini_chip_assistant(
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=60, context=ssl_ctx) as resp:
+        with urllib.request.urlopen(req, timeout=req_timeout, context=ssl_ctx) as resp:
             return json.loads(resp.read().decode("utf-8", errors="replace"))
 
     def _run_model_conversation(model_name: str, use_thinking_budget: bool) -> tuple[str, list[str]]:
         loop_contents = [dict(c) for c in base_contents]
         used_tools_log: list[str] = []
-        max_rounds = 5
+        max_rounds = 4
 
         for round_idx in range(max_rounds):
             allow_t = bool(tool_decls) and (round_idx < max_rounds - 1)
@@ -2462,7 +2477,9 @@ def call_gemini_chip_assistant(
                     f_name = str(fc.get("name") or "")
                     f_args = fc.get("args") if isinstance(fc.get("args"), dict) else {}
                     arg_preview = ", ".join(f"{k}={v}" for k, v in f_args.items() if v not in ("", None, False))
-                    used_tools_log.append(f"{f_name}({arg_preview})" if arg_preview else f"{f_name}()")
+                    call_sig = f"{f_name}({arg_preview})" if arg_preview else f"{f_name}()"
+                    used_tools_log.append(call_sig)
+                    _notify(f"🛠️ Python 查表：{call_sig}")
                     tool_result = _execute_ai_db_tool(f_name, f_args, tool_env)
                     resp_parts.append({
                         "functionResponse": {
@@ -2485,44 +2502,65 @@ def call_gemini_chip_assistant(
     err_logs = []
     st.session_state["ai_last_fallback_err"] = ""
 
-    for model_name in model_priority:
-        max_tries = 2 if model_name == primary_model else 1
-        for attempt in range(max_tries):
-            if attempt > 0:
-                time.sleep(1.5)
-            try:
-                reply_text, tools_used = _run_model_conversation(model_name, use_thinking_budget=True)
-                if reply_text:
-                    if err_logs:
-                        st.session_state["ai_last_fallback_err"] = err_logs[0]
-                    return reply_text, model_name, tools_used
-            except urllib.error.HTTPError as e:
-                err_body = e.read().decode("utf-8", errors="ignore").strip()
-                if e.code == 400:
-                    try:
-                        reply_text, tools_used = _run_model_conversation(model_name, use_thinking_budget=False)
-                        if reply_text:
-                            if err_logs:
-                                st.session_state["ai_last_fallback_err"] = err_logs[0]
-                            return reply_text, model_name, tools_used
-                    except urllib.error.HTTPError as e2:
-                        err_body2 = e2.read().decode("utf-8", errors="ignore").strip()
-                        err_logs.append(f"{model_name} HTTP {e2.code}: {err_body2[:140]}")
-                        break
-                    except Exception as e2:
-                        err_logs.append(f"{model_name}: {str(e2)[:140]}")
-                        break
+    for m_idx, model_name in enumerate(model_priority):
+        if time.monotonic() >= deadline_ts - 1.0:
+            err_logs.append("整體分析逾時（已達 55 秒上限），提前中止切換備援模型")
+            break
+        if m_idx == 0:
+            _notify(f"🤖 連線 {model_name} 分析中...")
+        else:
+            _notify(f"🔄 切換備援模型 {model_name} 分析中...")
+        try:
+            reply_text, tools_used = _run_model_conversation(model_name, use_thinking_budget=True)
+            if reply_text:
+                if err_logs:
+                    st.session_state["ai_last_fallback_err"] = err_logs[0]
+                return reply_text, model_name, tools_used
+            err_logs.append(f"{model_name}: 回傳空白內容")
+        except urllib.error.HTTPError as e:
+            err_body = e.read().decode("utf-8", errors="ignore").strip()
+            if e.code == 400:
+                try:
+                    reply_text, tools_used = _run_model_conversation(model_name, use_thinking_budget=False)
+                    if reply_text:
+                        if err_logs:
+                            st.session_state["ai_last_fallback_err"] = err_logs[0]
+                        return reply_text, model_name, tools_used
+                    err_logs.append(f"{model_name}: 回傳空白內容")
+                except urllib.error.HTTPError as e2:
+                    err_body2 = e2.read().decode("utf-8", errors="ignore").strip()
+                    err_logs.append(f"{model_name} HTTP {e2.code}: {err_body2[:140]}")
+                except Exception as e2:
+                    err_logs.append(f"{model_name}: {str(e2)[:140]}")
+            else:
                 err_logs.append(f"{model_name} HTTP {e.code}: {err_body[:140]}")
-                if e.code not in (429, 500, 502, 503, 504):
-                    break
-            except Exception as e:
-                err_logs.append(f"{model_name}: {str(e)[:140]}")
+                if e.code in (429, 503):
+                    _notify(f"⚠️ {model_name} 高負載 (HTTP {e.code})，立即切換下一個備援模型...")
+        except Exception as e:
+            err_logs.append(f"{model_name}: {str(e)[:140]}")
+            _notify(f"⚠️ {model_name} 連線異常，切換下一個備援模型...")
 
     full_err_msg = "\n\n".join(err_logs) if err_logs else "未知連線錯誤"
     return f"⚠️ Gemini API 連線失敗（完整錯誤明細）：\n\n{full_err_msg}\n\n請稍後點擊「📊 今日總結」再試。", None, []
 
 
-@st.dialog("🤖 AI助理", width="large")
+def _close_ai_dialog():
+    st.session_state["ai_dialog_open"] = False
+
+
+try:
+    _DIALOG_HAS_ON_DISMISS = "on_dismiss" in inspect.signature(st.dialog).parameters
+except Exception:
+    _DIALOG_HAS_ON_DISMISS = False
+
+_ai_dialog_deco = (
+    st.dialog("🤖 AI助理", width="large", on_dismiss=_close_ai_dialog)
+    if _DIALOG_HAS_ON_DISMISS
+    else st.dialog("🤖 AI助理", width="large")
+)
+
+
+@_ai_dialog_deco
 def show_ai_chip_dialog(
     target_stock: str,
     stock_title: str,
@@ -2612,7 +2650,12 @@ def show_ai_chip_dialog(
     if "ai_selected_model" not in st.session_state or st.session_state["ai_selected_model"] not in model_ids:
         st.session_state["ai_selected_model"] = DEFAULT_GEMINI_MODEL
 
-    act_c0, act_c1, act_c2 = st.columns([0.85, 2.25, 1.1])
+    msg_key = f"ai_modal_messages_{target_stock}_{valid_anchor_date}"
+    used_model_key = f"ai_modal_model_{target_stock}_{valid_anchor_date}"
+    if msg_key not in st.session_state:
+        st.session_state[msg_key] = []
+
+    act_c0, act_c1, act_c2, act_c3 = st.columns([0.82, 2.05, 1.05, 0.58])
     act_c0.markdown(
         "<div style='padding-top:8px; font-size:13.5px; color:#cbd5e1; font-weight:600;'>🤖 選擇模型：</div>",
         unsafe_allow_html=True,
@@ -2624,12 +2667,13 @@ def show_ai_chip_dialog(
         key="ai_selected_model",
         label_visibility="collapsed",
     )
-    summary_clicked = act_c2.button("📊 今日總結", width="stretch", type="primary")
+    summary_clicked = act_c2.button("📊 今日總結", key=f"btn_ai_summary_{target_stock}_{valid_anchor_date}", width="stretch", type="primary")
+    clear_clicked = act_c3.button("🧹 清除", key=f"btn_ai_clear_{target_stock}_{valid_anchor_date}", width="stretch", help="清除目前對話紀錄")
 
-    msg_key = f"ai_modal_messages_{target_stock}_{valid_anchor_date}"
-    used_model_key = f"ai_modal_model_{target_stock}_{valid_anchor_date}"
-    if msg_key not in st.session_state:
+    if clear_clicked:
         st.session_state[msg_key] = []
+        st.session_state.pop(used_model_key, None)
+        st.session_state["ai_last_fallback_err"] = ""
 
     if summary_clicked:
         init_q = (
@@ -2639,7 +2683,7 @@ def show_ai_chip_dialog(
             f"2. 關鍵轉折與距離觸發試算（算出差幾分觸發）；"
             f"3. 自選股與全市場位階。"
         )
-        with st.spinner(f"正在使用 {model_labels.get(selected_model, selected_model)} 讀取資料庫並產生今日總結..."):
+        with st.status(f"正在使用 {model_labels.get(selected_model, selected_model)} 產生今日總結...", expanded=False) as status_box:
             summary_md, used_model, used_tools = call_gemini_chip_assistant(
                 gemini_key,
                 chip_ctx,
@@ -2648,6 +2692,11 @@ def show_ai_chip_dialog(
                 [{"role": "user", "content": init_q}],
                 selected_model=selected_model,
                 tool_env=tool_env,
+                status_cb=lambda s_msg: status_box.update(label=s_msg),
+            )
+            status_box.update(
+                label=f"✅ 已由 {used_model or selected_model} 完成今日總結" if used_model else "⚠️ 連線失敗",
+                state="complete" if used_model else "error",
             )
         st.session_state[used_model_key] = used_model or selected_model
         st.session_state[msg_key] = [{"role": "assistant", "content": summary_md, "tools": used_tools}]
@@ -2666,31 +2715,52 @@ def show_ai_chip_dialog(
                 if msg.get("tools"):
                     st.caption("🛠️ Python 查表：" + " → ".join(f"`{t}`" for t in msg["tools"]))
 
-    follow_q = st.chat_input("輸入問題（支援今日即時股價對照昨日籌碼、假設價量試算、分點流水、自選股篩選與 Top 10 歷史）")
+    follow_q = st.chat_input(
+        "輸入問題（支援今日即時股價對照昨日籌碼、假設價量試算、分點流水、自選股篩選與 Top 10 歷史）",
+        key=f"ai_chat_input_{target_stock}_{valid_anchor_date}",
+    )
     if follow_q:
-        st.session_state[msg_key].append({"role": "user", "content": follow_q})
+        # 清理先前若因斷線殘留之未回覆孤兒提問，避免重複疊加送出
+        clean_history = list(st.session_state[msg_key])
+        while clean_history and clean_history[-1].get("role") == "user":
+            clean_history.pop()
+        req_messages = clean_history + [{"role": "user", "content": follow_q}]
+
         with msg_box:
             with st.chat_message("user"):
                 st.markdown(follow_q)
             with st.chat_message("assistant"):
-                with st.spinner(f"正在透過 Python 確定性查表與 {model_labels.get(selected_model, selected_model)} 分析中..."):
+                with st.status(
+                    f"正在透過 Python 查表與 {model_labels.get(selected_model, selected_model)} 分析中...",
+                    expanded=False,
+                ) as status_box:
                     ans_md, used_follow_model, used_tools = call_gemini_chip_assistant(
                         gemini_key,
                         chip_ctx,
                         stock_title,
                         valid_anchor_date,
-                        st.session_state[msg_key],
+                        req_messages,
                         selected_model=selected_model,
                         tool_env=tool_env,
+                        status_cb=lambda s_msg: status_box.update(label=s_msg),
                     )
-                    if used_follow_model and used_follow_model != selected_model:
-                        fb_follow_err = st.session_state.get("ai_last_fallback_err", "")
-                        fb_reason = f"；原因：`{fb_follow_err}`" if fb_follow_err else ""
-                        ans_md = f"*（⚠️ `{selected_model}` 暫時無法連線，已自動切換為 `{used_follow_model}` 回覆{fb_reason}）*\n\n{ans_md}"
+                    status_box.update(
+                        label=f"✅ 已由 {used_follow_model or selected_model} 完成分析" if used_follow_model else "⚠️ 連線失敗",
+                        state="complete" if used_follow_model else "error",
+                    )
+                if used_follow_model and used_follow_model != selected_model:
+                    fb_follow_err = st.session_state.get("ai_last_fallback_err", "")
+                    fb_reason = f"；原因：`{fb_follow_err}`" if fb_follow_err else ""
+                    ans_md = f"*（⚠️ `{selected_model}` 暫時無法連線，已自動切換為 `{used_follow_model}` 回覆{fb_reason}）*\n\n{ans_md}"
                 st.markdown(ans_md)
                 if used_tools:
                     st.caption("🛠️ Python 查表：" + " → ".join(f"`{t}`" for t in used_tools))
-        st.session_state[msg_key].append({"role": "assistant", "content": ans_md, "tools": used_tools})
+
+        # 僅於取得完整回覆後成對寫入對話紀錄，徹底杜絕斷線殘留孤兒提問
+        st.session_state[msg_key] = clean_history + [
+            {"role": "user", "content": follow_q},
+            {"role": "assistant", "content": ans_md, "tools": used_tools},
+        ]
 
 
 @st.dialog("🏆 全市場籌碼 Top 10 掃描榜", width="large")
@@ -6832,7 +6902,17 @@ if target_stock:
                 st.markdown(_render_daily_breakdown_table_html(df_view), unsafe_allow_html=True)
 
     # --- 觸發右上角 AI 助理與市場 Top 10 彈窗（歷史回放模式同步截斷至基準日，避免偷看未來） ---
-    if open_ai_modal:
+    cur_ai_ctx_sig = (target_stock, valid_anchor_date)
+    if st.session_state.get("_ai_dialog_ctx_sig") != cur_ai_ctx_sig:
+        st.session_state["_ai_dialog_ctx_sig"] = cur_ai_ctx_sig
+        st.session_state["ai_dialog_open"] = False
+
+    if open_top10_modal:
+        st.session_state["ai_dialog_open"] = False
+        show_market_top10_dialog(saved_list)
+    elif open_ai_modal or (_DIALOG_HAS_ON_DISMISS and st.session_state.get("ai_dialog_open")):
+        if _DIALOG_HAS_ON_DISMISS:
+            st.session_state["ai_dialog_open"] = True
         ai_sim_res = sim_res if (valid_anchor_date == latest_trade_date) else sim_res_hero
         show_ai_chip_dialog(
             target_stock=target_stock,
@@ -6850,8 +6930,6 @@ if target_stock:
             sim_res=ai_sim_res,
             saved_list=saved_list,
         )
-    if open_top10_modal:
-        show_market_top10_dialog(saved_list)
 else:
     col_empty_msg, col_empty_top10 = st.columns([4.2, 1.3], vertical_alignment="center")
     with col_empty_msg:
