@@ -149,6 +149,16 @@
     "source": "gemini",
     "updated_at": "2026-12-14"
   },
+  "2302": {
+    "name": "麗正",
+    "tags": [
+      "二極體",
+      "車用半導體"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-17"
+  },
   "2312": {
     "name": "金寶",
     "tags": [
@@ -407,6 +417,16 @@
     "source": "gemini",
     "updated_at": "2026-12-10"
   },
+  "3088": {
+    "name": "艾訊",
+    "tags": [
+      "工業電腦",
+      "邊緣運算"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-17"
+  },
   "3105": {
     "name": "穩懋",
     "tags": [
@@ -466,6 +486,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-05"
+  },
+  "3479": {
+    "name": "安勤",
+    "tags": [
+      "工業電腦",
+      "智慧醫療"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-17"
   },
   "3481": {
     "name": "群創",
@@ -544,6 +574,16 @@
     "source": "moneydj",
     "updated_at": "2026-12-04"
   },
+  "4105": {
+    "name": "東洋",
+    "tags": [
+      "生技新藥",
+      "癌症藥物"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-17"
+  },
   "4174": {
     "name": "浩鼎",
     "tags": [
@@ -563,6 +603,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-16"
+  },
+  "4566": {
+    "name": "時碩工業",
+    "tags": [
+      "車用零件",
+      "航太零組件"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-17"
   },
   "4576": {
     "name": "大銀微系統",
@@ -853,6 +903,16 @@
     "source": "gemini",
     "updated_at": "2026-12-07"
   },
+  "8234": {
+    "name": "新漢",
+    "tags": [
+      "工業電腦",
+      "機器人"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-17"
+  },
   "8299": {
     "name": "群聯",
     "tags": [
@@ -882,6 +942,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-12"
+  },
+  "8454": {
+    "name": "富邦媒",
+    "tags": [
+      "電子商務",
+      "零售通路"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-17"
   },
   "8926": {
     "name": "台汽電",
