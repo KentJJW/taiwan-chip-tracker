@@ -119,6 +119,16 @@
     "source": "gemini",
     "updated_at": "2026-12-07"
   },
+  "2049": {
+    "name": "上銀",
+    "tags": [
+      "機器人",
+      "自動化設備"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-18"
+  },
   "2105": {
     "name": "正新",
     "tags": [
@@ -178,6 +188,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-07"
+  },
+  "2352": {
+    "name": "佳世達",
+    "tags": [
+      "智慧醫療",
+      "顯示器"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-18"
   },
   "2353": {
     "name": "宏碁",
@@ -565,6 +585,16 @@
     "source": "moneydj",
     "updated_at": "2026-12-04"
   },
+  "3706": {
+    "name": "神達",
+    "tags": [
+      "AI伺服器",
+      "邊緣運算"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-18"
+  },
   "3715": {
     "name": "定穎投控",
     "tags": [
@@ -634,6 +664,26 @@
     "source": "gemini",
     "updated_at": "2026-12-08"
   },
+  "4961": {
+    "name": "天鈺",
+    "tags": [
+      "面板驅動IC",
+      "電子紙"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-18"
+  },
+  "4968": {
+    "name": "立積",
+    "tags": [
+      "WiFi7",
+      "射頻前端"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-18"
+  },
   "5351": {
     "name": "鈺創",
     "tags": [
@@ -653,6 +703,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-16"
+  },
+  "5425": {
+    "name": "台半",
+    "tags": [
+      "車用半導體",
+      "功率元件"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-18"
   },
   "5490": {
     "name": "同亨",
@@ -813,6 +873,16 @@
     "source": "gemini",
     "updated_at": "2026-12-07"
   },
+  "6285": {
+    "name": "啟碁",
+    "tags": [
+      "低軌衛星",
+      "WiFi7"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-18"
+  },
   "6409": {
     "name": "旭隼",
     "tags": [
@@ -902,6 +972,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-07"
+  },
+  "8050": {
+    "name": "廣積",
+    "tags": [
+      "工業電腦",
+      "邊緣AI"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-18"
   },
   "8234": {
     "name": "新漢",
