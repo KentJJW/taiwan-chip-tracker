@@ -347,6 +347,46 @@ def load_market_top10() -> dict:
     return empty_store
 
 
+def delete_market_top10_date(target_date: str, sync_github: bool = True) -> dict:
+    """刪除指定日期的全市場 Top 10 歷史紀錄並同步更新至 GitHub database/market_top10.json"""
+    dt_str = str(target_date or "").strip()
+    store = load_market_top10()
+    history = dict(store.get("history") or {})
+    if not dt_str or dt_str not in history:
+        return {"ok": False, "message": f"找不到 {dt_str} 的留存紀錄", "store": store}
+
+    history.pop(dt_str, None)
+    keep_dates = sorted(history.keys())
+    full_store = {
+        "latest_date": keep_dates[-1] if keep_dates else "",
+        "history": {d: history[d] for d in keep_dates},
+        "github_sync": store.get("github_sync", ""),
+    }
+
+    os.makedirs(DB_DIR, exist_ok=True)
+    with open(TOP10_FILE, "w", encoding="utf-8") as f:
+        json.dump(full_store, f, ensure_ascii=False, indent=2)
+
+    sync_note = "已更新本地檔案"
+    is_gha = os.environ.get("GITHUB_ACTIONS", "").lower() == "true"
+    if sync_github and not is_gha:
+        ok_sync, sync_msg = sync_files_to_github_batch(
+            [(TOP10_FILE, "database/market_top10.json")],
+            commit_message=f"Delete market Top 10 record ({dt_str})",
+        )
+        full_store["github_sync"] = f"✅ {sync_msg}" if ok_sync else f"⚠️ {sync_msg}"
+        with open(TOP10_FILE, "w", encoding="utf-8") as f:
+            json.dump(full_store, f, ensure_ascii=False, indent=2)
+        sync_note = full_store["github_sync"]
+
+    return {
+        "ok": True,
+        "deleted_date": dt_str,
+        "message": f"已刪除 {dt_str} 雙榜紀錄（{sync_note}）",
+        "store": full_store,
+    }
+
+
 def _parse_roc_compact_date(raw: str) -> str:
     """解析民國日期（1151203 / 115/12/3）或西元日期（20261203 / 2026/12/3）為 YYYY-MM-DD"""
     raw_s = str(raw or "").strip()
@@ -2021,20 +2061,40 @@ def run_market_top10_scan(
         ):
             return _no_today(f"今日（{tw_today}）盤後報價尚未公布，最新交易日 {target_date} 已留存", tw_today)
 
-    # --- 2. 檢核 target_date 的上市櫃三大法人及官方借券，並同步抓 MoneyDJ 5 日主力 ---
-    # 分段抓取：先取三大法人與 MoneyDJ 5 日主力，再抓 16 日官方借券，避免同時高併發觸發櫃買中心限流
-    _emit(0.10, f"第一關：抓取 {target_date} 上市／上櫃三大法人買超與 MoneyDJ 5 日主力排行...")
-    exact_arg = override_dt or None
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        f_twse_insti = ex.submit(_fetch_twse_insti_net, target_date, exact_arg)
-        f_tpex_insti = ex.submit(_fetch_tpex_insti_net, target_date, exact_arg)
-        f_dj_twse = ex.submit(_fetch_moneydj_5d_main_buy, "0", 25, DJ_MIRRORS[0])
-        f_dj_tpex = ex.submit(_fetch_moneydj_5d_main_buy, "1", 15, DJ_MIRRORS[1])
+    # 判斷是否為「歷史重掃／補掃」（嚴格早於最近已收盤交易日）以停用無法回溯之 MoneyDJ 5 日主力排行，杜絕未來資料汙染
+    if now_tw.weekday() < 5 and now_tw.hour >= 14:
+        latest_expected_mkt_dt = tw_today
+    else:
+        d_chk = now_tw - timedelta(days=1) if now_tw.weekday() < 5 else now_tw
+        while d_chk.weekday() >= 5:
+            d_chk = d_chk - timedelta(days=1)
+        latest_expected_mkt_dt = d_chk.strftime("%Y-%m-%d")
+    existing_latest_dt = max(existing_hist.keys()) if existing_hist else ""
+    ref_latest_dt = max(latest_expected_mkt_dt, existing_latest_dt) if existing_latest_dt else latest_expected_mkt_dt
+    is_historical_scan = bool(override_dt and target_date < ref_latest_dt)
 
-        twse_insti_dt, twse_insti = f_twse_insti.result()
-        tpex_insti_dt, tpex_insti = f_tpex_insti.result()
-        ch_a_twse = f_dj_twse.result()
-        ch_a_tpex = f_dj_tpex.result()
+    # --- 2. 檢核 target_date 的上市櫃三大法人及官方借券（最新交易日才同步抓 MoneyDJ 5 日主力，歷史模式停用防未來汙染） ---
+    exact_arg = override_dt or None
+    if is_historical_scan:
+        _emit(0.10, f"第一關（歷史防未來模式）：抓取 {target_date} 上市／上櫃三大法人買超（已停用最新主力5日排行）...")
+        with ThreadPoolExecutor(max_workers=2) as ex:
+            f_twse_insti = ex.submit(_fetch_twse_insti_net, target_date, exact_arg)
+            f_tpex_insti = ex.submit(_fetch_tpex_insti_net, target_date, exact_arg)
+            twse_insti_dt, twse_insti = f_twse_insti.result()
+            tpex_insti_dt, tpex_insti = f_tpex_insti.result()
+        ch_a_twse, ch_a_tpex = [], []
+    else:
+        _emit(0.10, f"第一關：抓取 {target_date} 上市／上櫃三大法人買超與 MoneyDJ 5 日主力排行...")
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            f_twse_insti = ex.submit(_fetch_twse_insti_net, target_date, exact_arg)
+            f_tpex_insti = ex.submit(_fetch_tpex_insti_net, target_date, exact_arg)
+            f_dj_twse = ex.submit(_fetch_moneydj_5d_main_buy, "0", 25, DJ_MIRRORS[0])
+            f_dj_tpex = ex.submit(_fetch_moneydj_5d_main_buy, "1", 15, DJ_MIRRORS[1])
+
+            twse_insti_dt, twse_insti = f_twse_insti.result()
+            tpex_insti_dt, tpex_insti = f_tpex_insti.result()
+            ch_a_twse = f_dj_twse.result()
+            ch_a_tpex = f_dj_tpex.result()
 
     _emit(0.15, f"第一關：抓取 {target_date} 近 16 日上市／上櫃官方借券餘額...")
     latest_sbl_by_mkt, sbl_by_mkt = _fetch_recent_official_sbl_maps(target_date, 16)
@@ -2056,7 +2116,8 @@ def run_market_top10_scan(
             # 盤後借券表均已公布代表上櫃已收盤結算；若櫃買三大法人端點仍暫時異常，降級略過上櫃法人海選通道（不影響第二關 100 分精算）
             tpex_insti = {}
             tpex_insti_dt = target_date
-            scan_warnings.append("上櫃三大法人端點暫時異常，上櫃改以主力5日與收紅量值海選")
+            fb_ch_note = "收紅量值" if is_historical_scan else "主力5日與收紅量值"
+            scan_warnings.append(f"上櫃三大法人端點暫時異常，上櫃改以{fb_ch_note}海選")
 
     miss_chips = []
     if not twse_insti or twse_insti_dt != target_date:
@@ -2070,7 +2131,7 @@ def run_market_top10_scan(
     if miss_chips:
         return _no_today(f"{target_date} 尚未公布 " + "、".join(miss_chips), target_date)
 
-    # --- 3. 組裝四路市場海選池（主力5日 ＋ 法人佔量 ＋ 法人金額 ＋ 收紅量值） ---
+    # --- 3. 組裝市場海選池（最新日：主力5日＋法人佔量＋法人金額＋收紅量值；歷史日：停用主力5日並加寬三大官方通道） ---
     market_map = {}
     market_map.update(twse_map)
     market_map.update(tpex_map)
@@ -2102,8 +2163,9 @@ def run_market_top10_scan(
         key=lambda x: x[1],
         reverse=True,
     )
-    ch_ratio_twse = [c for c, _ in twse_ratio_ranked[:18]]
-    ch_ratio_tpex = [c for c, _ in tpex_ratio_ranked[:12]]
+    lim_ratio_twse, lim_ratio_tpex = (26, 18) if is_historical_scan else (18, 12)
+    ch_ratio_twse = [c for c, _ in twse_ratio_ranked[:lim_ratio_twse]]
+    ch_ratio_tpex = [c for c, _ in tpex_ratio_ranked[:lim_ratio_tpex]]
     ch_ratio_list = ch_ratio_twse + ch_ratio_tpex
 
     twse_b_ranked = sorted(
@@ -2116,8 +2178,9 @@ def run_market_top10_scan(
         key=lambda x: x[1],
         reverse=True,
     )
-    ch_b_twse = [c for c, _ in twse_b_ranked[:16]]
-    ch_b_tpex = [c for c, _ in tpex_b_ranked[:10]]
+    lim_b_twse, lim_b_tpex = (22, 14) if is_historical_scan else (16, 10)
+    ch_b_twse = [c for c, _ in twse_b_ranked[:lim_b_twse]]
+    ch_b_tpex = [c for c, _ in tpex_b_ranked[:lim_b_tpex]]
     ch_b_list = ch_b_twse + ch_b_tpex
 
     twse_c_ranked = sorted(
@@ -2130,8 +2193,9 @@ def run_market_top10_scan(
         key=lambda x: x[1],
         reverse=True,
     )
-    ch_c_twse = [c for c, _ in twse_c_ranked[:12]]
-    ch_c_tpex = [c for c, _ in tpex_c_ranked[:8]]
+    lim_c_twse, lim_c_tpex = (16, 12) if is_historical_scan else (12, 8)
+    ch_c_twse = [c for c, _ in twse_c_ranked[:lim_c_twse]]
+    ch_c_tpex = [c for c, _ in tpex_c_ranked[:lim_c_tpex]]
     ch_c_list = ch_c_twse + ch_c_tpex
 
     cand_sources: dict[str, list[str]] = {}
@@ -2155,21 +2219,28 @@ def run_market_top10_scan(
     _register(ch_c_twse, "收紅量值")
     _register(ch_c_tpex, "收紅量值")
 
-    # 重掃指定歷史日期時，將該日原本雙榜上榜個股強制併入候選池優先複驗（彌補 MoneyDJ 5日排行無法指定歷史日期的限制）
+    # 重掃指定歷史日期時，僅在原紀錄非「舊版未防呆重掃」的前提下才保留原榜個股複驗，避免延續先前誤混入未來名單的汙染
     prior_board_codes: list[str] = []
     if override_dt and isinstance(existing_hist.get(override_dt), dict):
         prev_rec = existing_hist[override_dt]
-        seen_prev: set[str] = set()
-        for b_key in ("breakout_top10", "top10"):
-            for it_p in (prev_rec.get(b_key) or []):
-                c_p = str((it_p or {}).get("code", "")).strip()
-                if c_p and c_p in market_map and c_p not in seen_prev:
-                    seen_prev.add(c_p)
-                    prior_board_codes.append(c_p)
-                    if c_p not in cand_sources:
-                        orig_srcs = [str(s) for s in ((it_p or {}).get("sources") or []) if str(s).strip()]
-                        cand_sources[c_p] = orig_srcs or ["原榜複驗"]
-                        cand_best_rank[c_p] = 0
+        prev_diag = prev_rec.get("diagnostics") or {}
+        prev_is_legacy_contaminated_rescan = bool(
+            is_historical_scan
+            and prev_diag.get("rescanned")
+            and not prev_diag.get("historical_clean_mode")
+        )
+        if not prev_is_legacy_contaminated_rescan:
+            seen_prev: set[str] = set()
+            for b_key in ("breakout_top10", "top10"):
+                for it_p in (prev_rec.get(b_key) or []):
+                    c_p = str((it_p or {}).get("code", "")).strip()
+                    if c_p and c_p in market_map and c_p not in seen_prev:
+                        seen_prev.add(c_p)
+                        prior_board_codes.append(c_p)
+                        if c_p not in cand_sources:
+                            orig_srcs = [str(s) for s in ((it_p or {}).get("sources") or []) if str(s).strip()]
+                            cand_sources[c_p] = orig_srcs or ["原榜複驗"]
+                            cand_best_rank[c_p] = 0
     prior_board_set = set(prior_board_codes)
 
     filtered: list[dict] = []
@@ -2434,6 +2505,7 @@ def run_market_top10_scan(
             "breakout_qualified": len(final_breakout),
             "drops": drop_counts,
             "rescanned": bool(override_dt),
+            "historical_clean_mode": bool(is_historical_scan),
             "prior_injected": len(prior_board_codes),
             "warnings": scan_warnings,
         },
