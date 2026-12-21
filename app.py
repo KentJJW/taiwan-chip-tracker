@@ -44,6 +44,7 @@ from data_engine import (
 from scanner import (
     load_market_top10,
     run_market_top10_scan,
+    delete_market_top10_date,
     load_concept_cache,
 )
 
@@ -3050,17 +3051,16 @@ def show_market_top10_dialog(saved_list: list):
         cur_sel_date = pre_saved_dates[0] if pre_saved_dates else (pre_all_dates[0] if pre_all_dates else "")
     cur_is_saved = bool(cur_sel_date and cur_sel_date in pre_history)
 
-    ctl_l, ctl_mid, ctl_r1, ctl_r2 = st.columns([0.78, 1.62, 1.18, 1.07], vertical_alignment="center")
+    ctl_l, ctl_mid, ctl_r1, ctl_r2, ctl_r3 = st.columns([0.76, 1.54, 1.14, 1.04, 0.36], vertical_alignment="center")
     with ctl_r1:
         run_now = st.button("🔍 立即手動掃描", key="btn_run_top10_scan_now", type="primary", width="stretch")
     with ctl_r2:
         rescan_lbl = "🔁 重掃此日期" if cur_is_saved else "📥 補掃此日期"
         rescan_help = (
-            f"以現行新規則（含隔日沖階梯扣分與警示標籤）重新掃描 {cur_sel_date}，"
-            f"並保留該日原榜個股優先複驗及自動補算後 10 日最高收盤"
+            f"以現行新規則重新掃描 {cur_sel_date}（歷史日期自動啟用防未來模式：停用最新主力5日排行，改加寬該日官方三大通道，並補算後 10 日最高收盤）"
             if cur_is_saved
             else (
-                f"精準補掃尚未留存之 {cur_sel_date} 雙榜（並自動補算前序榜單後 10 日最高收盤）"
+                f"以歷史防未來模式精準補掃 {cur_sel_date} 雙榜（僅採用該日官方報價、法人與借券，不混入未來資料）"
                 if cur_sel_date
                 else "尚無可掃描日期"
             )
@@ -3073,9 +3073,50 @@ def show_market_top10_dialog(saved_list: list):
             help=rescan_help,
             width="stretch",
         )
+    with ctl_r3:
+        ask_del_cur = st.button(
+            "🗑️",
+            key="btn_ask_del_top10_view_date",
+            type="secondary",
+            disabled=not cur_is_saved,
+            help=f"刪除 {cur_sel_date} 的雙榜歷史紀錄（同步更新至 GitHub）" if cur_is_saved else "此日期尚無留存紀錄",
+            width="stretch",
+        )
+
+    if ask_del_cur and cur_is_saved:
+        st.session_state["_top10_confirm_del_date"] = cur_sel_date
 
     scan_feedback = None
+    pending_del_dt = st.session_state.get("_top10_confirm_del_date", "")
+    if pending_del_dt and pending_del_dt != cur_sel_date:
+        st.session_state.pop("_top10_confirm_del_date", None)
+        pending_del_dt = ""
+
+    if pending_del_dt and pending_del_dt in pre_history and not run_now and not rescan_cur:
+        cf_msg, cf_ok, cf_no = st.columns([2.9, 0.95, 0.75], vertical_alignment="center")
+        with cf_msg:
+            st.warning(f"⚠️ 確定要刪除 **{_fmt_date_wd(pending_del_dt)}** 的雙榜歷史紀錄並同步至 GitHub 嗎？")
+        with cf_ok:
+            if st.button("✅ 確認刪除", key="btn_confirm_del_top10_date", type="primary", width="stretch"):
+                del_res = delete_market_top10_date(pending_del_dt, sync_github=True)
+                st.session_state.pop("_top10_confirm_del_date", None)
+                if del_res.get("ok"):
+                    store = del_res.get("store") or load_market_top10()
+                    rem_dates = sorted((store.get("history") or {}).keys(), reverse=True)
+                    st.session_state["top10_view_date"] = rem_dates[0] if rem_dates else ""
+                    scan_feedback = ("ok", f"🗑️ {del_res.get('message')}")
+                else:
+                    scan_feedback = ("warn", del_res.get("message", "刪除失敗"))
+        with cf_no:
+            if st.button("取消", key="btn_cancel_del_top10_date", type="secondary", width="stretch"):
+                st.session_state.pop("_top10_confirm_del_date", None)
+                if _RERUN_HAS_SCOPE:
+                    st.rerun(scope="fragment")
+                else:
+                    st.rerun()
+
     if run_now or (rescan_cur and cur_sel_date):
+        st.session_state.pop("_top10_confirm_del_date", None)
         is_rescan_mode = bool(rescan_cur and cur_sel_date and not run_now)
         is_backfill_mode = bool(is_rescan_mode and not cur_is_saved)
         override_arg = cur_sel_date if is_rescan_mode else None
@@ -3197,7 +3238,11 @@ def show_market_top10_dialog(saved_list: list):
     if has_view_data:
         ch = data.get("channel_stats") or {}
         diag = data.get("diagnostics") or {}
-        rescan_tag = "（已重掃）" if diag.get("rescanned") else ""
+        rescan_tag = (
+            "（歷史防未來模式）"
+            if diag.get("historical_clean_mode")
+            else ("（已重掃）" if diag.get("rescanned") else "")
+        )
         warn_list = diag.get("warnings") or []
         warn_seg = f" ｜ ⚠️ {'；'.join(str(w) for w in warn_list)}" if warn_list else ""
         st.caption(
