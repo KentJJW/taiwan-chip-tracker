@@ -437,6 +437,16 @@
     "source": "gemini",
     "updated_at": "2026-12-10"
   },
+  "3078": {
+    "name": "僑威",
+    "tags": [
+      "電競電源",
+      "ATX3.0"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-21"
+  },
   "3088": {
     "name": "艾訊",
     "tags": [
@@ -530,11 +540,12 @@
   "3491": {
     "name": "昇達科",
     "tags": [
-      "低軌衛星"
+      "低軌衛星",
+      "毫米波"
     ],
     "industry": "",
-    "source": "moneydj",
-    "updated_at": "2026-12-04"
+    "source": "gemini",
+    "updated_at": "2026-12-21"
   },
   "3529": {
     "name": "力旺",
@@ -603,6 +614,16 @@
     "industry": "",
     "source": "moneydj",
     "updated_at": "2026-12-04"
+  },
+  "3718": {
+    "name": "中光電投控",
+    "tags": [
+      "軍用無人機",
+      "背光模組"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-21"
   },
   "4105": {
     "name": "東洋",
