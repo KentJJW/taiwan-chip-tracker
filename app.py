@@ -1,5 +1,6 @@
 import os
 import re
+import unicodedata
 import ssl
 import html
 import json
@@ -1618,7 +1619,7 @@ def _execute_ai_db_tool(
                         for rk, it in enumerate(rec_d.get(bk) or [], 1):
                             packed = _pack_top10_item(it, bk, rk)
                             ok_stk = (not stock_q) or (stock_q == packed["code"].upper()) or (stock_q in packed["name"].upper())
-                            ok_con = (not concept_q) or any(concept_q in str(t).upper() for t in packed["concepts"])
+                            ok_con = (not concept_q) or any(_norm_concept_tag(concept_q) in _norm_concept_tag(t) for t in packed["concepts"])
                             if ok_stk and ok_con:
                                 packed["date"] = d_k
                                 hits.append(packed)
@@ -1640,6 +1641,7 @@ def _execute_ai_db_tool(
             # 模式 B：單日完整榜單 或 多日榜單＋統計
             freq_map: dict[str, dict] = {}
             concept_freq: dict[str, int] = {}
+            concept_freq_raw: dict[str, dict[str, int]] = {}
             post10_records: list[dict] = []
             days_out = []
 
@@ -1666,7 +1668,11 @@ def _execute_ai_db_tool(
                         if d_k not in fm["dates"]:
                             fm["dates"].append(d_k)
                         for ct in pk["concepts"]:
-                            concept_freq[ct] = concept_freq.get(ct, 0) + 1
+                            ck_n = _norm_concept_tag(ct)
+                            if ck_n:
+                                concept_freq[ck_n] = concept_freq.get(ck_n, 0) + 1
+                                cfr = concept_freq_raw.setdefault(ck_n, {})
+                                cfr[ct] = cfr.get(ct, 0) + 1
                         if inc_post10 and pk["post10_high_close_pct"] is not None:
                             post10_records.append({
                                 "date": d_k,
@@ -1691,7 +1697,10 @@ def _execute_ai_db_tool(
                 "available_date_range": f"{all_dates[0]} ~ {all_dates[-1]}（資料庫共 {len(all_dates)} 日）",
                 "queried_date_range": f"{sel_dates[0]} ~ {sel_dates[-1]}（共 {len(sel_dates)} 日）",
                 "top_frequent_stocks": top_freq,
-                "top_concepts": [{"concept": k, "appearances": v} for k, v in top_concepts],
+                "top_concepts": [
+                    {"concept": min(concept_freq_raw[k].items(), key=lambda x: (-x[1], len(x[0]), x[0]))[0], "appearances": v}
+                    for k, v in top_concepts
+                ],
             }
             if days_out:
                 res_obj["daily_boards"] = days_out
@@ -2788,7 +2797,8 @@ _TOP10_HL_PALETTES = [
 
 
 def _norm_concept_tag(tag: str) -> str:
-    return re.sub(r"\s+", "", str(tag or "")).upper()
+    s = unicodedata.normalize("NFKC", str(tag or ""))
+    return re.sub(r"[\s\-_‐‑‒–—―/・·\.]+", "", s).upper()
 
 
 def _extract_post10_metrics(item: dict) -> dict:
@@ -2929,7 +2939,7 @@ def _analyze_top10_day_highlights(rec: dict, concept_cache: dict) -> dict:
         }
 
     concept_stocks: dict[str, list[dict]] = {}
-    concept_display: dict[str, str] = {}
+    concept_raw_counts: dict[str, dict[str, int]] = {}
     for stk in union_stocks.values():
         seen_tags: set[str] = set()
         for t_str in stk["tags"]:
@@ -2937,7 +2947,13 @@ def _analyze_top10_day_highlights(rec: dict, concept_cache: dict) -> dict:
             if t_key and t_key not in seen_tags:
                 seen_tags.add(t_key)
                 concept_stocks.setdefault(t_key, []).append(stk)
-                concept_display.setdefault(t_key, t_str)
+                rc = concept_raw_counts.setdefault(t_key, {})
+                rc[t_str] = rc.get(t_str, 0) + 1
+
+    concept_display: dict[str, str] = {
+        k: min(rc.items(), key=lambda x: (-x[1], len(x[0]), x[0]))[0]
+        for k, rc in concept_raw_counts.items()
+    }
 
     lit_concepts: list[dict] = []
     for t_key, stk_list in concept_stocks.items():
