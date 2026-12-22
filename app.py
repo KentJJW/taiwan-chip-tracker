@@ -1090,10 +1090,12 @@ def _execute_ai_db_tool(
                     short_entry=int(st.session_state.get("bt_short_entry_std", STRATEGY_PARAMS.get("short_entry_score", 25))),
                     short_exit=int(st.session_state.get("bt_short_exit_std", STRATEGY_PARAMS.get("short_exit_score", 45))),
                     round_trip_cost_pct=float(st.session_state.get("bt_cost_pct", 0.50)),
-                    confirm_days=int(st.session_state.get("bt_confirm_days", 1)),
+                    in_confirm_days=int(st.session_state.get("bt_in_confirm_days", STRATEGY_PARAMS.get("long_in_confirm_days", 1))),
+                    out_confirm_days=int(st.session_state.get("bt_out_confirm_days", STRATEGY_PARAMS.get("long_out_confirm_days", 2))),
                     short_trend_max=-10,
                     short_stop_loss_pct=float(st.session_state.get("bt_short_sl_pct", 0.0)),
                     long_min_breadth=float(st.session_state.get("bt_long_min_breadth", STRATEGY_PARAMS.get("long_entry_min_breadth", 50.0))),
+                    enable_strong_exempt=bool(st.session_state.get("bt_strong_exempt", True)),
                     light_mode=True,
                 )
 
@@ -2382,7 +2384,7 @@ def call_gemini_chip_assistant(
         "### 1. 🔍 資金結構與換手對決\n"
         "- （2 條列）對照「近 60 日三大主力（含成本損益）」、「近 10 日新崛起買盤」、「歷史贏家分點」與「全體波段合力」，點出原主力抱單／調節或新舊換手現況；僅在有 `⚡` 隔日沖或投信顯著表態時順帶引用數值。\n"
         "### 2. 🎯 關鍵轉折與距離觸發試算\n"
-        f"- （2 條列）依目前 C3 純做多波段狀態與總分，**精確算出距離下一個觸發門檻還差幾分**（持多看 `<{STRATEGY_PARAMS['long_exit_score']}` 出場；空手看 `≥{STRATEGY_PARAMS['bull_score_min']} 且近5日廣度≥{int(round(STRATEGY_PARAMS['long_entry_min_breadth']))}%` 進場；若 `≤{STRATEGY_PARAMS['bear_score_max']}` 標註極度偏空／嚴禁抄底警戒區），並嚴格對照現行分數拆解的各項上限餘裕，列出純數學上可推動達標的 1～2 個籌碼因子條件。\n"
+        f"- （2 條列）依目前 C3 純做多波段狀態與總分，**精確算出距離下一個觸發門檻還差幾分**（持多看連 {int(STRATEGY_PARAMS.get('long_out_confirm_days', 2))} 日 `<{STRATEGY_PARAMS['long_exit_score']}` 出場；空手看 `≥{STRATEGY_PARAMS['bull_score_min']} 且近5日廣度≥{int(round(STRATEGY_PARAMS['long_entry_min_breadth']))}%` 進場，或強多豁免 `≥{int(STRATEGY_PARAMS.get('strong_exempt_score', 75))} 且20日控盤≥{float(STRATEGY_PARAMS.get('strong_exempt_wave_ctrl', 5.0)):.0f}%` 放寬廣度至 `≥{float(STRATEGY_PARAMS.get('strong_exempt_min_breadth', 40.0)):.0f}%`；若 `≤{STRATEGY_PARAMS['bear_score_max']}` 標註極度偏空／嚴禁抄底警戒區），並嚴格對照現行分數拆解的各項上限餘裕，列出純數學上可推動達標的 1～2 個籌碼因子條件。\n"
         "### 3. 🧭 自選股與全市場位階\n"
         "- （1 條列）引用【自選股總覽】指出本檔在自選股中的分數排位與最強對照標的，並對照【全市場 Top 10 摘要】說明是否上榜。\n"
         "- **若使用者直接提出具體問題**：先判斷是否需呼叫 Python 工具查表；若屬資料庫外之新聞／基本面問題，直接拒答「資料庫無此資料」。\n\n"
@@ -2989,16 +2991,29 @@ def _analyze_top10_day_highlights(rec: dict, concept_cache: dict) -> dict:
             "dist_label": "·".join(dist_parts),
         })
 
-    lit_concepts.sort(key=lambda x: (-x["count"], 0 if x["is_cross_board"] else 1, x["name"]))
-    dup_style_map: dict[str, tuple[str, str, str, str]] = {
-        c_obj["key"]: _TOP10_HL_PALETTES[i % len(_TOP10_HL_PALETTES)]
-        for i, c_obj in enumerate(lit_concepts)
-    }
+    # 亮燈分級排序：🔥 跨榜亮燈（起＋強皆有成員）優先於 📌 單榜亮燈（僅單榜內部撞概念）
+    lit_concepts.sort(key=lambda x: (0 if x["is_cross_board"] else 1, -x["count"], x["name"]))
+    cross_lit_concepts = [c for c in lit_concepts if c["is_cross_board"]]
+    same_lit_concepts = [c for c in lit_concepts if not c["is_cross_board"]]
+    lit_meta_map: dict[str, dict] = {c["key"]: c for c in lit_concepts}
+
+    _same_board_style = ("rgba(100,116,139,0.20)", "#cbd5e1", "#64748b", "rgba(100,116,139,0.16)")
+    dup_style_map: dict[str, tuple[str, str, str, str]] = {}
+    cross_idx = 0
+    for c_obj in lit_concepts:
+        if c_obj["is_cross_board"]:
+            dup_style_map[c_obj["key"]] = _TOP10_HL_PALETTES[cross_idx % len(_TOP10_HL_PALETTES)]
+            cross_idx += 1
+        else:
+            dup_style_map[c_obj["key"]] = _same_board_style
 
     return {
         "dual_board_map": dual_board_map,
         "dual_board_list": dual_board_list,
         "lit_concepts": lit_concepts,
+        "cross_lit_concepts": cross_lit_concepts,
+        "same_lit_concepts": same_lit_concepts,
+        "lit_meta_map": lit_meta_map,
         "dup_style_map": dup_style_map,
         "has_any": bool(dual_board_list or lit_concepts),
     }
@@ -3269,7 +3284,9 @@ def show_market_top10_dialog(saved_list: list):
     breakout_top10 = (data.get("breakout_top10") or []) if has_view_data else []
     strong_top10 = (data.get("top10") or []) if has_view_data else []
     day_hl = _analyze_top10_day_highlights(data, concept_cache) if has_view_data else {
-        "dual_board_map": {}, "dual_board_list": [], "lit_concepts": [], "dup_style_map": {}, "has_any": False
+        "dual_board_map": {}, "dual_board_list": [], "lit_concepts": [],
+        "cross_lit_concepts": [], "same_lit_concepts": [], "lit_meta_map": {},
+        "dup_style_map": {}, "has_any": False,
     }
     dual_board_map = day_hl["dual_board_map"]
     dates_up_to_view = [d for d in sorted(history.keys()) if d <= view_date] if has_view_data else []
@@ -3321,16 +3338,15 @@ def show_market_top10_dialog(saved_list: list):
             f'</span>{prog_badge}'
         )
 
-    def _fmt_concept_pills_html(code: str, item: dict, style_map: dict) -> str:
+    def _fmt_concept_pills_html(code: str, item: dict, style_map: dict, lit_meta_map: dict | None = None) -> str:
         c_entry = concept_cache.get(code) or {}
         c_tags = c_entry.get("tags") or item.get("concepts") or []
-        c_tip_parts = []
+        base_tips = []
         if c_entry.get("industry"):
-            c_tip_parts.append(f"產業：{c_entry['industry']}")
+            base_tips.append(f"產業：{c_entry['industry']}")
         if c_entry.get("source"):
             src_map = {"gemini": "Gemini精煉", "moneydj": "MoneyDJ", "manual": "手動自訂"}
-            c_tip_parts.append(f"來源：{src_map.get(c_entry['source'], c_entry['source'])}")
-        c_tip_attr = f' title="{html.escape("｜".join(c_tip_parts))}"' if c_tip_parts else ""
+            base_tips.append(f"來源：{src_map.get(c_entry['source'], c_entry['source'])}")
         if not c_tags:
             return '<span style="color:#64748b; font-size:0.76rem;">—</span>'
         tag_pills = []
@@ -3339,13 +3355,30 @@ def show_market_top10_dialog(saved_list: list):
             t_key = _norm_concept_tag(t_str)
             if t_key in style_map:
                 bg_c, txt_c, bd_c, glow_c = style_map[t_key]
-                tag_pills.append(
-                    f'<span{c_tip_attr} style="cursor:help; font-size:0.73rem; padding:2px 7px; border-radius:4px; '
-                    f'background:{bg_c}; color:{txt_c}; border:1px solid {bd_c}; font-weight:700; '
-                    f'box-shadow:0 0 8px {glow_c}; white-space:nowrap;">'
-                    f'🔥 {html.escape(t_str)}</span>'
+                meta_c = (lit_meta_map or {}).get(t_key) or {}
+                is_cross = bool(meta_c.get("is_cross_board", True))
+                tier_tip = (
+                    "🔥 跨榜亮燈（起漲榜＋強勢榜皆有成員，族群接棒共振）"
+                    if is_cross
+                    else "📌 單榜內亮燈（僅單一榜單內部同概念，無跨榜接棒）"
                 )
+                pill_tip = html.escape("｜".join([tier_tip] + base_tips))
+                if is_cross:
+                    tag_pills.append(
+                        f'<span title="{pill_tip}" style="cursor:help; font-size:0.73rem; padding:2px 7px; border-radius:4px; '
+                        f'background:{bg_c}; color:{txt_c}; border:1px solid {bd_c}; font-weight:700; '
+                        f'box-shadow:0 0 8px {glow_c}; white-space:nowrap;">'
+                        f'🔥 {html.escape(t_str)}</span>'
+                    )
+                else:
+                    tag_pills.append(
+                        f'<span title="{pill_tip}" style="cursor:help; font-size:0.72rem; padding:2px 6px; border-radius:4px; '
+                        f'background:{bg_c}; color:{txt_c}; border:1px dashed {bd_c}; font-weight:600; '
+                        f'white-space:nowrap;">'
+                        f'📌 {html.escape(t_str)}</span>'
+                    )
             else:
+                c_tip_attr = f' title="{html.escape("｜".join(base_tips))}"' if base_tips else ""
                 tag_pills.append(
                     f'<span{c_tip_attr} style="cursor:help; font-size:0.72rem; padding:2px 6px; border-radius:4px; '
                     f'background:rgba(139,92,246,0.12); color:#c4b5fd; border:1px solid rgba(139,92,246,0.28); '
@@ -3361,11 +3394,11 @@ def show_market_top10_dialog(saved_list: list):
         sd_broker = str(item.get("single_dom_broker", "") or "")
         if dt_pct_v >= 12.0:
             if pct >= 8.0:
-                dt_pen_note = "起漲分 -20｜高度警戒隔日開高倒貨"
+                dt_pen_note = "起漲分 -20 / 強勢榜排序 -8｜高度警戒隔日開高倒貨"
             elif pct >= 5.0:
-                dt_pen_note = "起漲分 -10｜留意隔日早盤倒貨震盪"
+                dt_pen_note = "起漲分 -10 / 強勢榜排序 -8｜留意隔日早盤倒貨震盪"
             else:
-                dt_pen_note = "漲幅未達 +5%·起漲分免扣｜留意早盤短線震盪"
+                dt_pen_note = "重度隔沖防護·起漲分 -8 / 強勢榜排序 -8｜留意早盤倒貨賣壓"
             dt_warn_tip = html.escape(f"當日隔日沖買超佔全天成交量 {dt_pct_v:.1f}%（{dt_pen_note}）{dt_who_txt}")
             return (
                 f' <span title="{dt_warn_tip}" style="cursor:help; font-size:0.68rem; font-weight:700; '
@@ -3420,7 +3453,7 @@ def show_market_top10_dialog(saved_list: list):
             st.caption(
                 "📌 **純籌碼起漲轉折規則（無均線乖離限制）**：嚴格鎖定 `籌碼 65～75`（`65～72` 優先起漲、`>75` 歸類至強勢鎖碼榜）、`波段合力≥+6`、`中線趨勢≥+10`（趨勢 +8~+9 須搭配近 5/10 日趨勢翻多 ≥+8）、`主力廣度≥50%`；"
                 "依黃金位階 (30) ＋ 中線翻多斜率 (30) ＋ 站穩 65 分第 3~10 日新鮮度 (20) ＋ 集中與動能加速 (20) 評分排序，"
-                "並依當日漲幅啟動隔日沖分流扣分（隔沖 `≥5%/8%/12%`：漲幅 `+5%~+7.9%` 扣 `3/6/10`、`≥+8%` 扣 `6/12/20`；單一本土分點獨掃 `≥15%` 且漲幅 `≥+8%` 扣 `8` 分；未達漲幅門檻僅亮警示免扣）。"
+                "並啟用隔日沖階梯防護（隔沖 `≥5%/8%/12%`：漲幅 `+5%~+7.9%` 扣 `3/6/10`、`≥+8%` 扣 `6/12/20`；重度隔沖 `≥12%` 即便漲幅 `<+5%` 仍扣 `8` 分；單一本土分點獨掃 `≥15%` 且漲幅 `≥+8%` 扣 `8` 分）。"
             )
             if not has_breakout_field:
                 st.info("ℹ️ 此歷史日期為舊版單榜紀錄，尚未包含「起漲轉折 Top 10」；請切換至「🔥 強勢鎖碼 Top 10」檢視，或點擊右上方重新掃描最新交易日。")
@@ -3429,7 +3462,7 @@ def show_market_top10_dialog(saved_list: list):
                 st.warning(f"⏳ {view_date} 候選池中無個股落於 65～75 分起漲轉折區間，可切換至「🔥 強勢鎖碼 Top 10」觀察。")
                 return
         else:
-            st.caption("📌 **強勢鎖碼風向榜**：鎖定 `籌碼≥65` 且 `主力廣度≥50%`（排除籌碼分歧、不設上限），依 100% 純籌碼健康分數由高到低排序，承接 76～100 分主升龍頭與主流族群風向。")
+            st.caption("📌 **強勢鎖碼風向榜**：鎖定 `籌碼≥65` 且 `主力廣度≥50%`（排除籌碼分歧、不設上限），依 100% 純籌碼健康分數排序，承接 76～100 分主升龍頭與主流族群風向（當日重度隔日沖 `≥12%` 排序降權 `-8` 分，保留原分與紅標警示）。")
             if not board_items:
                 st.warning(f"⏳ {view_date} 無有效上榜個股。")
                 return
@@ -3446,29 +3479,56 @@ def show_market_top10_dialog(saved_list: list):
                     hit_dates_map.setdefault(c_h, []).append(d_k[5:].replace("-", "/"))
         win_len = max(1, valid_hist_days)
 
-        # 跨榜合併（依股票代號去重）概念股聚焦統計（≥2 檔不同個股即雙榜同步亮燈）
-        lit_concepts = day_hl["lit_concepts"]
+        # 亮燈分級顯示：🔥 跨榜亮燈（起＋強同族群接棒）vs 📌 單榜內亮燈
+        cross_lit = day_hl.get("cross_lit_concepts") or []
+        same_lit = day_hl.get("same_lit_concepts") or []
+        lit_meta_map = day_hl.get("lit_meta_map") or {}
         dup_style_map = day_hl["dup_style_map"]
 
-        if lit_concepts:
-            pill_list = []
-            for c_obj in lit_concepts:
-                k = c_obj["key"]
-                bg_c, txt_c, bd_c, _ = dup_style_map[k]
-                stk_tip = "、".join(
-                    f"{s['code']}{s['name']}({'雙榜' if s['is_dual'] else ('起漲' if s['in_brk'] else '強勢')})"
-                    for s in c_obj["stocks"]
+        if cross_lit or same_lit:
+            bar_chunks = []
+            if cross_lit:
+                c_pills = []
+                for c_obj in cross_lit:
+                    k = c_obj["key"]
+                    bg_c, txt_c, bd_c, glow_c = dup_style_map[k]
+                    stk_tip = "跨榜共振亮燈（起漲＋強勢皆有成員）：" + "、".join(
+                        f"{s['code']}{s['name']}({'雙榜' if s['is_dual'] else ('起漲' if s['in_brk'] else '強勢')})"
+                        for s in c_obj["stocks"]
+                    )
+                    dist_seg = f' <span style="font-size:0.68rem; opacity:0.85; font-weight:600;">({c_obj["dist_label"]})</span>' if c_obj["dist_label"] else ""
+                    c_pills.append(
+                        f'<span title="{html.escape(stk_tip)}" style="cursor:help; font-size:0.74rem; padding:2px 8px; border-radius:999px; '
+                        f'background:{bg_c}; color:{txt_c}; border:1px solid {bd_c}; font-weight:700; box-shadow:0 0 8px {glow_c};">'
+                        f'🔥 {html.escape(c_obj["name"])} ×{c_obj["count"]}{dist_seg}</span>'
+                    )
+                bar_chunks.append(
+                    f'<span style="font-size:0.78rem; color:#fde68a; font-weight:700;">🔥 跨榜亮燈：</span>'
+                    + " ".join(c_pills)
                 )
-                dist_seg = f' <span style="font-size:0.68rem; opacity:0.85; font-weight:600;">({c_obj["dist_label"]})</span>' if c_obj["dist_label"] else ""
-                pill_list.append(
-                    f'<span title="{html.escape(stk_tip)}" style="cursor:help; font-size:0.74rem; padding:2px 8px; border-radius:999px; '
-                    f'background:{bg_c}; color:{txt_c}; border:1px solid {bd_c}; font-weight:700;">'
-                    f'🔥 {html.escape(c_obj["name"])} ×{c_obj["count"]}{dist_seg}</span>'
+            if same_lit:
+                s_pills = []
+                for c_obj in same_lit:
+                    k = c_obj["key"]
+                    bg_c, txt_c, bd_c, _ = dup_style_map[k]
+                    stk_tip = "單榜內亮燈（僅單一榜單內部同概念，無跨榜接棒）：" + "、".join(
+                        f"{s['code']}{s['name']}({'雙榜' if s['is_dual'] else ('起漲' if s['in_brk'] else '強勢')})"
+                        for s in c_obj["stocks"]
+                    )
+                    dist_seg = f' <span style="font-size:0.68rem; opacity:0.85;">({c_obj["dist_label"]})</span>' if c_obj["dist_label"] else ""
+                    s_pills.append(
+                        f'<span title="{html.escape(stk_tip)}" style="cursor:help; font-size:0.72rem; padding:2px 7px; border-radius:999px; '
+                        f'background:{bg_c}; color:{txt_c}; border:1px dashed {bd_c}; font-weight:600;">'
+                        f'📌 {html.escape(c_obj["name"])} ×{c_obj["count"]}{dist_seg}</span>'
+                    )
+                sep_html = '<span style="color:#475569; margin:0 2px;">｜</span>' if cross_lit else ""
+                bar_chunks.append(
+                    f'{sep_html}<span style="font-size:0.76rem; color:#94a3b8; font-weight:600;">📌 單榜亮燈：</span>'
+                    + " ".join(s_pills)
                 )
             st.markdown(
                 f'<div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:2px 0 8px 0;">'
-                f'  <span style="font-size:0.78rem; color:#cbd5e1; font-weight:600;">🎯 跨榜族群聚焦：</span>'
-                f'  {" ".join(pill_list)}'
+                f'  {" ".join(bar_chunks)}'
                 f'</div>',
                 unsafe_allow_html=True,
             )
@@ -3488,7 +3548,7 @@ def show_market_top10_dialog(saved_list: list):
             dt_pct_seg = f" / 當日隔沖 {dt_pct_v:.1f}%" if dt_pct_v >= 5.0 else ""
             score_tip = html.escape(f"{item.get('sub_type', '')}（中線趨勢 {tr_s:+d} / 短線動能 {mo_s:+d} / 隔日沖 {dt_s:+d}{br_seg}{dt_pct_seg}）")
 
-            concept_html = _fmt_concept_pills_html(code, item, dup_style_map)
+            concept_html = _fmt_concept_pills_html(code, item, dup_style_map, lit_meta_map)
             c5_txt = _top10_pct_span(item.get("conc_5d"))
             c20_txt = _top10_pct_span(item.get("conc_20d"))
             w20_txt = _top10_pct_span(item.get("wave_20d_ctrl"))
@@ -3628,7 +3688,7 @@ def show_market_top10_dialog(saved_list: list):
     def _render_highlights_history_tab():
         hl_filter = st.radio(
             "篩選歷史亮點類型",
-            options=["全部亮點", "僅看 🔥雙榜", "僅看 🎯概念股亮燈"],
+            options=["全部亮點", "僅看 🔥雙榜", "僅看 🔥跨榜亮燈", "僅看 🎯全部亮燈"],
             horizontal=True,
             key="top10_hl_filter",
             label_visibility="collapsed",
@@ -3640,7 +3700,10 @@ def show_market_top10_dialog(saved_list: list):
             if hl_filter == "僅看 🔥雙榜":
                 if hl_d["dual_board_list"]:
                     matched_days.append((d_h, hl_d))
-            elif hl_filter == "僅看 🎯概念股亮燈":
+            elif hl_filter == "僅看 🔥跨榜亮燈":
+                if hl_d.get("cross_lit_concepts"):
+                    matched_days.append((d_h, hl_d))
+            elif hl_filter == "僅看 🎯全部亮燈":
                 if hl_d["lit_concepts"]:
                     matched_days.append((d_h, hl_d))
             else:
@@ -3648,30 +3711,42 @@ def show_market_top10_dialog(saved_list: list):
                     matched_days.append((d_h, hl_d))
 
         st.caption(
-            f"📌 僅顯示出現 **🔥 雙榜共振**（同日入選雙榜且起漲分 ≥65）或 **🎯 跨榜概念股亮燈**（雙榜去重 ≥2 檔同概念）之歷史交易日："
+            f"📌 依歷史實證將概念股亮燈分級：**🔥 跨榜亮燈**（起漲榜＋強勢榜皆有成員，族群接棒共振）優先於 **📌 單榜亮燈**（僅單榜內部撞概念）；"
             f"近 **{len(history)}** 個已掃描交易日中共有 **{len(matched_days)}** 日符合條件。"
         )
         if not matched_days:
             st.info("ℹ️ 目前留存歷史中尚未出現符合此篩選條件的交易日。")
             return
 
+        show_dual_sec = hl_filter in ("全部亮點", "僅看 🔥雙榜")
+        show_lit_sec = hl_filter in ("全部亮點", "僅看 🔥跨榜亮燈", "僅看 🎯全部亮燈")
+
         for idx_d, (d_h, hl_d) in enumerate(matched_days):
             dual_list = hl_d["dual_board_list"]
-            lit_list = hl_d["lit_concepts"]
+            lit_list = (hl_d.get("cross_lit_concepts") or []) if hl_filter == "僅看 🔥跨榜亮燈" else hl_d["lit_concepts"]
             d_style_map = hl_d["dup_style_map"]
+            d_meta_map = hl_d.get("lit_meta_map") or {}
 
             title_parts = [f"📅 {_fmt_date_wd_short(d_h)}"]
-            if dual_list and hl_filter != "僅看 🎯概念股亮燈":
+            if dual_list and show_dual_sec:
                 title_parts.append(f"🔥 雙榜 {len(dual_list)} 檔")
-            if lit_list and hl_filter != "僅看 🔥雙榜":
-                c_preview = "、".join(f"{c['name']} ×{c['count']}" for c in lit_list[:3])
-                if len(lit_list) > 3:
-                    c_preview += f" 等{len(lit_list)}族"
-                title_parts.append(f"🎯 {c_preview}")
+            if lit_list and show_lit_sec:
+                cross_sub = [c for c in lit_list if c.get("is_cross_board")]
+                same_sub = [c for c in lit_list if not c.get("is_cross_board")]
+                if cross_sub:
+                    c_preview = "、".join(f"{c['name']} ×{c['count']}" for c in cross_sub[:3])
+                    if len(cross_sub) > 3:
+                        c_preview += f" 等{len(cross_sub)}族"
+                    title_parts.append(f"🔥 跨榜：{c_preview}")
+                if same_sub:
+                    s_preview = "、".join(f"{c['name']} ×{c['count']}" for c in same_sub[:2])
+                    if len(same_sub) > 2:
+                        s_preview += f" 等{len(same_sub)}族"
+                    title_parts.append(f"📌 單榜：{s_preview}")
 
             with st.expander(" ｜ ".join(title_parts), expanded=(idx_d == 0)):
                 # 1. 🔥 雙榜共振個股明細
-                if dual_list and hl_filter != "僅看 🎯概念股亮燈":
+                if dual_list and show_dual_sec:
                     st.markdown('<div style="font-size:0.82rem; font-weight:700; color:#fde68a; margin:2px 0 5px 0;">🔥 雙榜共振個股</div>', unsafe_allow_html=True)
                     d_rows = []
                     for d_obj in dual_list:
@@ -3690,7 +3765,7 @@ def show_market_top10_dialog(saved_list: list):
                             f'  <td style="text-align:left;">{_fmt_stock_link_html(code, name)}{dt_mark}{saved_mark}</td>'
                             f'  <td style="text-align:center; color:#cbd5e1;">起漲 #{d_obj["brk_rank"]} · 強勢 #{d_obj["str_rank"]}</td>'
                             f'  <td style="text-align:right;"><span style="color:#fbbf24; font-weight:800;">{b_sc}</span> / <span style="color:{s_col}; font-weight:800;">{sc_v}</span></td>'
-                            f'  <td style="text-align:left;">{_fmt_concept_pills_html(code, it, d_style_map)}</td>'
+                            f'  <td style="text-align:left;">{_fmt_concept_pills_html(code, it, d_style_map, d_meta_map)}</td>'
                             f'  <td style="text-align:right;">{float(it.get("close", 0)):,.2f} <span style="color:{p_col}; font-weight:700;">({pct:+.1f}%)</span></td>'
                             f'  <td style="text-align:right;">{_fmt_post10_cell(it)}</td>'
                             f'</tr>'
@@ -3706,19 +3781,27 @@ def show_market_top10_dialog(saved_list: list):
                         unsafe_allow_html=True,
                     )
 
-                # 2. 🎯 跨榜概念股亮燈族群明細
-                if lit_list and hl_filter != "僅看 🔥雙榜":
-                    top_m = "10px" if (dual_list and hl_filter != "僅看 🎯概念股亮燈") else "2px"
-                    st.markdown(f'<div style="font-size:0.82rem; font-weight:700; color:#bae6fd; margin:{top_m} 0 5px 0;">🎯 跨榜概念股亮燈族群</div>', unsafe_allow_html=True)
+                # 2. 🎯 概念股亮燈族群明細（區分 🔥 跨榜亮燈 vs 📌 單榜亮燈）
+                if lit_list and show_lit_sec:
+                    top_m = "10px" if (dual_list and show_dual_sec) else "2px"
+                    st.markdown(f'<div style="font-size:0.82rem; font-weight:700; color:#bae6fd; margin:{top_m} 0 5px 0;">🎯 概念股亮燈族群（🔥 跨榜接棒 ／ 📌 單榜內部）</div>', unsafe_allow_html=True)
                     c_rows = []
                     for c_obj in lit_list:
-                        bg_c, txt_c, bd_c, _ = d_style_map[c_obj["key"]]
+                        bg_c, txt_c, bd_c, glow_c = d_style_map[c_obj["key"]]
+                        is_cross_c = bool(c_obj.get("is_cross_board"))
                         dist_seg = f' <span style="font-size:0.68rem; opacity:0.85;">({c_obj["dist_label"]})</span>' if c_obj["dist_label"] else ""
-                        c_pill = (
-                            f'<span style="font-size:0.73rem; padding:2px 7px; border-radius:4px; '
-                            f'background:{bg_c}; color:{txt_c}; border:1px solid {bd_c}; font-weight:700; white-space:nowrap;">'
-                            f'🔥 {html.escape(c_obj["name"])} ×{c_obj["count"]}{dist_seg}</span>'
-                        )
+                        if is_cross_c:
+                            c_pill = (
+                                f'<span title="跨榜亮燈（起漲榜＋強勢榜皆有成員）" style="cursor:help; font-size:0.73rem; padding:2px 7px; border-radius:4px; '
+                                f'background:{bg_c}; color:{txt_c}; border:1px solid {bd_c}; font-weight:700; box-shadow:0 0 8px {glow_c}; white-space:nowrap;">'
+                                f'🔥 跨榜·{html.escape(c_obj["name"])} ×{c_obj["count"]}{dist_seg}</span>'
+                            )
+                        else:
+                            c_pill = (
+                                f'<span title="單榜亮燈（僅單一榜單內部同概念）" style="cursor:help; font-size:0.72rem; padding:2px 6px; border-radius:4px; '
+                                f'background:{bg_c}; color:{txt_c}; border:1px dashed {bd_c}; font-weight:600; white-space:nowrap;">'
+                                f'📌 單榜·{html.escape(c_obj["name"])} ×{c_obj["count"]}{dist_seg}</span>'
+                            )
                         for s_i, stk in enumerate(c_obj["stocks"]):
                             it = stk["item"]
                             code = stk["code"]
@@ -4074,9 +4157,11 @@ def _get_sidebar_swing_cached(
     short_entry: int,
     short_exit: int,
     round_trip_cost_pct: float,
-    confirm_days: int,
+    in_confirm_days: int,
+    out_confirm_days: int,
     short_stop_loss_pct: float,
     long_min_breadth: float = 50.0,
+    enable_strong_exempt: bool = True,
     model_ver: str = SCORE_MODEL_VERSION,
 ) -> dict:
     """依現行回測參數以輕量模式即時計算 C3 純做多主策略波段狀態，並以 (檔案 mtime + 策略參數 + 版本) 快取"""
@@ -4111,10 +4196,12 @@ def _get_sidebar_swing_cached(
             short_entry=short_entry,
             short_exit=short_exit,
             round_trip_cost_pct=round_trip_cost_pct,
-            confirm_days=confirm_days,
+            in_confirm_days=in_confirm_days,
+            out_confirm_days=out_confirm_days,
             short_trend_max=-10,
             short_stop_loss_pct=short_stop_loss_pct,
             long_min_breadth=long_min_breadth,
+            enable_strong_exempt=enable_strong_exempt,
             light_mode=True,
         )
         return extract_swing_status(sim_r)
@@ -4127,6 +4214,8 @@ def get_stock_sidebar_swing(stock_id: str) -> dict:
     def_l_in = int(STRATEGY_PARAMS.get("bull_score_min", 65))
     def_l_out = int(STRATEGY_PARAMS.get("long_exit_score", 40))
     def_l_breadth = float(STRATEGY_PARAMS.get("long_entry_min_breadth", 50.0))
+    def_in_c = int(STRATEGY_PARAMS.get("long_in_confirm_days", 1))
+    def_out_c = int(STRATEGY_PARAMS.get("long_out_confirm_days", 2))
     def_s_in = int(STRATEGY_PARAMS.get("short_entry_score", 25))
     def_s_out = int(STRATEGY_PARAMS.get("short_exit_score", 45))
 
@@ -4136,7 +4225,9 @@ def get_stock_sidebar_swing(stock_id: str) -> dict:
     s_in = int(st.session_state.get("bt_short_entry_std", def_s_in))
     s_out = int(st.session_state.get("bt_short_exit_std", def_s_out))
     cost_pct = float(st.session_state.get("bt_cost_pct", 0.50))
-    c_days = int(st.session_state.get("bt_confirm_days", 1))
+    in_c_days = int(st.session_state.get("bt_in_confirm_days", def_in_c))
+    out_c_days = int(st.session_state.get("bt_out_confirm_days", def_out_c))
+    use_exempt = bool(st.session_state.get("bt_strong_exempt", True))
     s_sl = float(st.session_state.get("bt_short_sl_pct", 0.0))
 
     is_default = (
@@ -4146,13 +4237,15 @@ def get_stock_sidebar_swing(stock_id: str) -> dict:
         and s_in == def_s_in
         and s_out == def_s_out
         and abs(cost_pct - 0.50) < 1e-9
-        and c_days == 1
+        and in_c_days == def_in_c
+        and out_c_days == def_out_c
+        and use_exempt is True
         and abs(s_sl) < 1e-9
     )
     if is_default:
         meta_data = _load_stock_meta(stock_id)
         sw_saved = meta_data.get("swing_status") if isinstance(meta_data, dict) else None
-        expected_th = f"L{def_l_in}/{def_l_out}/B{int(round(def_l_breadth))}/C1"
+        expected_th = f"L{def_l_in}/{def_l_out}/B{int(round(def_l_breadth))}/E1/I{def_in_c}O{def_out_c}"
         if (
             isinstance(meta_data, dict)
             and meta_data.get("score_model_version") == SCORE_MODEL_VERSION
@@ -4165,7 +4258,7 @@ def get_stock_sidebar_swing(stock_id: str) -> dict:
 
     cache_key = _get_stock_cache_key(stock_id)
     return _get_sidebar_swing_cached(
-        stock_id, cache_key, l_in, l_out, s_in, s_out, cost_pct, c_days, s_sl, l_breadth, SCORE_MODEL_VERSION
+        stock_id, cache_key, l_in, l_out, s_in, s_out, cost_pct, in_c_days, out_c_days, s_sl, l_breadth, use_exempt, SCORE_MODEL_VERSION
     )
 
 
@@ -4713,7 +4806,12 @@ def _render_swing_summary_html(sim_res: dict) -> str:
     l_breadth = float(params.get("long_min_breadth", 50.0))
     s_in = int(params.get("short_entry", 25))
     s_out = int(params.get("short_exit", 45))
-    c_days = int(params.get("confirm_days", 1))
+    in_c_days = int(params.get("in_confirm_days", params.get("confirm_days", 1)))
+    out_c_days = int(params.get("out_confirm_days", params.get("confirm_days", 2)))
+    use_ex = bool(params.get("enable_strong_exempt", True))
+    ex_sc = int(params.get("strong_exempt_score", STRATEGY_PARAMS.get("strong_exempt_score", 75)))
+    ex_wv = float(params.get("strong_exempt_wave_ctrl", STRATEGY_PARAMS.get("strong_exempt_wave_ctrl", 5.0)))
+    ex_br = float(params.get("strong_exempt_min_breadth", STRATEGY_PARAMS.get("strong_exempt_min_breadth", 40.0)))
     main_s = strategies.get("long_pure") or strategies.get("both_pure") or strategies[order[0]]
 
     rows_html = []
@@ -4779,10 +4877,15 @@ def _render_swing_summary_html(sim_res: dict) -> str:
             f'</table></div>'
         )
 
-    b_rule_txt = f"且近 5 日主力廣度 ≥ {l_breadth:.0f}%" if l_breadth > 0 else "（不限廣度）"
+    ex_rule_seg = (
+        f"（若強多 ≥ {ex_sc} 分且 20 日控盤 ≥ {ex_wv:.0f}% 則豁免放寬至廣度 ≥ {ex_br:.0f}%）"
+        if (use_ex and l_breadth > 0)
+        else ""
+    )
+    b_rule_txt = f"且近 5 日主力廣度 ≥ {l_breadth:.0f}%{ex_rule_seg}" if l_breadth > 0 else "（不限廣度）"
     rules_note = (
-        f"規則說明（100% 籌碼，不含均線）：連續 <b>{c_days}</b> 個交易日盤後達標 → <b>次日開盤價</b>執行進出，每筆來回扣除 <b>{sim_res['cost_pct']:.2f}%</b> 摩擦成本。"
-        f"C3 純做多主策略：總分 ≥ {l_in} 分{b_rule_txt}進場、&lt; {l_out} 分出場（≤ 30 分為偏空警戒區，嚴禁逆勢抄底）；右側同時提供多空雙向與純放空對照組（放空 ≤ {s_in} 分且趨勢 ≤ -10 進場 / &gt; {s_out} 分回補）。"
+        f"規則說明（100% 籌碼，不含均線）：進場連續 <b>{in_c_days}</b> 日／出場連續 <b>{out_c_days}</b> 日盤後達標 → <b>次日開盤價</b>執行進出，每筆來回扣除 <b>{sim_res['cost_pct']:.2f}%</b> 摩擦成本。"
+        f"C3 純做多主策略：總分 ≥ {l_in} 分{b_rule_txt}進場、連 {out_c_days} 日 &lt; {l_out} 分出場（≤ 30 分為偏空警戒區，嚴禁逆勢抄底）；右側同時提供多空雙向與純放空對照組（放空 ≤ {s_in} 分且趨勢 ≤ -10 進場 / &gt; {s_out} 分回補）。"
         "「賺賠比」＝平均獲利交易報酬 ÷ 平均虧損交易幅度（≥ 1.5 代表大賺小賠）。"
     )
 
@@ -5954,6 +6057,8 @@ if target_stock:
     )
 
     long_min_breadth_default = float(STRATEGY_PARAMS.get("long_entry_min_breadth", 50.0))
+    in_confirm_default = int(STRATEGY_PARAMS.get("long_in_confirm_days", 1))
+    out_confirm_default = int(STRATEGY_PARAMS.get("long_out_confirm_days", 2))
     active_bull_in = int(st.session_state.get("bt_long_entry_std", bull_min))
     raw_bull_out = int(st.session_state.get("bt_long_exit_std", long_exit_default))
     active_bull_out = min(raw_bull_out, active_bull_in)
@@ -5962,7 +6067,9 @@ if target_stock:
     raw_bear_out = int(st.session_state.get("bt_short_exit_std", short_exit_default))
     active_bear_out = max(raw_bear_out, active_bear_in)
     active_cost_pct = float(st.session_state.get("bt_cost_pct", 0.50))
-    active_confirm_days = int(st.session_state.get("bt_confirm_days", 1))
+    active_in_confirm = int(st.session_state.get("bt_in_confirm_days", in_confirm_default))
+    active_out_confirm = int(st.session_state.get("bt_out_confirm_days", out_confirm_default))
+    active_strong_exempt = bool(st.session_state.get("bt_strong_exempt", True))
     active_short_sl = float(st.session_state.get("bt_short_sl_pct", 0.0))
 
     sim_res = (
@@ -5974,10 +6081,12 @@ if target_stock:
             short_entry=active_bear_in,
             short_exit=raw_bear_out,
             round_trip_cost_pct=active_cost_pct,
-            confirm_days=active_confirm_days,
+            in_confirm_days=active_in_confirm,
+            out_confirm_days=active_out_confirm,
             short_trend_max=-10,
             short_stop_loss_pct=active_short_sl,
             long_min_breadth=active_long_breadth,
+            enable_strong_exempt=active_strong_exempt,
         )
         if has_health_series
         else None
@@ -5993,10 +6102,12 @@ if target_stock:
             short_entry=active_bear_in,
             short_exit=raw_bear_out,
             round_trip_cost_pct=active_cost_pct,
-            confirm_days=active_confirm_days,
+            in_confirm_days=active_in_confirm,
+            out_confirm_days=active_out_confirm,
             short_trend_max=-10,
             short_stop_loss_pct=active_short_sl,
             long_min_breadth=active_long_breadth,
+            enable_strong_exempt=active_strong_exempt,
         )
     else:
         df_h_snap = df_health
@@ -6066,7 +6177,7 @@ if target_stock:
         f'    <tr><td style="color:#26a69a; font-weight:700; white-space:nowrap;">5. 波段全面發散</td><td style="white-space:nowrap;"><b>0～{bear_max}</b> 或<br><b>31~44 且趨勢≤-12</b></td><td>全體波段主力撤退、籌碼流向散戶。</td></tr>'
         '  </tbody>'
         '</table>'
-        f"<div style='margin-top:6px; font-size:0.74rem; color:#fde68a;'>📌 預設 C3 純做多主策略：≥{bull_min} 分且近5日廣度≥{int(round(long_min_breadth_default))}% 進 / &lt;{long_exit_default} 分出（≤{bear_max} 分為偏空嚴禁抄底警戒）</div>"
+        f"<div style='margin-top:6px; font-size:0.74rem; color:#fde68a;'>📌 預設 C3 純做多主策略：進{in_confirm_default}日（≥{bull_min} 分且廣度≥{int(round(long_min_breadth_default))}%，強多≥75控盤≥5%豁免廣度≥40%）/ 出{out_confirm_default}日（連{out_confirm_default}日 &lt;{long_exit_default} 分出）</div>"
     )
 
     complete_opts = [o for o in snap_options if not o[3]]
@@ -6316,11 +6427,14 @@ if target_stock:
         show_ma = st.checkbox("顯示 10/20MA", value=True, help="均線僅作主圖視覺對照，已完全排除於籌碼評分與回測之外")
     with c_opt2:
         show_health_regime = st.checkbox(
-            f"籌碼波段燈號 (C3純多 ≥{active_bull_in}{b_chart_seg} / <{active_bull_out})",
+            f"籌碼波段燈號 (C3純多 ≥{active_bull_in}{b_chart_seg} / 連{active_out_confirm}日<{active_bull_out})",
             value=bool(has_health_series),
             disabled=not bool(has_health_series),
             key="chk_show_health_regime",
-            help=f"C3 純做多持倉區塊，直接讀取回測引擎每日持倉序列，與次日開盤進出場點 100% 同日對齊（連 {active_confirm_days} 日確認同步聯動）。",
+            help=(
+                f"C3 純做多持倉區塊，直接讀取回測引擎每日持倉序列，與次日開盤進出場點 100% 同日對齊"
+                f"（進 {active_in_confirm} 日 / 出 {active_out_confirm} 日確認；強多豁免={'開' if active_strong_exempt else '關'}）。"
+            ),
         )
     with c_opt3:
         show_trade_markers = st.checkbox(
@@ -7136,7 +7250,7 @@ if target_stock:
         if has_health_series:
             st.markdown(f"#### 🧪 {stock_title} 籌碼波段進出模擬回測（次日開盤進出）")
 
-            p_col1, p_col2, p_col3, p_col4, p_col5, p_col6, p_col7, p_col8 = st.columns(8)
+            p_col1, p_col2, p_col3, p_col4, p_col5, p_col6, p_col7, p_col8, p_col9 = st.columns(9)
             with p_col1:
                 bt_long_in = st.number_input("做多進場 (≥)", min_value=45, max_value=85, value=bull_min, step=5, key="bt_long_entry_std")
             with p_col2:
@@ -7144,15 +7258,23 @@ if target_stock:
             with p_col3:
                 bt_long_out = st.number_input("做多出場 (<)", min_value=25, max_value=70, value=long_exit_default, step=5, key="bt_long_exit_std")
             with p_col4:
-                bt_confirm_days = st.number_input("連續確認 (日)", min_value=1, max_value=5, value=1, step=1, help="連續 N 個交易日分數達標才執行進出（預設 1 日，可依個人技術面節奏調整）", key="bt_confirm_days")
+                bt_in_confirm = st.number_input("進場確認 (日)", min_value=1, max_value=5, value=in_confirm_default, step=1, help="連續 N 個交易日達進場門檻才於次日開盤進場（預設 1 日，即時不遲鈍）", key="bt_in_confirm_days")
             with p_col5:
-                round_trip_cost = st.number_input("交易成本 (%)", min_value=0.0, max_value=2.0, value=0.50, step=0.10, format="%.2f", help="單筆進出合計扣除之手續費與證交稅摩擦成本（預設 0.50%）", key="bt_cost_pct")
+                bt_out_confirm = st.number_input("出場確認 (日)", min_value=1, max_value=5, value=out_confirm_default, step=1, help="連續 N 個交易日跌破出場門檻才於次日開盤平倉（預設 2 日，防止波段中途單日震盪洗下車）", key="bt_out_confirm_days")
             with p_col6:
-                bt_short_in = st.number_input("對照放空 (≤)", min_value=15, max_value=50, value=short_entry_default, step=5, help="僅供多空雙向與純放空對照組使用", key="bt_short_entry_std")
+                round_trip_cost = st.number_input("交易成本 (%)", min_value=0.0, max_value=2.0, value=0.50, step=0.10, format="%.2f", help="單筆進出合計扣除之手續費與證交稅摩擦成本（預設 0.50%）", key="bt_cost_pct")
             with p_col7:
-                bt_short_out = st.number_input("對照回補 (>)", min_value=30, max_value=75, value=short_exit_default, step=5, help="僅供多空雙向與純放空對照組使用", key="bt_short_exit_std")
+                bt_short_in = st.number_input("對照放空 (≤)", min_value=15, max_value=50, value=short_entry_default, step=5, help="僅供多空雙向與純放空對照組使用", key="bt_short_entry_std")
             with p_col8:
+                bt_short_out = st.number_input("對照回補 (>)", min_value=30, max_value=75, value=short_exit_default, step=5, help="僅供多空雙向與純放空對照組使用", key="bt_short_exit_std")
+            with p_col9:
                 bt_short_sl = st.number_input("對照空損 (%)", min_value=0.0, max_value=30.0, value=0.0, step=2.0, format="%.0f", help="放空對照組未實現虧損上限（0=關閉）", key="bt_short_sl_pct")
+
+            bt_strong_exempt = st.checkbox(
+                "🔥 啟用強多豁免（總分 ≥75 且 20 日波段控盤 ≥5% 時，做多廣度門檻放寬至 ≥40%，避免漏接高度集中飆股）",
+                value=True,
+                key="bt_strong_exempt",
+            )
 
             if (
                 sim_res is None
@@ -7163,7 +7285,9 @@ if target_stock:
                     int(bt_short_in),
                     int(bt_short_out),
                     float(round_trip_cost),
-                    int(bt_confirm_days),
+                    int(bt_in_confirm),
+                    int(bt_out_confirm),
+                    bool(bt_strong_exempt),
                     float(bt_short_sl),
                 )
                 != (
@@ -7173,7 +7297,9 @@ if target_stock:
                     active_bear_in,
                     raw_bear_out,
                     active_cost_pct,
-                    active_confirm_days,
+                    active_in_confirm,
+                    active_out_confirm,
+                    active_strong_exempt,
                     active_short_sl,
                 )
             ):
@@ -7185,10 +7311,12 @@ if target_stock:
                     short_entry=int(bt_short_in),
                     short_exit=int(bt_short_out),
                     round_trip_cost_pct=float(round_trip_cost),
-                    confirm_days=int(bt_confirm_days),
+                    in_confirm_days=int(bt_in_confirm),
+                    out_confirm_days=int(bt_out_confirm),
                     short_trend_max=-10,
                     short_stop_loss_pct=float(bt_short_sl),
                     long_min_breadth=float(bt_long_breadth),
+                    enable_strong_exempt=bool(bt_strong_exempt),
                 )
 
             for warn_msg in (sim_res.get("param_warnings") or []):
