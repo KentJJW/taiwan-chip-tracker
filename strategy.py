@@ -50,12 +50,17 @@ FOREIGN_BROKER_KEYWORDS = (
 
 # 100% 純籌碼策略參數集中管理（趨勢 60% ＋ 動能 40%，已移除投信重複計分）
 STRATEGY_PARAMS = {
-    # 多空分數預設門檻（主策略為純做多 C3：≥65 且廣度 ≥50% 進 / <40 出；≤30 為偏空警戒；放空參數保留供對照）
+    # 多空分數預設門檻（主策略為純做多 C3：≥65 且廣度 ≥50% 進[強多≥75且控盤≥5%豁免廣度≥40%] / 連2日 <40 出；≤30 為偏空警戒）
     "bull_score_min": 65,
     "strong_bull_score_min": 70,
     "bear_score_max": 30,
     "long_exit_score": 40,
     "long_entry_min_breadth": 50.0,
+    "long_in_confirm_days": 1,
+    "long_out_confirm_days": 2,
+    "strong_exempt_score": 75,
+    "strong_exempt_wave_ctrl": 5.0,
+    "strong_exempt_min_breadth": 40.0,
     "short_entry_score": 25,
     "short_exit_score": 45,
     "ma20_zero_buf_pct": 0.15,
@@ -137,7 +142,7 @@ SCENARIO_MATRIX = [
         "type": "bull",
         "name": "📈 2. 偏多吸籌／沉澱區",
         "score_band": "65 ～ 69 分（純做多進場區）",
-        "rule_cond": "<b>總分 65 ～ 69</b>，且未觸發「狀態 4」之任何分歧條件（搭配主力廣度 ≥50% 觸發純做多進場）。",
+        "rule_cond": "<b>總分 65 ～ 69</b>，且未觸發「狀態 4」之任何分歧條件（搭配主力廣度 ≥50% 觸發進場；若強多 ≥75 且 20 日控盤 ≥5% 豁免廣度至 ≥40%；出場須連 2 日 &lt;40）。",
         "action": "大資金已偏向集中且尚未過熱；持續觀察趨勢與動能是否擴大進階至強多區（≥70）。",
     },
     {
@@ -1497,16 +1502,23 @@ def simulate_swing_backtest(
     short_entry: int = 25,
     short_exit: int = 45,
     round_trip_cost_pct: float = 0.5,
-    confirm_days: int = 1,
+    confirm_days: int | None = None,
     short_trend_max: int = -10,
     short_stop_loss_pct: float = 0.0,
     long_min_breadth: float = 50.0,
     light_mode: bool = False,
+    in_confirm_days: int | None = None,
+    out_confirm_days: int | None = None,
+    enable_strong_exempt: bool = True,
+    strong_exempt_score: int | None = None,
+    strong_exempt_wave_ctrl: float | None = None,
+    strong_exempt_min_breadth: float | None = None,
 ) -> dict:
     """
     100% 純籌碼波段進出模擬回測引擎（次日開盤進出｜不含均線｜主策略為 C3 純做多）：
     - long_min_breadth: 做多進場須同時滿足近 5 日主力分點廣度 >= long_min_breadth（預設 50%，濾除少數主力硬撐假突破；0=關閉）
-    - confirm_days: 連續 N 日達標才觸發進出場（預設 1 日，便於搭配技術面即時判斷）
+    - enable_strong_exempt: 強多豁免（預設開啟：當總分 >= 75 且波段 20 日控盤 >= 5% 時，進場廣度門檻放寬至 >= 40%）
+    - in_confirm_days / out_confirm_days: 進場／出場各自獨立之連續確認天數（預設進 1 日、出 2 日「快進防洗」；若僅傳舊參數 confirm_days 則兩者共用）
     - short_trend_max / short_stop_loss_pct: 供多空雙向與純放空對照組使用
     - light_mode: 僅計算 long_pure（C3 純做多主策略），供側邊欄色點與 meta 存檔快速更新
     - 策略輸出 pos_series（每日實際持倉 1/-1/0），供主圖波段底色與進出點 100% 同日對齊
@@ -1514,8 +1526,19 @@ def simulate_swing_backtest(
     param_warnings = []
     eff_long_exit = int(long_exit)
     eff_short_exit = int(short_exit)
-    eff_confirm = max(1, int(confirm_days))
+    def_in_c = int(STRATEGY_PARAMS.get("long_in_confirm_days", 1))
+    def_out_c = int(STRATEGY_PARAMS.get("long_out_confirm_days", 2))
+    if in_confirm_days is None and out_confirm_days is None and confirm_days is not None:
+        eff_in_confirm = max(1, int(confirm_days))
+        eff_out_confirm = max(1, int(confirm_days))
+    else:
+        eff_in_confirm = max(1, int(in_confirm_days if in_confirm_days is not None else (confirm_days if confirm_days is not None else def_in_c)))
+        eff_out_confirm = max(1, int(out_confirm_days if out_confirm_days is not None else def_out_c))
     eff_min_breadth = max(0.0, float(long_min_breadth))
+    eff_use_exempt = bool(enable_strong_exempt)
+    eff_exempt_score = int(strong_exempt_score if strong_exempt_score is not None else STRATEGY_PARAMS.get("strong_exempt_score", 75))
+    eff_exempt_wave = float(strong_exempt_wave_ctrl if strong_exempt_wave_ctrl is not None else STRATEGY_PARAMS.get("strong_exempt_wave_ctrl", 5.0))
+    eff_exempt_breadth = max(0.0, float(strong_exempt_min_breadth if strong_exempt_min_breadth is not None else STRATEGY_PARAMS.get("strong_exempt_min_breadth", 40.0)))
 
     if eff_long_exit > long_entry:
         param_warnings.append(
@@ -1545,7 +1568,13 @@ def simulate_swing_backtest(
             "long_min_breadth": eff_min_breadth,
             "short_entry": short_entry,
             "short_exit": eff_short_exit,
-            "confirm_days": eff_confirm,
+            "confirm_days": eff_in_confirm,
+            "in_confirm_days": eff_in_confirm,
+            "out_confirm_days": eff_out_confirm,
+            "enable_strong_exempt": eff_use_exempt,
+            "strong_exempt_score": eff_exempt_score,
+            "strong_exempt_wave_ctrl": eff_exempt_wave,
+            "strong_exempt_min_breadth": eff_exempt_breadth,
             "short_trend_max": short_trend_max,
             "short_stop_loss_pct": short_stop_loss_pct,
         },
@@ -1561,7 +1590,7 @@ def simulate_swing_backtest(
 
     price_cols = ["date", "close"] + (["open"] if "open" in df_price_full.columns else [])
     health_cols = ["date", "health_score"]
-    for opt_c in ("trend_score", "breadth_5d"):
+    for opt_c in ("trend_score", "breadth_5d", "wave_20d_ctrl"):
         if opt_c in df_health.columns:
             health_cols.append(opt_c)
 
@@ -1577,6 +1606,7 @@ def simulate_swing_backtest(
     df["health_score"] = pd.to_numeric(df["health_score"], errors="coerce")
     df["trend_score"] = pd.to_numeric(df["trend_score"], errors="coerce") if "trend_score" in df.columns else np.nan
     df["breadth_5d"] = pd.to_numeric(df["breadth_5d"], errors="coerce") if "breadth_5d" in df.columns else np.nan
+    df["wave_20d_ctrl"] = pd.to_numeric(df["wave_20d_ctrl"], errors="coerce") if "wave_20d_ctrl" in df.columns else np.nan
 
     valid_idx = df.index[df["health_score"].notna() & df["close"].notna() & (df["close"] > 0)].tolist()
     if len(valid_idx) < 5:
@@ -1592,6 +1622,7 @@ def simulate_swing_backtest(
     score_arr = sub["health_score"].to_numpy(dtype=float)
     trend_arr = sub["trend_score"].to_numpy(dtype=float)
     breadth_arr = sub["breadth_5d"].to_numpy(dtype=float)
+    wave_arr = sub["wave_20d_ctrl"].to_numpy(dtype=float)
 
     base_px = close_arr[0] if close_arr[0] > 0 else 1.0
     bh_curve = (100.0 * (close_arr / base_px)).tolist()
@@ -1613,6 +1644,9 @@ def simulate_swing_backtest(
         s_in: int,
         s_out: int,
         min_breadth: float = eff_min_breadth,
+        in_c: int = eff_in_confirm,
+        out_c: int = eff_out_confirm,
+        use_exempt: bool = eff_use_exempt,
     ) -> dict:
         safe_l_out = min(l_out, l_in)
         safe_s_out = max(s_out, s_in)
@@ -1695,13 +1729,30 @@ def simulate_swing_backtest(
             sc_i = score_arr[i]
             tr_i = trend_arr[i]
             b5_i = breadth_arr[i]
+            wv_i = wave_arr[i]
             if pd.isna(sc_i):
                 continue
 
             if short_sl_locked and sc_i > s_in:
                 short_sl_locked = False
 
-            breadth_long_ok = True if (min_breadth <= 0.0 or pd.isna(b5_i)) else (float(b5_i) >= min_breadth)
+            breadth_exempt_hit = False
+            if min_breadth <= 0.0 or pd.isna(b5_i):
+                breadth_long_ok = True
+            elif float(b5_i) >= min_breadth:
+                breadth_long_ok = True
+            elif (
+                use_exempt
+                and (float(sc_i) >= eff_exempt_score)
+                and (not pd.isna(wv_i))
+                and (float(wv_i) >= eff_exempt_wave)
+                and (float(b5_i) >= eff_exempt_breadth)
+            ):
+                breadth_long_ok = True
+                breadth_exempt_hit = True
+            else:
+                breadth_long_ok = False
+
             trend_short_ok = True if pd.isna(tr_i) else (tr_i <= short_trend_max)
             cond_long_in = (
                 (mode in ("long_only", "both"))
@@ -1724,29 +1775,35 @@ def simulate_swing_backtest(
             cnt_short_in = cnt_short_in + 1 if cond_short_in else 0
             cnt_short_out = cnt_short_out + 1 if cond_short_out else 0
 
-            can_long = cnt_long_in >= eff_confirm
-            can_short = cnt_short_in >= eff_confirm
-            c_prefix = f"連{eff_confirm}日" if eff_confirm > 1 else "盤後"
+            can_long = cnt_long_in >= in_c
+            can_short = cnt_short_in >= in_c
+            in_prefix = f"連{in_c}日" if in_c > 1 else "盤後"
+            out_prefix = f"連{out_c}日" if out_c > 1 else "盤後"
+            long_in_tag = (
+                f"·強多豁免(≥{eff_exempt_score}/控{eff_exempt_wave:.0f}%/廣{eff_exempt_breadth:.0f}%)"
+                if breadth_exempt_hit
+                else b_tag
+            )
 
             if pos == 1:
                 if can_short:
-                    pending_action = ("rev_to_short", f"{c_prefix}翻空 (≤{s_in}且趨勢≤{short_trend_max})", sc_i, False)
-                elif cnt_long_out >= eff_confirm:
-                    pending_action = ("exit", f"{c_prefix}轉弱 (<{safe_l_out})", sc_i, False)
+                    pending_action = ("rev_to_short", f"{in_prefix}翻空 (≤{s_in}且趨勢≤{short_trend_max})", sc_i, False)
+                elif cnt_long_out >= out_c:
+                    pending_action = ("exit", f"{out_prefix}轉弱 (<{safe_l_out})", sc_i, False)
             elif pos == -1:
                 short_unr_raw = (entry_px - cl_i) / entry_px if entry_px > 0 else 0.0
                 hit_short_sl = (sl_dec > 0.0) and (short_unr_raw <= -sl_dec)
                 if can_long:
-                    pending_action = ("rev_to_long", f"{c_prefix}翻多 (≥{l_in}{b_tag})", sc_i, False)
+                    pending_action = ("rev_to_long", f"{in_prefix}翻多 (≥{l_in}{long_in_tag})", sc_i, False)
                 elif hit_short_sl:
                     pending_action = ("exit", f"放空停損 (≤-{short_stop_loss_pct:.0f}%)", sc_i, True)
-                elif cnt_short_out >= eff_confirm:
-                    pending_action = ("exit", f"{c_prefix}轉強 (>{safe_s_out})", sc_i, False)
+                elif cnt_short_out >= out_c:
+                    pending_action = ("exit", f"{out_prefix}轉強 (>{safe_s_out})", sc_i, False)
             else:
                 if can_long:
-                    pending_action = ("enter_long", f"{c_prefix} ≥{l_in}分{b_tag}", sc_i, False)
+                    pending_action = ("enter_long", f"{in_prefix} ≥{l_in}分{long_in_tag}", sc_i, False)
                 elif can_short:
-                    pending_action = ("enter_short", f"{c_prefix} ≤{s_in}分且趨勢≤{short_trend_max}", sc_i, False)
+                    pending_action = ("enter_short", f"{in_prefix} ≤{s_in}分且趨勢≤{short_trend_max}", sc_i, False)
 
         has_open = False
         open_dir_txt = "空手觀望（停損待反彈解鎖）" if (short_sl_locked and mode != "long_only") else "空手觀望"
@@ -1758,7 +1815,13 @@ def simulate_swing_backtest(
             net_unr = raw_unr - half_cost
             open_ret_pct = round(net_unr * 100.0, 2)
             dir_str = "做多" if pos == 1 else "放空"
-            open_dir_txt = f"持有{dir_str}中（{entry_date[5:]}進場｜未實現 {open_ret_pct:+.1f}%）"
+            warn_cnt = cnt_long_out if pos == 1 else cnt_short_out
+            warn_seg = (
+                f"｜轉弱觀察 {warn_cnt}/{out_c}日"
+                if (pending_action is None and out_c > 1 and warn_cnt > 0)
+                else ""
+            )
+            open_dir_txt = f"持有{dir_str}中（{entry_date[5:]}進場｜未實現 {open_ret_pct:+.1f}%{warn_seg}）"
             trades.append({
                 "no": len(trades) + 1,
                 "direction": dir_str,
@@ -1871,25 +1934,34 @@ def simulate_swing_backtest(
     summary_text = ""
     if not light_mode:
         presets = [
-            ("C3 純多主案（≥65·廣度≥50% 進 / <40 出）", 65, 40, 50.0),
-            ("純多不限廣度（≥65 進 / <40 出）", 65, 40, 0.0),
-            ("寬鬆早進（≥60·廣度≥50% 進 / <40 出）", 60, 40, 50.0),
-            ("嚴格做多（≥70·廣度≥50% 進 / <40 出）", 70, 40, 50.0),
-            ("早出保護（≥65·廣度≥50% 進 / <45 出）", 65, 45, 50.0),
+            ("C3 升級主案（進1/出2｜≥65·廣度≥50%+強多豁免 / <40）", 65, 40, 50.0, 1, 2, True),
+            ("舊版對照（進1/出1｜≥65·廣度≥50% / <40）", 65, 40, 50.0, 1, 1, False),
+            ("雙2日確認（進2/出2｜≥65·廣度≥50%+強多豁免 / <40）", 65, 40, 50.0, 2, 2, True),
+            ("純多不限廣度（進1/出2｜≥65 進 / <40 出）", 65, 40, 0.0, 1, 2, False),
+            ("嚴格做多（進1/出2｜≥70·廣度≥50% 進 / <40 出）", 70, 40, 50.0, 1, 2, False),
         ]
-        for idx_p, (p_lbl, p_li, p_lo, p_mb) in enumerate(presets):
-            res_p = _run_pure_sim(f"preset_{idx_p}", p_lbl, "long_only", p_li, p_lo, short_entry, eff_short_exit, p_mb)
+        for idx_p, (p_lbl, p_li, p_lo, p_mb, p_ic, p_oc, p_ex) in enumerate(presets):
+            res_p = _run_pure_sim(
+                f"preset_{idx_p}", p_lbl, "long_only", p_li, p_lo, short_entry, eff_short_exit, p_mb,
+                in_c=p_ic, out_c=p_oc, use_exempt=p_ex,
+            )
             threshold_compare.append({
                 "label": p_lbl,
                 "long_entry": p_li,
                 "long_exit": p_lo,
                 "long_min_breadth": p_mb,
+                "in_confirm_days": p_ic,
+                "out_confirm_days": p_oc,
+                "enable_strong_exempt": p_ex,
                 "short_entry": short_entry,
                 "short_exit": eff_short_exit,
                 "is_current": (
                     p_li == long_entry
                     and p_lo == eff_long_exit
                     and abs(p_mb - eff_min_breadth) < 1e-6
+                    and p_ic == eff_in_confirm
+                    and p_oc == eff_out_confirm
+                    and (p_mb <= 0.0 or p_ex == eff_use_exempt)
                 ),
                 "trade_count": res_p["trade_count"],
                 "has_open": res_p["has_open"],
@@ -1906,8 +1978,9 @@ def simulate_swing_backtest(
         pr_txt = "全勝" if (main_s["payoff_ratio"] is None and main_s["trade_count"] > 0) else (
             f"{main_s['payoff_ratio']:.2f}" if main_s["payoff_ratio"] is not None else "—"
         )
+        ex_lbl = f"+強多豁免" if (eff_use_exempt and eff_min_breadth > 0) else ""
         summary_text = (
-            f"C3 純籌碼純做多主策略（連{eff_confirm}日確認｜≥{long_entry}分{b_lbl} 進 / &lt;{eff_long_exit}分 出）"
+            f"C3 純籌碼純做多主策略（進{eff_in_confirm}日/出{eff_out_confirm}日｜≥{long_entry}分{b_lbl}{ex_lbl} 進 / &lt;{eff_long_exit}分 出）"
             f"累積淨報酬 <b>{main_s['total_ret_pct']:+.1f}%</b>"
             f"（交易 {main_s['trade_count']} 筆｜賺賠比 <b>{pr_txt}</b>｜MDD <b>{main_s['mdd_pct']:.1f}%</b>），"
             f"對照多空雙向 <b>{both_s['total_ret_pct']:+.1f}%</b>、"
@@ -1927,7 +2000,13 @@ def simulate_swing_backtest(
             "long_min_breadth": eff_min_breadth,
             "short_entry": short_entry,
             "short_exit": eff_short_exit,
-            "confirm_days": eff_confirm,
+            "confirm_days": eff_in_confirm,
+            "in_confirm_days": eff_in_confirm,
+            "out_confirm_days": eff_out_confirm,
+            "enable_strong_exempt": eff_use_exempt,
+            "strong_exempt_score": eff_exempt_score,
+            "strong_exempt_wave_ctrl": eff_exempt_wave,
+            "strong_exempt_min_breadth": eff_exempt_breadth,
             "short_trend_max": short_trend_max,
             "short_stop_loss_pct": short_stop_loss_pct,
         },
@@ -1970,10 +2049,13 @@ def extract_swing_status(sim_res: dict | None) -> dict:
         return default_status
 
     params = sim_res.get("params") or {}
+    in_c = int(params.get("in_confirm_days", params.get("confirm_days", 1)))
+    out_c = int(params.get("out_confirm_days", params.get("confirm_days", 2)))
+    ex_flag = "E1" if params.get("enable_strong_exempt", False) else "E0"
     th_sig = (
         f"L{int(params.get('long_entry', 65))}/{int(params.get('long_exit', 40))}/"
         f"B{int(round(float(params.get('long_min_breadth', 50.0))))}/"
-        f"C{int(params.get('confirm_days', 1))}"
+        f"{ex_flag}/I{in_c}O{out_c}"
     )
 
     pos = int(main_s.get("current_pos", 0) or 0)
