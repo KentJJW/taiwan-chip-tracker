@@ -3589,10 +3589,12 @@ def update_stock_database(
             short_entry=int(STRATEGY_PARAMS.get("short_entry_score", 25)),
             short_exit=int(STRATEGY_PARAMS.get("short_exit_score", 45)),
             round_trip_cost_pct=0.5,
-            confirm_days=1,
+            in_confirm_days=int(STRATEGY_PARAMS.get("long_in_confirm_days", 1)),
+            out_confirm_days=int(STRATEGY_PARAMS.get("long_out_confirm_days", 2)),
             short_trend_max=-10,
             short_stop_loss_pct=0.0,
             long_min_breadth=float(STRATEGY_PARAMS.get("long_entry_min_breadth", 50.0)),
+            enable_strong_exempt=True,
             light_mode=True,
         )
         meta["swing_status"] = extract_swing_status(sim_meta)
