@@ -337,7 +337,7 @@ def _safe_vwap(amt: float | None, vol: float | None, op: float, hi: float, lo: f
 
 
 def _fetch_twse_tpex_price(stock_id: str, start_date: str, end_date: str, preferred_suffix: str = None) -> tuple[pd.DataFrame, str]:
-    """向證交所 (TWSE) 或櫃買中心 (TPEx 新版優先、舊版備援) 抓取每日 OHLC、成交量(張)與精準 VWAP"""
+    """向證交所 (TWSE) 或櫃買中心 (TPEx 新版優先、舊版備援) 抓取每日 OHLC、成交量(張)與精準 VWAP（含探測、節流與單月重試）"""
     session = _get_thread_session()
     dt_start = datetime.strptime(start_date, "%Y-%m-%d")
     dt_end = datetime.strptime(end_date, "%Y-%m-%d")
@@ -349,19 +349,27 @@ def _fetch_twse_tpex_price(stock_id: str, start_date: str, end_date: str, prefer
         months.append((cur.year, cur.month))
         cur = datetime(cur.year + 1, 1, 1) if cur.month == 12 else datetime(cur.year, cur.month + 1, 1)
 
-    def _try_twse() -> pd.DataFrame:
-        rows = []
-        for y, m in months:
-            ymd = f"{y:04d}{m:02d}01"
-            url = f"https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY?date={ymd}&stockNo={stock_id}&response=json"
+    req_interval = 0.28 if len(months) >= 4 else 0.12
+
+    def _fetch_twse_month(y: int, m: int, max_attempts: int = 2) -> list[dict]:
+        ymd = f"{y:04d}{m:02d}01"
+        url = f"https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY?date={ymd}&stockNo={stock_id}&response=json"
+        for attempt in range(max_attempts):
+            if attempt > 0:
+                time.sleep(0.6 * attempt)
             try:
-                resp = session.get(url, timeout=8, verify=False)
+                resp = session.get(url, timeout=12, verify=False)
                 if resp.status_code != 200:
                     continue
                 data = resp.json()
-                if data.get("stat") != "OK" or not data.get("data"):
+                stat_txt = str(data.get("stat") or "")
+                raw_items = data.get("data") or []
+                if stat_txt != "OK" or not raw_items:
+                    if "沒有符合條件" in stat_txt or "查詢日期" in stat_txt:
+                        return []
                     continue
-                for item in data["data"]:
+                m_rows = []
+                for item in raw_items:
                     if len(item) < 7:
                         continue
                     ad_date = _parse_dj_date(str(item[0]))
@@ -374,7 +382,7 @@ def _fetch_twse_tpex_price(stock_id: str, start_date: str, end_date: str, prefer
                         op_v = op if op is not None else cl
                         hi_v = hi if hi is not None else cl
                         lo_v = lo if lo is not None else cl
-                        rows.append({
+                        m_rows.append({
                             "date": ad_date,
                             "open": op_v,
                             "high": hi_v,
@@ -383,19 +391,21 @@ def _fetch_twse_tpex_price(stock_id: str, start_date: str, end_date: str, prefer
                             "volume": round(vol_shares / 1000.0) if vol_shares is not None else 0.0,
                             "vwap": _safe_vwap(amt_ntd, vol_shares, op_v, hi_v, lo_v, cl),
                         })
+                return m_rows
             except Exception:
                 continue
-        if rows:
-            return pd.DataFrame(rows).drop_duplicates(subset=["date"]).sort_values("date").reset_index(drop=True)
-        return pd.DataFrame()
+        return []
 
-    def _try_tpex() -> pd.DataFrame:
-        rows = []
-        for y, m in months:
+    def _fetch_tpex_month(y: int, m: int, max_attempts: int = 2) -> list[dict]:
+        new_url = f"https://www.tpex.org.tw/www/zh-tw/afterTrading/tradingStock?date={y:04d}/{m:02d}/01&code={stock_id}&id=&response=json"
+        roc_ym = f"{y - 1911:03d}/{m:02d}"
+        old_url = f"https://www.tpex.org.tw/web/stock/aftertrading/daily_trading_info/st43_result.php?l=zh-tw&d={roc_ym}&stkno={stock_id}"
+        for attempt in range(max_attempts):
+            if attempt > 0:
+                time.sleep(0.7 * attempt)
             month_items = []
-            new_url = f"https://www.tpex.org.tw/www/zh-tw/afterTrading/tradingStock?date={y:04d}/{m:02d}/01&code={stock_id}&id=&response=json"
             try:
-                resp = session.get(new_url, timeout=8, verify=False)
+                resp = session.get(new_url, timeout=12, verify=False)
                 if resp.status_code == 200:
                     payload = resp.json()
                     tables = payload.get("tables") or []
@@ -407,16 +417,18 @@ def _fetch_twse_tpex_price(stock_id: str, start_date: str, end_date: str, prefer
                 pass
 
             if not month_items:
-                roc_ym = f"{y - 1911:03d}/{m:02d}"
-                old_url = f"https://www.tpex.org.tw/web/stock/aftertrading/daily_trading_info/st43_result.php?l=zh-tw&d={roc_ym}&stkno={stock_id}"
                 try:
-                    resp = session.get(old_url, timeout=8, verify=False)
+                    resp = session.get(old_url, timeout=12, verify=False)
                     if resp.status_code == 200:
                         data = resp.json()
                         month_items = data.get("aaData") or []
                 except Exception:
                     pass
 
+            if not month_items:
+                continue
+
+            m_rows = []
             for item in month_items:
                 if len(item) < 7:
                     continue
@@ -430,7 +442,7 @@ def _fetch_twse_tpex_price(stock_id: str, start_date: str, end_date: str, prefer
                     op_v = op if op is not None else cl
                     hi_v = hi if hi is not None else cl
                     lo_v = lo if lo is not None else cl
-                    rows.append({
+                    m_rows.append({
                         "date": ad_date,
                         "open": op_v,
                         "high": hi_v,
@@ -439,6 +451,44 @@ def _fetch_twse_tpex_price(stock_id: str, start_date: str, end_date: str, prefer
                         "volume": round(vol_k) if vol_k is not None else 0.0,
                         "vwap": _safe_vwap(amt_k, vol_k, op_v, hi_v, lo_v, cl),
                     })
+            return m_rows
+        return []
+
+    def _try_exchange(suf: str) -> pd.DataFrame:
+        fetch_month = _fetch_twse_month if suf == ".TW" else _fetch_tpex_month
+        is_known_mkt = (preferred_suffix == suf)
+        month_retries = 3 if (is_known_mkt and suf == ".TWO") else 2
+
+        rows: list[dict] = []
+        fetched_ym: set[tuple[int, int]] = set()
+
+        # 多月份建檔時先探測最新 1～2 個月，確認該交易所確有此檔再抓其餘月份，避免對錯誤交易所空打 12 次
+        if len(months) > 2:
+            probe_list = [months[-1], months[-2]]
+            probe_hit = False
+            for p_idx, (py, pm) in enumerate(probe_list):
+                if p_idx > 0:
+                    time.sleep(req_interval)
+                p_rows = fetch_month(py, pm, max_attempts=month_retries if is_known_mkt else 1)
+                fetched_ym.add((py, pm))
+                if p_rows:
+                    rows.extend(p_rows)
+                    probe_hit = True
+                    # 第一個月已命中即可直接進入其餘月份抓取
+                    if p_idx == 0:
+                        break
+            if not probe_hit:
+                return pd.DataFrame()
+
+        for ym in months:
+            if ym in fetched_ym:
+                continue
+            if fetched_ym:
+                time.sleep(req_interval)
+            m_rows = fetch_month(ym[0], ym[1], max_attempts=month_retries)
+            fetched_ym.add(ym)
+            if m_rows:
+                rows.extend(m_rows)
 
         if rows:
             return pd.DataFrame(rows).drop_duplicates(subset=["date"]).sort_values("date").reset_index(drop=True)
@@ -446,7 +496,7 @@ def _fetch_twse_tpex_price(stock_id: str, start_date: str, end_date: str, prefer
 
     order = [".TWO", ".TW"] if preferred_suffix == ".TWO" else [".TW", ".TWO"]
     for suf in order:
-        df = _try_twse() if suf == ".TW" else _try_tpex()
+        df = _try_exchange(suf)
         if not df.empty:
             return df, suf
 
@@ -480,9 +530,15 @@ def _fetch_yf_price_and_adj(stock_id: str, start_date: str, end_date: str, prefe
                     "volume": (pd.to_numeric(df["Volume"], errors="coerce") / 1000.0).round(0),
                 })
                 adj_close = pd.to_numeric(df[adj_col], errors="coerce")
-                out["adj_factor"] = (adj_close / out["close"].replace(0, np.nan)).round(6).fillna(1.0)
                 out["vwap"] = ((out["open"] + out["high"] + out["low"] + out["close"]) / 4.0).round(2)
-                out = out[out["date"] >= start_date].dropna(subset=["close"]).sort_values("date").reset_index(drop=True)
+                out["adj_factor"] = (adj_close / out["close"].replace(0, np.nan)).round(6).fillna(1.0)
+                out = (
+                    out[(out["date"] >= start_date) & (out["date"] <= end_date)]
+                    .dropna(subset=["close"])
+                    .drop_duplicates(subset=["date"], keep="last")
+                    .sort_values("date")
+                    .reset_index(drop=True)
+                )
                 if not out.empty:
                     return out, suffix
         except Exception:
@@ -491,20 +547,41 @@ def _fetch_yf_price_and_adj(stock_id: str, start_date: str, end_date: str, prefe
 
 
 def fetch_price_history(stock_id: str, start_date: str, end_date: str, preferred_suffix: str = None) -> tuple[pd.DataFrame, str]:
-    df_official, suf_off = _fetch_twse_tpex_price(stock_id, start_date, end_date, preferred_suffix)
-    df_yf, suf_yf = _fetch_yf_price_and_adj(stock_id, start_date, end_date, suf_off or preferred_suffix)
+    """
+    先透過 Yahoo Finance 單次請求取得全區間日線與市場後綴（.TW/.TWO），再精準抓對應交易所官方 VWAP；
+    合併時採「官方精準 VWAP 優先、Yahoo 自動補洞」，杜絕官方單月限流漏抓造成整檔卡在月底。
+    """
+    df_yf, suf_yf = _fetch_yf_price_and_adj(stock_id, start_date, end_date, preferred_suffix)
+    eff_suffix = preferred_suffix if preferred_suffix in (".TW", ".TWO") else (suf_yf or None)
+    df_official, suf_off = _fetch_twse_tpex_price(stock_id, start_date, end_date, eff_suffix)
+
+    cols_order = ["date", "open", "high", "low", "close", "volume", "vwap", "adj_factor"]
 
     if not df_official.empty:
-        if not df_yf.empty and "adj_factor" in df_yf.columns:
-            df_merged = df_official.merge(df_yf[["date", "adj_factor"]], on="date", how="left")
-            df_merged["adj_factor"] = df_merged["adj_factor"].ffill().bfill().fillna(1.0)
+        df_off_clean = df_official.drop_duplicates(subset=["date"], keep="last").copy()
+        df_off_clean["date"] = df_off_clean["date"].astype(str)
+        if not df_yf.empty:
+            df_yf_clean = df_yf.drop_duplicates(subset=["date"], keep="last").copy()
+            df_yf_clean["date"] = df_yf_clean["date"].astype(str)
+            df_merged = df_off_clean.set_index("date").combine_first(df_yf_clean.set_index("date"))
+            df_merged.index.name = "date"
+            df_merged = df_merged.reset_index()
+            df_merged = df_merged[(df_merged["date"] >= start_date) & (df_merged["date"] <= end_date)]
+            df_merged = df_merged.sort_values("date").reset_index(drop=True)
+            df_merged["adj_factor"] = pd.to_numeric(df_merged.get("adj_factor"), errors="coerce").ffill().bfill().fillna(1.0)
         else:
-            df_merged = df_official.copy()
+            df_merged = df_off_clean.sort_values("date").reset_index(drop=True)
             df_merged["adj_factor"] = 1.0
-        return df_merged, suf_off
+        for c in cols_order:
+            if c not in df_merged.columns:
+                df_merged[c] = np.nan
+        return df_merged[cols_order], (suf_off or suf_yf)
 
     if not df_yf.empty:
-        return df_yf, suf_yf
+        for c in cols_order:
+            if c not in df_yf.columns:
+                df_yf[c] = np.nan
+        return df_yf[cols_order], suf_yf
 
     return pd.DataFrame(), ""
 
