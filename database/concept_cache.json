@@ -149,6 +149,16 @@
     "source": "gemini",
     "updated_at": "2026-12-12"
   },
+  "2201": {
+    "name": "裕隆",
+    "tags": [
+      "電動車",
+      "汽車製造"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-22"
+  },
   "2207": {
     "name": "和泰車",
     "tags": [
@@ -367,6 +377,16 @@
     "source": "moneydj",
     "updated_at": "2026-12-04"
   },
+  "2641": {
+    "name": "正德",
+    "tags": [
+      "散裝航運",
+      "船舶租賃"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-22"
+  },
   "2849": {
     "name": "安泰銀",
     "tags": [
@@ -416,6 +436,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-05"
+  },
+  "3036": {
+    "name": "文曄",
+    "tags": [
+      "IC通路",
+      "AI伺服器"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-22"
   },
   "3044": {
     "name": "健鼎",
@@ -675,6 +705,16 @@
     "source": "gemini",
     "updated_at": "2026-12-17"
   },
+  "4147": {
+    "name": "中裕",
+    "tags": [
+      "生技新藥",
+      "CDMO"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-22"
+  },
   "4174": {
     "name": "浩鼎",
     "tags": [
@@ -714,6 +754,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-05"
+  },
+  "4772": {
+    "name": "台特化",
+    "tags": [
+      "半導體特氣",
+      "先進製程"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-22"
   },
   "4903": {
     "name": "聯光通",
@@ -984,6 +1034,16 @@
     "source": "gemini",
     "updated_at": "2026-12-05"
   },
+  "6605": {
+    "name": "帝寶",
+    "tags": [
+      "AM車燈",
+      "汽車零組件"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-22"
+  },
   "6670": {
     "name": "復盛應用",
     "tags": [
@@ -1043,6 +1103,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-18"
+  },
+  "8131": {
+    "name": "福懋科",
+    "tags": [
+      "記憶體封測",
+      "IC封測"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-22"
   },
   "8234": {
     "name": "新漢",
