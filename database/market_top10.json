@@ -14666,10 +14666,10 @@
       ]
     },
     "2026-12-22": {
-      "scan_time": "2026-12-22 21:20",
+      "scan_time": "2026-12-23 04:28",
       "market_date": "2026-12-22",
       "anchor_date": "2026-12-22",
-      "elapsed_sec": 248.3,
+      "elapsed_sec": 189.4,
       "channel_stats": {
         "twse_daily": 1088,
         "tpex_daily": 858,
@@ -14966,50 +14966,6 @@
           ]
         },
         {
-          "code": "2451",
-          "name": "創見",
-          "market": ".TW",
-          "anchor_date": "2026-12-22",
-          "score": 82,
-          "trend_score": 30,
-          "trend_wave": 16,
-          "trend_conc": 10,
-          "momentum_score": 2,
-          "day_trade_score": 0,
-          "dt_vol_pct": 28.0,
-          "dt_buyers": [
-            "國票-敦北法人"
-          ],
-          "single_dom_vol_pct": 13.8,
-          "single_dom_broker": "華南永昌",
-          "scenario_id": 1,
-          "scenario_type": "bull",
-          "sub_type": "波段強多共振",
-          "conc_5d": 20.35,
-          "conc_20d": 13.02,
-          "breadth_5d": 56.5,
-          "wave_20d_ctrl": 13.01,
-          "wave_20d_net": 10613,
-          "close": 287.5,
-          "pct_chg": 2.5,
-          "top_buyer": "凱基",
-          "sources": [
-            "主力5日",
-            "法人金額"
-          ],
-          "score_chg_5d": 10,
-          "score_chg_10d": 18,
-          "trend_chg_5d": 9,
-          "trend_chg_10d": 8,
-          "consec_65": 10,
-          "breakout_score": 0,
-          "breakout_tags": [],
-          "concepts": [
-            "記憶體模組",
-            "工控儲存"
-          ]
-        },
-        {
           "code": "4576",
           "name": "大銀微系統",
           "market": ".TW",
@@ -15138,6 +15094,48 @@
           "concepts": [
             "電動車",
             "汽車製造"
+          ]
+        },
+        {
+          "code": "8050",
+          "name": "廣積",
+          "market": ".TWO",
+          "anchor_date": "2026-12-22",
+          "score": 80,
+          "trend_score": 25,
+          "trend_wave": 16,
+          "trend_conc": 10,
+          "momentum_score": 5,
+          "day_trade_score": 0,
+          "dt_vol_pct": 0.0,
+          "dt_buyers": [],
+          "single_dom_vol_pct": 1.1,
+          "single_dom_broker": "元大-南京",
+          "scenario_id": 1,
+          "scenario_type": "bull",
+          "sub_type": "波段強多共振",
+          "conc_5d": 9.73,
+          "conc_20d": 8.91,
+          "breadth_5d": 50.0,
+          "wave_20d_ctrl": 9.84,
+          "wave_20d_net": 8565,
+          "close": 73.5,
+          "pct_chg": 5.6,
+          "top_buyer": "花旗環球",
+          "sources": [
+            "主力5日",
+            "法人金額"
+          ],
+          "score_chg_5d": 9,
+          "score_chg_10d": 2,
+          "trend_chg_5d": 2,
+          "trend_chg_10d": -1,
+          "consec_65": 13,
+          "breakout_score": 0,
+          "breakout_tags": [],
+          "concepts": [
+            "工業電腦",
+            "邊緣AI"
           ]
         }
       ],
