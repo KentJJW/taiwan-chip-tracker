@@ -555,18 +555,18 @@
   },
   "swing_status": {
     "valid": true,
-    "state": "neutral",
-    "pos": 0,
+    "state": "long",
+    "pos": 1,
     "pending_action": null,
     "has_pending": false,
-    "sidebar_dot": "⚪",
-    "badge_label": "波段空手觀望",
-    "badge_level": "info",
-    "next_signal": "空手觀望",
+    "sidebar_dot": "🔴",
+    "badge_label": "波段持多中 +3.7%",
+    "badge_level": "bull",
+    "next_signal": "持有做多中（12-22進場｜未實現 +3.7%）",
     "anchor_date": "2026-12-22",
-    "entry_date": "",
-    "open_ret_pct": null,
-    "thresholds": "L65/40/B50/C1"
+    "entry_date": "2026-12-22",
+    "open_ret_pct": 3.7,
+    "thresholds": "L65/40/B50/E1/I1O2"
   },
   "score_model_version": "v3.0_smooth_long_b50",
   "stock_id": "3260",
@@ -828,7 +828,7 @@
       "total_holders": 148562
     }
   ],
-  "last_updated": "2026-12-22 21:13",
+  "last_updated": "2026-12-22 22:16",
   "debug_notes": [],
   "github_sync": "✅ 已單次打包同步（全部更新 15 檔）"
 }

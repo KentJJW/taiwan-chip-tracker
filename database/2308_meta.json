@@ -585,7 +585,7 @@
     "anchor_date": "2026-12-22",
     "entry_date": "",
     "open_ret_pct": null,
-    "thresholds": "L65/40/B50/C1"
+    "thresholds": "L65/40/B50/E1/I1O2"
   },
   "score_model_version": "v3.0_smooth_long_b50",
   "stock_id": "2308",
@@ -963,7 +963,7 @@
       "total_holders": 739677
     }
   ],
-  "last_updated": "2026-12-22 21:15",
+  "last_updated": "2026-12-22 22:18",
   "debug_notes": [],
   "github_sync": "✅ 已單次打包同步（全部更新 15 檔）"
 }
