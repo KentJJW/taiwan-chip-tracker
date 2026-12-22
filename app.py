@@ -2801,7 +2801,9 @@ _TOP10_HL_PALETTES = [
 
 def _norm_concept_tag(tag: str) -> str:
     s = unicodedata.normalize("NFKC", str(tag or ""))
-    return re.sub(r"[\s\-_‐‑‒–—―/・·\.]+", "", s).upper()
+    s = re.sub(r"[\s\-_‐‑‒–—―/・·\.]+", "", s).upper()
+    stripped = re.sub(r"(?:概念股|概念|族群)$", "", s)
+    return stripped if len(stripped) >= 2 else s
 
 
 def _extract_post10_metrics(item: dict) -> dict:
