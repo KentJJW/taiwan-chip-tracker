@@ -1419,8 +1419,8 @@ def _compute_breakout_score_and_tags(
     elif mom_score >= 0:
         sc += 2
 
-    # 5. 方案 B：依當日漲幅啟動隔日沖分流階梯扣分 ＋ 單一非黑名單本土分點獨掃安全網（不重複扣分）
-    #    - 隔日沖 ≥5%/8%/12%：當日漲幅 ≥+8% 全額扣 6/12/20；+5%~+7.9% 輕扣一半 3/6/10；<+5% 免扣
+    # 5. 方案 B＋重度隔日沖防護：依當日漲幅啟動隔日沖分流階梯扣分 ＋ 單一非黑名單本土分點獨掃安全網（不重複扣分）
+    #    - 隔日沖 ≥5%/8%/12%：當日漲幅 ≥+8% 扣 6/12/20；+5%~+7.9% 扣 3/6/10；<+5% 時若重度隔沖 ≥12% 仍扣 8 分
     #    - 單一非黑名單本土分點 ≥15%：僅當日漲幅 ≥+8% 時扣 8 分
     dt_pct_v = float(dt_vol_pct or 0.0)
     sd_pct_v = float(single_dom_vol_pct or 0.0)
@@ -1440,6 +1440,8 @@ def _compute_breakout_score_and_tags(
                 sc -= 6
             else:
                 sc -= 3
+        elif dt_pct_v >= 12.0:
+            sc -= 8
     elif sd_pct_v >= 15.0 and day_pct_v >= 8.0:
         sc -= 8
 
@@ -2377,12 +2379,18 @@ def run_market_top10_scan(
             return True
         return float(b5) >= min_breadth_scan
 
+    def _strong_sort_score(it: dict) -> int:
+        # 溫和版重度隔日沖防護：隔沖 ≥12% 排序降權 -8 分，保留真實籌碼總分與紅標警示
+        base_sc = int(it.get("score", 0) or 0)
+        dt_p = float(it.get("dt_vol_pct", 0.0) or 0.0)
+        return base_sc - (8 if dt_p >= 12.0 else 0)
+
     prelim_strong = sorted(
         [
             x for x in scored_items.values()
             if _passes_strong_breadth(x) and int(x.get("score", 0) or 0) >= (bull_min_scan - 4)
         ],
-        key=lambda x: (x["score"], x.get("wave_20d_ctrl") or -999, x.get("conc_5d") or -999),
+        key=lambda x: (_strong_sort_score(x), x["score"], x.get("wave_20d_ctrl") or -999, x.get("conc_5d") or -999),
         reverse=True,
     )
     prelim_breakout = sorted(
@@ -2462,7 +2470,7 @@ def run_market_top10_scan(
             and _passes_strong_breadth(x)
             and int(x.get("scenario_id", 0) or 0) != 4
         ],
-        key=lambda x: (x["score"], x.get("trend_score", 0), x.get("wave_20d_ctrl") or -999, x.get("conc_5d") or -999),
+        key=lambda x: (_strong_sort_score(x), x["score"], x.get("trend_score", 0), x.get("wave_20d_ctrl") or -999, x.get("conc_5d") or -999),
         reverse=True,
     )
     top_list = [dict(x) for x in final_strong[:top_n]]
