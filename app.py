@@ -3575,6 +3575,16 @@ def show_market_top10_dialog(saved_list: list):
             saved_mark = ' <span style="font-size:0.68rem; padding:1px 5px; border-radius:4px; background:rgba(56,189,248,0.18); color:#7dd3fc;">已追蹤</span>' if code in saved_set else ""
             stock_link_html = _fmt_stock_link_html(code, name)
 
+            h_dates = hit_dates_map.get(code, [])
+            h_cnt = len(h_dates)
+            h_tip = html.escape(f"近 {win_len} 個已掃描交易日上榜 {h_cnt} 次（{'、'.join(h_dates)}）")
+            if h_cnt >= 3:
+                hit_badge = f'<span title="{h_tip}" style="cursor:help; font-size:0.74rem; padding:2px 6px; border-radius:4px; background:rgba(239,83,80,0.20); color:#fca5a5; font-weight:700;">🔥 {h_cnt}次</span>'
+            elif h_cnt == 2:
+                hit_badge = f'<span title="{h_tip}" style="cursor:help; font-size:0.74rem; padding:2px 6px; border-radius:4px; background:rgba(245,158,11,0.20); color:#fcd34d; font-weight:700;">⚡ 2次</span>'
+            else:
+                hit_badge = f'<span title="{h_tip}" style="cursor:help; font-size:0.74rem; color:#94a3b8;">1次</span>'
+
             if is_breakout:
                 b_sc = int(item.get("breakout_score", 0) or 0)
                 b_col = "#f59e0b" if b_sc >= 75 else ("#fbbf24" if b_sc >= 65 else "#fde68a")
@@ -3588,10 +3598,15 @@ def show_market_top10_dialog(saved_list: list):
                 else:
                     c_days_v = int(item.get("consec_60", 0) or 0)
                     c_th_lbl = "60分"
+                b_tags = [str(tg) for tg in (item.get("breakout_tags") or [])[:3] if str(tg).strip()]
+                b_tags_seg = f" ｜ 亮點：{' / '.join(b_tags)}" if b_tags else ""
                 b_tip = html.escape(
-                    f"10日總分 {c10_v:+d} / 5日總分 {c5_v:+d} ｜ 10日趨勢 {t10_v:+d} / 5日趨勢 {t5_v:+d} ｜ 連站{c_th_lbl} {c_days_v}日"
-                    if (c10_v is not None and c5_v is not None and t10_v is not None and t5_v is not None)
-                    else f"連站 {c_th_lbl}第 {c_days_v} 日（中線趨勢 {tr_s:+d} / 短線動能 {mo_s:+d}）"
+                    (
+                        f"10日總分 {c10_v:+d} / 5日總分 {c5_v:+d} ｜ 10日趨勢 {t10_v:+d} / 5日趨勢 {t5_v:+d} ｜ 連站{c_th_lbl} {c_days_v}日"
+                        if (c10_v is not None and c5_v is not None and t10_v is not None and t5_v is not None)
+                        else f"連站 {c_th_lbl}第 {c_days_v} 日（中線趨勢 {tr_s:+d} / 短線動能 {mo_s:+d}）"
+                    )
+                    + b_tags_seg
                 )
                 delta_v = c10_v if c10_v is not None else c5_v
                 delta_lbl = "10日" if c10_v is not None else "5日"
@@ -3601,19 +3616,13 @@ def show_market_top10_dialog(saved_list: list):
                 else:
                     delta_seg = ""
 
-                b_tags = item.get("breakout_tags") or []
-                b_tag_html = " ".join(
-                    f'<span style="font-size:0.70rem; padding:1px 6px; border-radius:4px; background:rgba(245,158,11,0.16); color:#fde68a; border:1px solid rgba(245,158,11,0.38); white-space:nowrap;">{html.escape(str(tg))}</span>'
-                    for tg in b_tags[:2]
-                ) or '<span style="color:#64748b; font-size:0.74rem;">趨勢轉強</span>'
-
                 rows_html.append(
                     f'<tr>'
                     f'  <td style="color:#fbbf24; font-weight:800;">#{idx}</td>'
                     f'  <td style="text-align:left;">{stock_link_html}{dual_mark}{dt_mark}{saved_mark}</td>'
+                    f'  <td style="text-align:center;">{hit_badge}</td>'
                     f'  <td style="text-align:right; color:{b_col}; font-weight:800; font-size:0.96rem;"><span title="{b_tip}" style="cursor:help; border-bottom:1px dotted rgba(251,191,36,0.5);">{b_sc}</span></td>'
                     f'  <td style="text-align:right; color:{s_col}; font-weight:800;"><span title="{score_tip}" style="cursor:help;">{score}</span>{delta_seg}</td>'
-                    f'  <td style="text-align:left;">{b_tag_html}</td>'
                     f'  <td style="text-align:left;">{concept_html}</td>'
                     f'  <td style="text-align:right;">{c5_txt} / {c20_txt}</td>'
                     f'  <td style="text-align:right;">{float(item.get("close", 0)):,.2f} <span style="color:{p_col}; font-weight:700;">({pct:+.1f}%)</span></td>'
@@ -3621,16 +3630,6 @@ def show_market_top10_dialog(saved_list: list):
                     f'</tr>'
                 )
             else:
-                h_dates = hit_dates_map.get(code, [])
-                h_cnt = len(h_dates)
-                h_tip = f"近 {win_len} 個已掃描交易日上榜 {h_cnt} 次（{'、'.join(h_dates)}）"
-                if h_cnt >= 3:
-                    hit_badge = f'<span title="{h_tip}" style="cursor:help; font-size:0.74rem; padding:2px 6px; border-radius:4px; background:rgba(239,83,80,0.20); color:#fca5a5; font-weight:700;">🔥 {h_cnt}次</span>'
-                elif h_cnt == 2:
-                    hit_badge = f'<span title="{h_tip}" style="cursor:help; font-size:0.74rem; padding:2px 6px; border-radius:4px; background:rgba(245,158,11,0.20); color:#fcd34d; font-weight:700;">⚡ 2次</span>'
-                else:
-                    hit_badge = f'<span title="{h_tip}" style="cursor:help; font-size:0.74rem; color:#94a3b8;">1次</span>'
-
                 rows_html.append(
                     f'<tr>'
                     f'  <td style="color:#fbbf24; font-weight:800;">#{idx}</td>'
@@ -3648,8 +3647,8 @@ def show_market_top10_dialog(saved_list: list):
         if is_breakout:
             thead_html = (
                 '<tr>'
-                '  <th>名次</th><th style="text-align:left;">股票</th><th>起漲分</th><th>籌碼 (10日)</th>'
-                '  <th style="text-align:left;">起漲亮點</th><th style="text-align:left;">概念股</th>'
+                '  <th>名次</th><th style="text-align:left;">股票</th><th style="text-align:center;">近10日上榜</th><th>起漲分</th>'
+                '  <th>籌碼 (10日)</th><th style="text-align:left;">概念股</th>'
                 '  <th>5日 / 20日集中</th><th>收盤 (漲跌)</th><th>後10日最高收盤</th>'
                 '</tr>'
             )
