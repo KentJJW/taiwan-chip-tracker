@@ -99,6 +99,16 @@
     "source": "gemini",
     "updated_at": "2026-12-12"
   },
+  "1785": {
+    "name": "光洋科",
+    "tags": [
+      "靶材",
+      "循環經濟"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-23"
+  },
   "2023": {
     "name": "燁輝",
     "tags": [
@@ -237,6 +247,16 @@
     "industry": "",
     "source": "moneydj",
     "updated_at": "2026-12-04"
+  },
+  "2379": {
+    "name": "瑞昱",
+    "tags": [
+      "網通IC",
+      "PC晶片"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-23"
   },
   "2382": {
     "name": "廣達",
@@ -416,6 +436,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-16"
+  },
+  "3014": {
+    "name": "聯陽",
+    "tags": [
+      "PC晶片",
+      "驅動IC"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-23"
   },
   "3023": {
     "name": "信邦",
@@ -627,6 +657,16 @@
     "source": "gemini",
     "updated_at": "2026-12-09"
   },
+  "3558": {
+    "name": "神準",
+    "tags": [
+      "網通設備",
+      "邊緣運算"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-23"
+  },
   "3609": {
     "name": "三一東林",
     "tags": [
@@ -755,6 +795,16 @@
     "source": "gemini",
     "updated_at": "2026-12-05"
   },
+  "4743": {
+    "name": "合一",
+    "tags": [
+      "生技新藥",
+      "CDMO"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-23"
+  },
   "4772": {
     "name": "台特化",
     "tags": [
@@ -794,6 +844,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-18"
+  },
+  "5289": {
+    "name": "宜鼎",
+    "tags": [
+      "工業記憶體",
+      "邊緣AI"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-23"
   },
   "5351": {
     "name": "鈺創",
@@ -983,6 +1043,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-07"
+  },
+  "6263": {
+    "name": "普萊德",
+    "tags": [
+      "工業網通",
+      "光纖通訊"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-23"
   },
   "6285": {
     "name": "啟碁",
