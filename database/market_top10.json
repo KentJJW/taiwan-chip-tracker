@@ -15449,10 +15449,10 @@
       ]
     },
     "2026-12-23": {
-      "scan_time": "2026-12-23 21:35",
+      "scan_time": "2026-12-24 04:01",
       "market_date": "2026-12-23",
       "anchor_date": "2026-12-23",
-      "elapsed_sec": 193.4,
+      "elapsed_sec": 168.0,
       "channel_stats": {
         "twse_daily": 1084,
         "tpex_daily": 861,
@@ -16114,7 +16114,7 @@
           ],
           "concepts": [
             "PC晶片",
-            "驅動IC"
+            "高速傳輸"
           ]
         },
         {
