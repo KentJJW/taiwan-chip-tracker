@@ -667,6 +667,16 @@
     "source": "gemini",
     "updated_at": "2026-12-23"
   },
+  "3596": {
+    "name": "智易",
+    "tags": [
+      "網通設備",
+      "5G FWA"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-25"
+  },
   "3609": {
     "name": "三一東林",
     "tags": [
@@ -705,6 +715,16 @@
     "industry": "",
     "source": "moneydj",
     "updated_at": "2026-12-04"
+  },
+  "3702": {
+    "name": "大聯大",
+    "tags": [
+      "半導體通路",
+      "高股息概念"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-25"
   },
   "3706": {
     "name": "神達",
@@ -804,6 +824,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-23"
+  },
+  "4749": {
+    "name": "新應材",
+    "tags": [
+      "半導體化學",
+      "先進製程概念"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-25"
   },
   "4772": {
     "name": "台特化",
