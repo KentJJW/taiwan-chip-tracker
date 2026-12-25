@@ -39,7 +39,7 @@
         "detail": "全市場 5/10/20 日集中度同步為正（+14.1% / +11.9% / +9.1%）。"
       },
       {
-        "label": "🐋 集保大戶強吸 (+1.89%)",
+        "label": "🐋 集保大戶強吸 (+3.86%)",
         "level": "bull",
         "detail": "千張大戶持股比率單週大增且總股東人數減少，歸戶籌碼強烈集中。"
       },
@@ -393,15 +393,15 @@
     "sbl_mode": "neutral"
   },
   "tdcc_info": {
-    "date": "2026-12-18",
-    "age_days": 6,
+    "date": "2026-12-24",
+    "age_days": 0,
     "is_stale": false,
-    "whale_1000_pct": 28.67,
-    "whale_400_pct": 34.26,
-    "total_holders": 148562,
-    "whale_1000_chg_1w": 1.89,
-    "whale_400_chg_1w": 1.59,
-    "holders_chg_1w": -1158
+    "whale_1000_pct": 32.53,
+    "whale_400_pct": 37.12,
+    "total_holders": 145109,
+    "whale_1000_chg_1w": 3.86,
+    "whale_400_chg_1w": 2.86,
+    "holders_chg_1w": -3453
   },
   "day_trade_info": {
     "is_heavy_day_trade": true,
@@ -875,9 +875,15 @@
       "whale_1000_pct": 28.67,
       "whale_400_pct": 34.26,
       "total_holders": 148562
+    },
+    {
+      "date": "2026-12-24",
+      "whale_1000_pct": 32.53,
+      "whale_400_pct": 37.12,
+      "total_holders": 145109
     }
   ],
-  "last_updated": "2026-12-25 04:00",
+  "last_updated": "2026-12-26 03:51",
   "debug_notes": [],
   "github_sync": "✅ GitHub Actions 自動滾動同步（近 22 日）"
 }

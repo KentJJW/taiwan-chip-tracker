@@ -411,15 +411,15 @@
     "sbl_mode": "neutral"
   },
   "tdcc_info": {
-    "date": "2026-12-18",
-    "age_days": 6,
+    "date": "2026-12-24",
+    "age_days": 0,
     "is_stale": false,
-    "whale_1000_pct": 59.89,
-    "whale_400_pct": 68.74,
-    "total_holders": 40204,
-    "whale_1000_chg_1w": 0.13,
-    "whale_400_chg_1w": -0.47,
-    "holders_chg_1w": -1006
+    "whale_1000_pct": 59.91,
+    "whale_400_pct": 68.93,
+    "total_holders": 41214,
+    "whale_1000_chg_1w": 0.02,
+    "whale_400_chg_1w": 0.19,
+    "holders_chg_1w": 1010
   },
   "day_trade_info": {
     "is_heavy_day_trade": false,
@@ -966,9 +966,15 @@
       "whale_1000_pct": 59.89,
       "whale_400_pct": 68.74,
       "total_holders": 40204
+    },
+    {
+      "date": "2026-12-24",
+      "whale_1000_pct": 59.91,
+      "whale_400_pct": 68.93,
+      "total_holders": 41214
     }
   ],
-  "last_updated": "2026-12-25 04:01",
+  "last_updated": "2026-12-26 03:51",
   "debug_notes": [],
   "github_sync": "✅ GitHub Actions 自動滾動同步（近 22 日）"
 }

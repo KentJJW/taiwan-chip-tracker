@@ -29,18 +29,23 @@
     "type": "neutral",
     "sub_type": "籌碼中性",
     "title": "⚪ 籌碼結構：3. 籌碼中性／換手觀望（31～64 分）",
-    "desc": "<b>力道溫和：</b>中線趨勢（-3）與短線動能（0）多空互抵（全體波段分點 20 日溫和調節 +322 張）。<br><b>其他因子：</b>隔日沖無灌水。",
+    "desc": "<b>歷史鎖定拆解：</b>中線趨勢（-3）— 波段合力 -3（20日控盤 +0.2%）、10/20日集中 -4（20日 -2.2%）、集保大戶 +4；短線動能（0）— 力道持平。<br><b>其他因子：</b>隔日沖無扣分（🔒 採該日原始結算鎖定值，不受後續新入池分點回改影響）。",
     "action": "<b>多空平衡、橫向換手</b>｜大資金尚未展現單邊波段傾向。<br><b>轉折觀察：</b>靜待全體波段分點庫存方向表態。",
     "badges": [
+      {
+        "label": "🔒 鎖定快照 (47分)",
+        "level": "info",
+        "detail": "此基準日分數已依原結算當下分點池鎖定為 47 分（即時重算 39 分），不隨日後新分點入池回改歷史評分。"
+      },
       {
         "label": "📉 多週期連續發散",
         "level": "bear",
         "detail": "全市場 5/10/20 日集中度同步為負（-3.0% / -3.2% / -2.2%）。"
       },
       {
-        "label": "🐋 集保大戶強吸 (+0.55%)",
-        "level": "bull",
-        "detail": "千張大戶持股比率單週大增且總股東人數減少，歸戶籌碼強烈集中。"
+        "label": "⚠️ 集保大戶大減 (-0.56%)",
+        "level": "bear",
+        "detail": "千張大戶比率單週顯著下滑且股東人數增加，歸戶籌碼明顯發散。"
       }
     ],
     "conviction_score": 47,
@@ -441,15 +446,15 @@
     "sbl_mode": "neutral"
   },
   "tdcc_info": {
-    "date": "2026-12-18",
-    "age_days": 6,
+    "date": "2026-12-24",
+    "age_days": 0,
     "is_stale": false,
-    "whale_1000_pct": 64.67,
-    "whale_400_pct": 71.66,
-    "total_holders": 178796,
-    "whale_1000_chg_1w": 0.55,
-    "whale_400_chg_1w": -0.07,
-    "holders_chg_1w": -348
+    "whale_1000_pct": 64.11,
+    "whale_400_pct": 71.2,
+    "total_holders": 179733,
+    "whale_1000_chg_1w": -0.56,
+    "whale_400_chg_1w": -0.46,
+    "holders_chg_1w": 937
   },
   "day_trade_info": {
     "is_heavy_day_trade": false,
@@ -1051,9 +1056,15 @@
       "whale_1000_pct": 64.67,
       "whale_400_pct": 71.66,
       "total_holders": 178796
+    },
+    {
+      "date": "2026-12-24",
+      "whale_1000_pct": 64.11,
+      "whale_400_pct": 71.2,
+      "total_holders": 179733
     }
   ],
-  "last_updated": "2026-12-25 04:02",
+  "last_updated": "2026-12-26 03:52",
   "debug_notes": [],
   "github_sync": "✅ GitHub Actions 自動滾動同步（近 22 日）"
 }

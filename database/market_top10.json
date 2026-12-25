@@ -16383,10 +16383,10 @@
       ]
     },
     "2026-12-24": {
-      "scan_time": "2026-12-25 04:02",
+      "scan_time": "2026-12-26 03:52",
       "market_date": "2026-12-24",
       "anchor_date": "2026-12-24",
-      "elapsed_sec": 160.0,
+      "elapsed_sec": 125.4,
       "channel_stats": {
         "twse_daily": 1087,
         "tpex_daily": 871,
@@ -16859,8 +16859,8 @@
           "name": "創意",
           "market": ".TW",
           "anchor_date": "2026-12-24",
-          "score": 70,
-          "trend_score": 20,
+          "score": 66,
+          "trend_score": 16,
           "trend_wave": 12,
           "trend_conc": 4,
           "momentum_score": 0,
@@ -16871,9 +16871,9 @@
           ],
           "single_dom_vol_pct": 7.6,
           "single_dom_broker": "統一-中壢",
-          "scenario_id": 1,
+          "scenario_id": 2,
           "scenario_type": "bull",
-          "sub_type": "波段強多共振",
+          "sub_type": "偏多吸籌",
           "conc_5d": -0.62,
           "conc_20d": 2.6,
           "breadth_5d": 64.7,
@@ -16885,14 +16885,14 @@
           "sources": [
             "收紅量值"
           ],
-          "score_chg_5d": 1,
-          "score_chg_10d": 16,
-          "trend_chg_5d": 3,
-          "trend_chg_10d": 16,
+          "score_chg_5d": -3,
+          "score_chg_10d": 12,
+          "trend_chg_5d": -1,
+          "trend_chg_10d": 12,
           "consec_65": 6,
-          "breakout_score": 82,
+          "breakout_score": 78,
           "breakout_tags": [
-            "10日趨勢+16",
+            "10日趨勢+12",
             "站穩第6日"
           ],
           "concepts": [
