@@ -17192,10 +17192,10 @@
       ]
     },
     "2026-12-28": {
-      "scan_time": "2026-12-28 22:14",
+      "scan_time": "2026-12-29 07:53",
       "market_date": "2026-12-28",
       "anchor_date": "2026-12-28",
-      "elapsed_sec": 288.9,
+      "elapsed_sec": 194.8,
       "channel_stats": {
         "twse_daily": 1081,
         "tpex_daily": 874,
@@ -17219,8 +17219,8 @@
         "twse_ok": 36,
         "tpex_ok": 24,
         "yf_ok": 55,
-        "strong_qualified": 10,
-        "breakout_qualified": 4,
+        "strong_qualified": 11,
+        "breakout_qualified": 5,
         "drops": {},
         "rescanned": false,
         "historical_clean_mode": false,
@@ -17531,6 +17531,52 @@
           ]
         },
         {
+          "code": "6245",
+          "name": "立端",
+          "market": ".TWO",
+          "anchor_date": "2026-12-28",
+          "score": 68,
+          "trend_score": 18,
+          "trend_wave": 15,
+          "trend_conc": 3,
+          "momentum_score": 0,
+          "day_trade_score": 0,
+          "dt_vol_pct": 0.1,
+          "dt_buyers": [
+            "富邦-建國",
+            "兆豐-大安"
+          ],
+          "single_dom_vol_pct": 0.8,
+          "single_dom_broker": "永豐金證券",
+          "scenario_id": 2,
+          "scenario_type": "bull",
+          "sub_type": "偏多吸籌",
+          "conc_5d": -2.3,
+          "conc_20d": 3.2,
+          "breadth_5d": 55.0,
+          "wave_20d_ctrl": 3.69,
+          "wave_20d_net": 9343,
+          "close": 159.0,
+          "pct_chg": 6.71,
+          "top_buyer": "富邦證券",
+          "sources": [
+            "收紅量值"
+          ],
+          "score_chg_5d": -9,
+          "score_chg_10d": -9,
+          "trend_chg_5d": -7,
+          "trend_chg_10d": -6,
+          "consec_65": 2,
+          "breakout_score": 38,
+          "breakout_tags": [
+            "剛破65線"
+          ],
+          "concepts": [
+            "網路安全",
+            "工業電腦"
+          ]
+        },
+        {
           "code": "2006",
           "name": "東和鋼鐵",
           "market": ".TW",
@@ -17619,51 +17665,6 @@
           "concepts": [
             "面板封裝FOPLP",
             "大尺寸面板"
-          ]
-        },
-        {
-          "code": "3702",
-          "name": "大聯大",
-          "market": ".TW",
-          "anchor_date": "2026-12-28",
-          "score": 65,
-          "trend_score": 14,
-          "trend_wave": 9,
-          "trend_conc": 5,
-          "momentum_score": 1,
-          "day_trade_score": 0,
-          "dt_vol_pct": 0.0,
-          "dt_buyers": [],
-          "single_dom_vol_pct": 26.7,
-          "single_dom_broker": "群益金鼎",
-          "scenario_id": 2,
-          "scenario_type": "bull",
-          "sub_type": "偏多吸籌",
-          "conc_5d": 5.98,
-          "conc_20d": 2.8,
-          "breadth_5d": 52.2,
-          "wave_20d_ctrl": 3.72,
-          "wave_20d_net": 15023,
-          "close": 95.3,
-          "pct_chg": 0.63,
-          "top_buyer": "臺銀",
-          "sources": [
-            "主力5日"
-          ],
-          "score_chg_5d": 30,
-          "score_chg_10d": 36,
-          "trend_chg_5d": 28,
-          "trend_chg_10d": 35,
-          "consec_65": 1,
-          "breakout_score": 78,
-          "breakout_tags": [
-            "10日趨勢+35",
-            "剛破65線",
-            "5D集中加速"
-          ],
-          "concepts": [
-            "半導體通路",
-            "高股息概念"
           ]
         }
       ],
@@ -17844,6 +17845,52 @@
           "concepts": [
             "電爐煉鋼",
             "營建鋼材"
+          ]
+        },
+        {
+          "code": "6245",
+          "name": "立端",
+          "market": ".TWO",
+          "anchor_date": "2026-12-28",
+          "score": 68,
+          "trend_score": 18,
+          "trend_wave": 15,
+          "trend_conc": 3,
+          "momentum_score": 0,
+          "day_trade_score": 0,
+          "dt_vol_pct": 0.1,
+          "dt_buyers": [
+            "富邦-建國",
+            "兆豐-大安"
+          ],
+          "single_dom_vol_pct": 0.8,
+          "single_dom_broker": "永豐金證券",
+          "scenario_id": 2,
+          "scenario_type": "bull",
+          "sub_type": "偏多吸籌",
+          "conc_5d": -2.3,
+          "conc_20d": 3.2,
+          "breadth_5d": 55.0,
+          "wave_20d_ctrl": 3.69,
+          "wave_20d_net": 9343,
+          "close": 159.0,
+          "pct_chg": 6.71,
+          "top_buyer": "富邦證券",
+          "sources": [
+            "收紅量值"
+          ],
+          "score_chg_5d": -9,
+          "score_chg_10d": -9,
+          "trend_chg_5d": -7,
+          "trend_chg_10d": -6,
+          "consec_65": 2,
+          "breakout_score": 38,
+          "breakout_tags": [
+            "剛破65線"
+          ],
+          "concepts": [
+            "網路安全",
+            "工業電腦"
           ]
         }
       ]
