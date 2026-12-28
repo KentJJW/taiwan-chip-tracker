@@ -7,53 +7,44 @@
     "has_margin": true,
     "has_sbl": true,
     "has_trust": true,
-    "anchor_date": "2026-12-24"
+    "anchor_date": "2026-12-28"
   },
-  "main_force_html": "凱基-湖口（近60日 <span style=\"color:#ef5350; font-weight:700;\">+102 張</span>）",
+  "main_force_html": "美商高盛（近60日 <span style=\"color:#ef5350; font-weight:700;\">+165 張</span>）",
   "main_force_sub_lines": [
-    "今年累計 <span style=\"color:#ef5350; font-weight:700;\">+86 張</span> ｜ 單一均價 <b style='color:#e2e8f0;'>179.45 元</b>",
-    "三大主力合計成本：<b style='color:#ffb74d;'>210.75 元</b>（帳面 <span style=\"color:#26a69a; font-weight:700;\">-24.79%</span>）",
+    "今年累計 <span style=\"color:#ef5350; font-weight:700;\">+707 張</span> ｜ 單一均價 <b style='color:#e2e8f0;'>167.98 元</b>",
+    "三大主力合計成本：<b style='color:#ffb74d;'>195.96 元</b>（帳面 <span style=\"color:#26a69a; font-weight:700;\">-21.16%</span>）",
     "⚡ 已自動過濾短沖：國泰-敦南"
   ],
-  "primary_player": "凱基-湖口",
-  "primary_cost": 179.45,
+  "primary_player": "美商高盛",
+  "primary_cost": 167.98,
   "filtered_day_traders": [
     "國泰-敦南"
   ],
-  "status_html": "🔵 區間內波段(60日)三大主力鎖碼觀望（<span style=\"color:#ef5350; font-weight:700;\">+119 張</span>）",
-  "status_sub": "近 60 日波段三大主力：凱基-湖口, 群益金鼎, 台新",
-  "divergence_alert": {
-    "type": "warn",
-    "title": "⚠️ 急拉籌碼背離（價漲主力調節）",
-    "desc": "當日股價大漲 +4.97%，但籌碼健康分數僅 29 分（中線波段分點仍處發散撤離狀態）。<br>屬短線拉抬但波段大戶趁機調節結構，須嚴防隔日開高倒貨與追高套牢風險。"
-  },
+  "status_html": "🔴 區間內波段(60日)三大主力吃貨中（<span style=\"color:#ef5350; font-weight:700;\">+864 張</span>）",
+  "status_sub": "近 60 日波段三大主力：美商高盛, 凱基-湖口, 富邦-青埔",
+  "divergence_alert": null,
   "scenario": {
     "id": 5,
     "type": "bear",
     "sub_type": "波段全面發散",
-    "title": "🟢 籌碼結構：5. 波段全面發散（≤30 分｜大戶撤退）",
-    "desc": "<b>歷史鎖定拆解：</b>中線趨勢（-21）— 波段合力 -16（20日控盤 -5.5%）、10/20日集中 -5（20日 -5.7%）；短線動能（0）— 力道持平。<br><b>其他因子：</b>隔日沖無扣分（🔒 採該日原始結算鎖定值，不受後續新入池分點回改影響）。",
-    "action": "<b>中短線同步潰散（嚴禁抄底警戒）</b>｜波段主力持續撤離且籌碼流向散戶，結構明顯不利多方。<br><b>轉折觀察：</b>須等主力止賣且籌碼分數回升轉強（&gt;45）後再觀察止穩。",
+    "title": "🟢 籌碼結構：5. 波段全面發散（中線趨勢重挫 -18｜大戶撤退）",
+    "desc": "<b>主要扣分：</b>中線波段撤離（-18）— 全體波段分點 20 日賣超 1,261 張（控盤 -6.0%）且庫存跌破均線、10/20 日集中度同步轉負。<br><b>其他因子：</b>短線動能持平（0），隔日沖無灌水。",
+    "action": "<b>中線走空、短線暫歇</b>｜總分 32 雖在中性區間，但中線趨勢已達重挫警戒（-18），大戶仍在撤退而非築底。<br><b>轉折觀察：</b>須等波段分點停止倒貨、庫存重返 20 日均線後再看止穩。",
     "badges": [
       {
-        "label": "🔒 鎖定快照 (29分)",
-        "level": "info",
-        "detail": "此基準日分數已依原結算當下分點池鎖定為 29 分（即時重算 30 分），不隨日後新分點入池回改歷史評分。"
-      },
-      {
-        "label": "🌊 波段合力急撤 (20日 -5.5%)",
+        "label": "🌊 波段合力急撤 (20日 -6.0%)",
         "level": "bear",
-        "detail": "全體波段分點近 20 日合計 -1,220 張（控盤 -5.5%），累計庫存跌破 20 日均線向下。"
+        "detail": "全體波段分點近 20 日合計 -1,261 張（控盤 -6.0%），累計庫存跌破 20 日均線向下。"
       }
     ],
-    "conviction_score": 29,
+    "conviction_score": 32,
     "score_breakdown": {
       "base": 50,
-      "trend_total": -21,
+      "trend_total": -18,
       "trend_wave": -16,
-      "trend_conc": -5,
-      "trend_tdcc": 0,
-      "trend_inst": 0,
+      "trend_conc": -3,
+      "trend_tdcc": 1,
+      "trend_inst": 1,
       "momentum_total": 0,
       "mom_conc_breadth": 0,
       "mom_credit_sbl": 0,
@@ -62,7 +53,7 @@
       "conc_diff": 0,
       "wave_trust": -16,
       "credit_sbl": 0,
-      "tdcc": 0
+      "tdcc": 1
     },
     "margin_quadrant": 0,
     "sbl_mode": "neutral",
@@ -73,28 +64,28 @@
   },
   "concentrations": {
     "d5": {
-      "pct": 1.72,
-      "net": 62,
-      "buy15": 509,
-      "sell15": 447,
-      "z_score": 0.99,
-      "z_samples": 213
+      "pct": 0.65,
+      "net": 18,
+      "buy15": 429,
+      "sell15": 411,
+      "z_score": 0.84,
+      "z_samples": 214
     },
     "d10": {
-      "pct": -0.67,
-      "net": -41,
-      "buy15": 525,
-      "sell15": 566,
-      "z_score": 0.99,
-      "z_samples": 208
+      "pct": 1.85,
+      "net": 107,
+      "buy15": 538,
+      "sell15": 431,
+      "z_score": 1.41,
+      "z_samples": 209
     },
     "d20": {
-      "pct": -5.73,
-      "net": -1260,
-      "buy15": 776,
-      "sell15": 2036,
-      "z_score": 0.15,
-      "z_samples": 198
+      "pct": -6.19,
+      "net": -1291,
+      "buy15": 576,
+      "sell15": 1867,
+      "z_score": 0.02,
+      "z_samples": 199
     }
   },
   "broker_tags": {
@@ -198,30 +189,31 @@
       "統一-新竹",
       "群益金鼎-屏東",
       "(牛牛牛)亞-鑫豐",
-      "宏遠-台中"
+      "宏遠-台中",
+      "台新-屏新"
     ],
-    "broker_count": 47,
+    "broker_count": 48,
     "net_1d": 37,
-    "net_5d": 19,
-    "net_10d": 87,
-    "net_20d": -1220,
-    "net_60d": -1674,
-    "vol_20d": 22008.0,
-    "ctrl_5d_pct": 0.53,
-    "ctrl_20d_pct": -5.54,
-    "ctrl_60d_pct": -3.06,
-    "ctrl_20d_z": -0.68,
-    "cum_now": -675,
-    "cum_ma20": -286,
+    "net_5d": 8,
+    "net_10d": 50,
+    "net_20d": -1261,
+    "net_60d": -1064,
+    "vol_20d": 20854.0,
+    "ctrl_5d_pct": 0.29,
+    "ctrl_20d_pct": -6.05,
+    "ctrl_60d_pct": -2.01,
+    "ctrl_20d_z": -0.94,
+    "cum_now": -595,
+    "cum_ma20": -327,
     "cum_above_ma20": false,
-    "cum_diff_20d_pct": -1.7655,
-    "period_net": -675,
+    "cum_diff_20d_pct": -1.2844,
+    "period_net": -595,
     "period_ctrl_pct": -0.2,
-    "float_20d_pct": -1.94,
-    "cost_20d": 162.03,
-    "inv_20d": 87,
-    "pnl_20d_pct": -2.18,
-    "status_html": "🟢 區間內波段(20日)全體主力出貨中（<span style=\"color:#26a69a; font-weight:700;\">-675 張</span>）(47家)"
+    "float_20d_pct": -2.01,
+    "cost_20d": 161.07,
+    "inv_20d": 145,
+    "pnl_20d_pct": -4.08,
+    "status_html": "🟢 區間內波段(20日)全體主力出貨中（<span style=\"color:#26a69a; font-weight:700;\">-595 張</span>）(48家)"
   },
   "wave_broker_names": [
     "花旗環球",
@@ -270,30 +262,48 @@
     "統一-新竹",
     "群益金鼎-屏東",
     "(牛牛牛)亞-鑫豐",
-    "宏遠-台中"
+    "宏遠-台中",
+    "台新-屏新"
   ],
   "top3_names": [
+    "美商高盛",
     "凱基-湖口",
-    "群益金鼎",
-    "台新"
+    "富邦-青埔"
   ],
-  "top3_period_net": 119,
-  "top3_period_ctrl_pct": 0.0,
-  "top3_5d_ctrl_pct": 0.2,
-  "top3_5d_ctrl_z": 0.06,
-  "top3_5d_float_pct": 0.01,
-  "top3_cost": 210.75,
-  "top3_pnl_pct": -24.79,
+  "top3_period_net": 864,
+  "top3_period_ctrl_pct": 0.3,
+  "top3_5d_ctrl_pct": 5.0,
+  "top3_5d_ctrl_z": 1.38,
+  "top3_5d_float_pct": 0.22,
+  "top3_cost": 195.96,
+  "top3_pnl_pct": -21.16,
   "top3_rows": [
     {
+      "name": "美商高盛",
+      "net_60d": 165,
+      "ytd": 707,
+      "period": 707,
+      "d1": 25,
+      "d10": 117,
+      "d20": -360,
+      "streak": 5,
+      "ctrl_pct": 0.2,
+      "tags": [
+        "🌐 外資"
+      ],
+      "win_rate": 30.8,
+      "avg_fwd_ret": 8.84,
+      "churn_ratio": 13.19
+    },
+    {
       "name": "凱基-湖口",
-      "net_60d": 102,
+      "net_60d": 101,
       "ytd": 86,
       "period": 86,
-      "d1": -1,
+      "d1": 0,
       "d10": 2,
       "d20": 99,
-      "streak": -1,
+      "streak": 0,
       "ctrl_pct": 0.0,
       "tags": [],
       "win_rate": null,
@@ -301,39 +311,24 @@
       "churn_ratio": 1.06
     },
     {
-      "name": "群益金鼎",
-      "net_60d": 94,
-      "ytd": -362,
-      "period": -362,
-      "d1": 2,
-      "d10": -7,
-      "d20": 229,
-      "streak": 1,
-      "ctrl_pct": -0.1,
+      "name": "富邦-青埔",
+      "net_60d": 66,
+      "ytd": 71,
+      "period": 71,
+      "d1": 0,
+      "d10": 19,
+      "d20": 58,
+      "streak": 0,
+      "ctrl_pct": 0.0,
       "tags": [],
-      "win_rate": 50.0,
-      "avg_fwd_ret": 15.12,
-      "churn_ratio": 6.45
-    },
-    {
-      "name": "台新",
-      "net_60d": 73,
-      "ytd": 395,
-      "period": 395,
-      "d1": -1,
-      "d10": -24,
-      "d20": 13,
-      "streak": -1,
-      "ctrl_pct": 0.1,
-      "tags": [],
-      "win_rate": 20.0,
-      "avg_fwd_ret": -7.59,
-      "churn_ratio": 3.55
+      "win_rate": null,
+      "avg_fwd_ret": null,
+      "churn_ratio": 1.21
     }
   ],
-  "remark_md": "- 💡 備註：追蹤池（52 家分點）本檢視區間買超第一名為 **台灣摩根士丹利**（:red[**+801 張**]） ｜ 賣超第一名為 **永豐金證券**（:green[**-1,062 張**]）",
+  "remark_md": "- 💡 備註：追蹤池（53 家分點）本檢視區間買超第一名為 **台灣摩根士丹利**（:red[**+809 張**]） ｜ 賣超第一名為 **永豐金證券**（:green[**-1,072 張**]）",
   "trust_info": {
-    "date": "2026-12-24",
+    "date": "2026-12-28",
     "is_pending": false,
     "pending_date": "",
     "ytd": -1667,
@@ -341,12 +336,12 @@
     "d1": 0,
     "d5": 0,
     "d10": 0,
-    "d20": 200,
+    "d20": 0,
     "streak": 0,
     "ctrl_pct": -0.6,
     "cost": 220.38,
     "inv": 200,
-    "pnl_pct": -28.08,
+    "pnl_pct": -29.89,
     "holding_pct": 0.53,
     "phase": {
       "tier_label": "中低水位 (0.53%)",
@@ -356,53 +351,53 @@
     }
   },
   "breadth_info": {
-    "breadth_5d": 51.4,
+    "breadth_5d": 48.6,
     "buy_5d": 18,
-    "sell_5d": 17,
-    "active_5d": 35,
-    "breadth_1d": 34.8,
-    "buy_1d": 8,
-    "sell_1d": 15,
-    "active_1d": 23,
+    "sell_5d": 19,
+    "active_5d": 37,
+    "breadth_1d": 50.0,
+    "buy_1d": 11,
+    "sell_1d": 11,
+    "active_1d": 22,
     "foreign_breadth_5d": 28.6,
     "foreign_buy_5d": 2,
     "foreign_sell_5d": 5,
     "foreign_active_5d": 7,
     "high_streak": 0,
-    "low_streak": 1,
-    "total_wave_brokers": 47,
+    "low_streak": 0,
+    "total_wave_brokers": 48,
     "few_holding_up": false
   },
   "broker_diff_info": null,
   "margin_info": {
-    "date": "2026-12-24",
+    "date": "2026-12-28",
     "lag_days": 0,
     "is_latest": true,
-    "latest_bal": 2360,
-    "chg_5d": 21,
-    "chg_5d_pct": 0.9,
-    "chg_5d_z": 0.42,
-    "chg_5d_vol_pct": 0.58,
-    "short_bal": 92,
-    "short_margin_ratio": 3.9,
+    "latest_bal": 2362,
+    "chg_5d": -65,
+    "chg_5d_pct": -2.68,
+    "chg_5d_z": 0.14,
+    "chg_5d_vol_pct": 2.36,
+    "short_bal": 75,
+    "short_margin_ratio": 3.18,
     "quadrant": 0,
-    "domestic_top_buy_5d": 90
+    "domestic_top_buy_5d": 81
   },
   "sbl_info": {
-    "date": "2026-12-24",
+    "date": "2026-12-28",
     "lag_days": 0,
     "is_latest": true,
-    "latest_bal": 834,
-    "chg_5d": 43,
-    "chg_5d_pct": 5.44,
-    "chg_5d_z": 0.76,
-    "chg_5d_vol_pct": 1.19,
-    "chg_1d": 16,
+    "latest_bal": 838,
+    "chg_5d": 42,
+    "chg_5d_pct": 5.28,
+    "chg_5d_z": 0.84,
+    "chg_5d_vol_pct": 1.52,
+    "chg_1d": 4,
     "sbl_mode": "neutral"
   },
   "tdcc_info": {
     "date": "2026-12-24",
-    "age_days": 0,
+    "age_days": 4,
     "is_stale": false,
     "whale_1000_pct": 35.24,
     "whale_400_pct": 39.95,
@@ -413,24 +408,26 @@
   },
   "day_trade_info": {
     "is_heavy_day_trade": false,
-    "dt_vol_pct": 0.3,
+    "dt_vol_pct": 1.7,
     "dt_buyers": [
-      "凱基-台北"
+      "凱基-台北",
+      "國泰-敦南",
+      "國票-敦北法人"
     ],
-    "single_dom_vol_pct": 5.2,
-    "single_dom_broker": "宏遠-台中"
+    "single_dom_vol_pct": 3.4,
+    "single_dom_broker": "新光-新竹"
   },
   "winner_brokers": [
     {
       "name": "台新-台中",
-      "net_1d": 0,
-      "net_5d": -26,
-      "net_10d": -18,
-      "net_20d": -5,
-      "net_60d": 31,
-      "net_ytd": 130,
-      "churn_ratio": 9.13,
-      "flip_rate": 0.27,
+      "net_1d": 1,
+      "net_5d": -56,
+      "net_10d": -17,
+      "net_20d": 5,
+      "net_60d": 12,
+      "net_ytd": 131,
+      "churn_ratio": 22.0,
+      "flip_rate": 0.29,
       "is_foreign": false,
       "is_day_trader": false,
       "is_winner": true,
@@ -446,10 +443,10 @@
       "net_1d": 0,
       "net_5d": 0,
       "net_10d": 0,
-      "net_20d": 0,
-      "net_60d": -1,
+      "net_20d": -3,
+      "net_60d": -4,
       "net_ytd": -3,
-      "churn_ratio": 23.0,
+      "churn_ratio": 5.0,
       "flip_rate": 0.0,
       "is_foreign": false,
       "is_day_trader": false,
@@ -464,12 +461,12 @@
     {
       "name": "群益金鼎-屏東",
       "net_1d": -1,
-      "net_5d": -1,
-      "net_10d": -1,
-      "net_20d": 25,
-      "net_60d": 46,
-      "net_ytd": -93,
-      "churn_ratio": 2.52,
+      "net_5d": -2,
+      "net_10d": -2,
+      "net_20d": 24,
+      "net_60d": 45,
+      "net_ytd": -94,
+      "churn_ratio": 2.6,
       "flip_rate": 0.22,
       "is_foreign": false,
       "is_day_trader": false,
@@ -483,14 +480,14 @@
     },
     {
       "name": "永豐金-板新",
-      "net_1d": 0,
-      "net_5d": 0,
-      "net_10d": -3,
-      "net_20d": -24,
-      "net_60d": -39,
-      "net_ytd": -132,
-      "churn_ratio": 5.87,
-      "flip_rate": 0.21,
+      "net_1d": 8,
+      "net_5d": 11,
+      "net_10d": -5,
+      "net_20d": -16,
+      "net_60d": -44,
+      "net_ytd": -124,
+      "churn_ratio": 5.09,
+      "flip_rate": 0.22,
       "is_foreign": false,
       "is_day_trader": false,
       "is_winner": true,
@@ -503,53 +500,53 @@
     }
   ],
   "recent_10d_rising": {
-    "美商高盛": 128,
+    "美商高盛": 117,
     "元大-永春": 45,
-    "宏遠-台中": 32,
-    "台新-大昌": 31,
-    "永豐金-屏東": 31
+    "永豐金-屏東": 32,
+    "宏遠-台中": 31,
+    "(牛牛牛)亞-鑫豐": 25
   },
   "top_buyers": {
-    "國泰-敦南": 165,
-    "凱基-湖口": 102,
-    "群益金鼎": 94,
-    "台新": 73,
-    "元大-淡水": 65
+    "美商高盛": 165,
+    "凱基-湖口": 101,
+    "國泰-敦南": 89,
+    "富邦-青埔": 66,
+    "群益金鼎": 65
   },
   "top_sellers": {
-    "港商野村": -517,
-    "台灣摩根士丹利": -445,
-    "凱基": -317,
-    "摩根大通": -203,
-    "美商高盛": -194
+    "港商野村": -511,
+    "凱基": -297,
+    "台灣摩根士丹利": -244,
+    "富邦-敦南": -160,
+    "永豐金證券": -144
   },
   "ytd_top_buyers": {
-    "台灣摩根士丹利": 801,
-    "美商高盛": 682,
-    "台新": 395,
-    "凱基-台北": 393,
-    "國泰-敦南": 367
+    "台灣摩根士丹利": 809,
+    "美商高盛": 707,
+    "凱基-台北": 398,
+    "台新": 393,
+    "國泰-敦南": 368
   },
   "ytd_top_sellers": {
-    "永豐金證券": -1062,
+    "永豐金證券": -1072,
     "凱基-城中": -1009,
-    "元大證券": -669,
-    "國票-敦北法人": -664,
-    "國泰證券": -630
+    "元大證券": -672,
+    "國票-敦北法人": -663,
+    "國泰證券": -631
   },
   "today_buyers": {
-    "宏遠-台中": 30,
-    "美商高盛": 20,
-    "美林": 18,
-    "台新-大昌": 15,
-    "群益金鼎": 2
+    "美商高盛": 25,
+    "新光-新竹": 14,
+    "新加坡商瑞銀": 9,
+    "永豐金-板新": 8,
+    "台灣摩根士丹利": 8
   },
   "today_sellers": {
-    "摩根大通": -19,
-    "國泰-敦南": -14,
-    "元大證券": -10,
-    "玉山證券": -4,
-    "台灣摩根士丹利": -4
+    "永豐金證券": -10,
+    "美林": -6,
+    "台新-大昌": -5,
+    "國票-九鼎": -4,
+    "元大證券": -3
   },
   "swing_status": {
     "valid": true,
@@ -561,7 +558,7 @@
     "badge_label": "波段空手觀望",
     "badge_level": "info",
     "next_signal": "空手觀望",
-    "anchor_date": "2026-12-24",
+    "anchor_date": "2026-12-28",
     "entry_date": "",
     "open_ret_pct": null,
     "thresholds": "L65/40/B50/E1/I1O2"
@@ -571,7 +568,7 @@
   "stock_name": "博智",
   "ticker_suffix": ".TWO",
   "issued_lots": 62885.0,
-  "broker_count": 52,
+  "broker_count": 53,
   "tracked_brokers": {
     "花旗環球": {
       "bhid": "1590",
@@ -780,6 +777,10 @@
     "宏遠-台中": {
       "bhid": "1260",
       "b": "003100320036004c"
+    },
+    "台新-屏新": {
+      "bhid": "9B00",
+      "b": "0039004200320071"
     }
   },
   "daily_market_top5": {
@@ -926,6 +927,22 @@
         "元大-館前": -13,
         "臺銀-高雄": -13
       }
+    },
+    "2026-12-28": {
+      "buyers": {
+        "美商高盛": 25,
+        "新光-新竹": 14,
+        "統一-南京": 10,
+        "新加坡商瑞銀": 9,
+        "第一金-豐原": 9
+      },
+      "sellers": {
+        "群益金鼎-瑞豐": -60,
+        "永豐金證券": -10,
+        "美林": -6,
+        "富邦-屏東": -6,
+        "華南永昌-彰化": -5
+      }
     }
   },
   "tdcc_history": [
@@ -948,7 +965,7 @@
       "total_holders": 18150
     }
   ],
-  "last_updated": "2026-12-26 03:52",
+  "last_updated": "2026-12-28 22:09",
   "debug_notes": [],
-  "github_sync": "✅ GitHub Actions 自動滾動同步（近 22 日）"
+  "github_sync": "✅ 已單次打包同步（全部更新 15 檔）"
 }
