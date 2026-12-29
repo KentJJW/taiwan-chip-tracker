@@ -11,12 +11,12 @@
   },
   "main_force_html": "新加坡商瑞銀（近60日 <span style=\"color:#ef5350; font-weight:700;\">+2,953 張</span>）",
   "main_force_sub_lines": [
-    "今年累計 <span style=\"color:#ef5350; font-weight:700;\">+6,279 張</span> ｜ 單一均價 <b style='color:#e2e8f0;'>552.16 元</b>",
-    "三大主力合計成本：<b style='color:#ffb74d;'>557.59 元</b>（帳面 <span style=\"color:#ef5350; font-weight:700;\">+3.66%</span>）",
+    "今年累計 <span style=\"color:#ef5350; font-weight:700;\">+6,279 張</span> ｜ 單一均價 <b style='color:#e2e8f0;'>558.46 元</b>",
+    "三大主力合計成本：<b style='color:#ffb74d;'>563.52 元</b>（帳面 <span style=\"color:#ef5350; font-weight:700;\">+2.57%</span>）",
     "⚡ 已自動過濾短沖：元大證券, 國泰-敦南"
   ],
   "primary_player": "新加坡商瑞銀",
-  "primary_cost": 552.16,
+  "primary_cost": 558.46,
   "filtered_day_traders": [
     "元大證券",
     "國泰-敦南"
@@ -267,9 +267,9 @@
     "period_net": -13962,
     "period_ctrl_pct": -0.7,
     "float_20d_pct": 0.16,
-    "cost_20d": 545.51,
+    "cost_20d": 549.99,
     "inv_20d": 2562,
-    "pnl_20d_pct": 5.96,
+    "pnl_20d_pct": 5.09,
     "status_html": "🟢 區間內波段(20日)全體主力出貨中（<span style=\"color:#26a69a; font-weight:700;\">-13,962 張</span>）(45家)"
   },
   "wave_broker_names": [
@@ -329,8 +329,8 @@
   "top3_5d_ctrl_pct": 0.6,
   "top3_5d_ctrl_z": -0.14,
   "top3_5d_float_pct": 0.04,
-  "top3_cost": 557.59,
-  "top3_pnl_pct": 3.66,
+  "top3_cost": 563.52,
+  "top3_pnl_pct": 2.57,
   "top3_rows": [
     {
       "name": "新加坡商瑞銀",
@@ -393,9 +393,9 @@
     "d20": 1562,
     "streak": 2,
     "ctrl_pct": 0.6,
-    "cost": 528.23,
+    "cost": 534.18,
     "inv": 3263,
-    "pnl_pct": 9.42,
+    "pnl_pct": 8.2,
     "holding_pct": 3.93,
     "phase": {
       "tier_label": "中低水位 (3.93%)",
@@ -1073,7 +1073,7 @@
       "total_holders": 179733
     }
   ],
-  "last_updated": "2026-12-29 22:42",
+  "last_updated": "2026-12-30 05:14",
   "debug_notes": [],
-  "github_sync": "✅ 已單次打包同步（全部更新 14 檔）"
+  "github_sync": "✅ GitHub Actions 自動滾動同步（近 22 日）"
 }
