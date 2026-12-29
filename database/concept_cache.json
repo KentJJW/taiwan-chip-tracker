@@ -29,6 +29,16 @@
     "source": "gemini",
     "updated_at": "2026-12-08"
   },
+  "1310": {
+    "name": "台苯",
+    "tags": [
+      "塑化原料",
+      "SM"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-29"
+  },
   "1316": {
     "name": "上曜",
     "tags": [
@@ -895,6 +905,16 @@
     "source": "gemini",
     "updated_at": "2026-12-23"
   },
+  "5328": {
+    "name": "華容",
+    "tags": [
+      "被動元件",
+      "儲能設備"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-29"
+  },
   "5351": {
     "name": "鈺創",
     "tags": [
@@ -914,6 +934,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-16"
+  },
+  "5410": {
+    "name": "國眾",
+    "tags": [
+      "系統整合",
+      "資安軟體"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-29"
   },
   "5425": {
     "name": "台半",
@@ -1074,6 +1104,16 @@
     "source": "gemini",
     "updated_at": "2026-12-14"
   },
+  "6239": {
+    "name": "力成",
+    "tags": [
+      "先進封裝",
+      "HBM"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-29"
+  },
   "6245": {
     "name": "立端",
     "tags": [
@@ -1134,6 +1174,16 @@
     "source": "gemini",
     "updated_at": "2026-12-08"
   },
+  "6462": {
+    "name": "神盾",
+    "tags": [
+      "ASIC設計",
+      "IP授權"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-29"
+  },
   "6526": {
     "name": "達發",
     "tags": [
@@ -1143,6 +1193,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-05"
+  },
+  "6579": {
+    "name": "研揚",
+    "tags": [
+      "邊緣AI",
+      "工業電腦"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-29"
   },
   "6605": {
     "name": "帝寶",
