@@ -968,8 +968,9 @@ def _build_ai_tool_declarations() -> list[dict]:
             "name": "query_market_top10_history",
             "description": (
                 "查詢本地全市場掃描資料庫（database/market_top10.json，最多近 60 個交易日）與概念股標籤："
-                "含「起漲轉折 Top 10 (breakout_top10)」與「強勢鎖碼 Top 10 (top10)」、上榜頻率、族群概念熱點、隔日沖佔比及後 10 日最高收盤績效。"
-                "凡問到全市場 Top 10、起漲榜、強勢榜、概念股族群聚焦、或某股是否上過 Top 10，必須呼叫此工具。"
+                "含「起漲轉折 Top 10 (breakout_top10)」與「強勢鎖碼 Top 10 (top10)」、🔥雙榜共振判定（雙榜且起漲分≥65）與未達門檻原因、"
+                "概念股亮燈分級（🔥跨榜亮燈 vs 📌單榜亮燈）、上榜頻率、族群熱點、隔日沖佔比及後 10 日最高收盤績效。"
+                "凡問到全市場 Top 10、起漲榜、強勢榜、為何有無🔥雙榜標記、概念股亮燈族群、或某股是否上過 Top 10，必須呼叫此工具。"
             ),
             "parameters": {
                 "type": "OBJECT",
@@ -1581,14 +1582,74 @@ def _execute_ai_db_tool(
                 ["breakout_top10"] if board == "breakout"
                 else (["top10"] if board == "strong" else ["breakout_top10", "top10"])
             )
+            highlight_rules = {
+                "dual_board_badge": (
+                    "同日同時入選「起漲轉折 Top 10」與「強勢鎖碼 Top 10」，且「起漲分 ≥ 65」才會標記 🔥雙榜並列入「雙榜共振個股」"
+                    "（若同時入選雙榜但起漲分 < 65，僅屬雙榜重疊、系統刻意不掛 🔥雙榜標記以排除籌碼回落或老多頭）。"
+                ),
+                "concept_lit_tier": (
+                    "當日雙榜依股票代號去重後，同一概念標籤（已正規化去空白/標點與「概念股/概念/族群」尾綴）涵蓋 ≥ 2 檔不同個股即亮燈："
+                    "起漲榜與強勢榜皆有成員為「🔥 跨榜亮燈」（高優先級），僅單一榜單內部同概念為「📌 單榜亮燈」。"
+                ),
+            }
 
-            def _pack_top10_item(it: dict, b_key: str, rank_no: int) -> dict:
+            def _build_day_hl_ctx(rec_d: dict) -> dict:
+                hl_d = _analyze_top10_day_highlights(rec_d, concept_cache)
+                brk_m = {
+                    str(x.get("code", "")).strip(): (i_b, int(x.get("breakout_score", 0) or 0))
+                    for i_b, x in enumerate(rec_d.get("breakout_top10") or [], 1)
+                    if str((x or {}).get("code", "")).strip()
+                }
+                str_m = {
+                    str(x.get("code", "")).strip(): i_s
+                    for i_s, x in enumerate(rec_d.get("top10") or [], 1)
+                    if str((x or {}).get("code", "")).strip()
+                }
+                return {"hl": hl_d, "brk_m": brk_m, "str_m": str_m}
+
+            def _pack_top10_item(it: dict, b_key: str, rank_no: int, day_ctx: dict | None = None) -> dict:
                 code_i = str(it.get("code", "")).strip()
                 base_cl = float(it.get("close", 0.0) or 0.0)
                 p10_m = _extract_post10_metrics(it)
                 p10_hc = p10_m["high_close"]
                 p10_pct = round((float(p10_hc) - base_cl) / base_cl * 100.0, 2) if (p10_hc is not None and base_cl > 0) else None
                 c_tags = ((concept_cache.get(code_i) or {}).get("tags") or it.get("concepts") or [])[:3]
+
+                in_both = False
+                is_dual_badge = False
+                dual_note = ""
+                lit_info_list = []
+                if isinstance(day_ctx, dict):
+                    hl_d = day_ctx["hl"]
+                    brk_m = day_ctx["brk_m"]
+                    str_m = day_ctx["str_m"]
+                    in_both = (code_i in brk_m) and (code_i in str_m)
+                    dual_obj = (hl_d.get("dual_board_map") or {}).get(code_i)
+                    if dual_obj:
+                        is_dual_badge = True
+                        dual_note = (
+                            f"🔥雙榜共振（起漲 #{dual_obj['brk_rank']} 起漲分 {dual_obj['brk_score']} ≥ 65 ＋ 強勢 #{dual_obj['str_rank']}）"
+                        )
+                    elif in_both:
+                        b_rk, b_sc_v = brk_m[code_i]
+                        s_rk = str_m[code_i]
+                        dual_note = (
+                            f"同時入選雙榜但未掛 🔥雙榜標記（起漲 #{b_rk} 起漲分 {b_sc_v} < 65 未達雙榜共振門檻；強勢 #{s_rk}）"
+                        )
+                    lit_meta = hl_d.get("lit_meta_map") or {}
+                    seen_lk: set[str] = set()
+                    for t_s in c_tags[:2]:
+                        t_k = _norm_concept_tag(t_s)
+                        if t_k and t_k not in seen_lk and t_k in lit_meta:
+                            seen_lk.add(t_k)
+                            c_o = lit_meta[t_k]
+                            lit_info_list.append({
+                                "concept": c_o["name"],
+                                "tier": "🔥跨榜亮燈" if c_o.get("is_cross_board") else "📌單榜亮燈",
+                                "count": c_o["count"],
+                                "dist": c_o.get("dist_label", ""),
+                            })
+
                 return {
                     "board": "起漲轉折" if b_key == "breakout_top10" else "強勢鎖碼",
                     "rank": rank_no,
@@ -1606,6 +1667,10 @@ def _execute_ai_db_tool(
                     "pct_chg": _safe_num(it.get("pct_chg"), 2),
                     "dt_vol_pct": _safe_num(it.get("dt_vol_pct"), 1),
                     "concepts": c_tags,
+                    "in_both_boards": in_both,
+                    "is_dual_board_badge": is_dual_badge,
+                    "dual_board_note": dual_note,
+                    "lit_concepts": lit_info_list,
                     "breakout_tags": list(it.get("breakout_tags") or [])[:3],
                     "post10_high_close": _safe_num(p10_hc, 2) if p10_hc is not None else None,
                     "post10_high_close_pct": p10_pct,
@@ -1618,9 +1683,10 @@ def _execute_ai_db_tool(
                 hits = []
                 for d_k in reversed(sel_dates):
                     rec_d = history[d_k] or {}
+                    day_ctx = _build_day_hl_ctx(rec_d)
                     for bk in board_keys:
                         for rk, it in enumerate(rec_d.get(bk) or [], 1):
-                            packed = _pack_top10_item(it, bk, rk)
+                            packed = _pack_top10_item(it, bk, rk, day_ctx=day_ctx)
                             ok_stk = (not stock_q) or (stock_q == packed["code"].upper()) or (stock_q in packed["name"].upper())
                             ok_con = (not concept_q) or any(_norm_concept_tag(concept_q) in _norm_concept_tag(t) for t in packed["concepts"])
                             if ok_stk and ok_con:
@@ -1636,6 +1702,7 @@ def _execute_ai_db_tool(
                 return {
                     "found": True,
                     "date_range": f"{sel_dates[0]} ~ {sel_dates[-1]}（共 {len(sel_dates)} 日）",
+                    "highlight_rules": highlight_rules,
                     "total_hits": len(hits),
                     "post10_avg_high_close_pct": round(sum(p10_vals) / len(p10_vals), 2) if p10_vals else None,
                     "hits": hits[:40],
@@ -1650,13 +1717,45 @@ def _execute_ai_db_tool(
 
             for d_k in reversed(sel_dates):
                 rec_d = history[d_k] or {}
+                day_ctx = _build_day_hl_ctx(rec_d)
+                hl_d = day_ctx["hl"]
                 day_entry: dict = {
                     "date": d_k,
                     "scan_time": rec_d.get("scan_time", ""),
                     "evaluated_count": rec_d.get("evaluated_count", 0),
+                    "day_highlights": {
+                        "dual_board_stocks": [
+                            {
+                                "code": d["code"],
+                                "name": d["name"],
+                                "brk_rank": d["brk_rank"],
+                                "str_rank": d["str_rank"],
+                                "brk_score": d["brk_score"],
+                            }
+                            for d in (hl_d.get("dual_board_list") or [])
+                        ],
+                        "cross_lit_concepts": [
+                            {
+                                "concept": c["name"],
+                                "count": c["count"],
+                                "dist": c.get("dist_label", ""),
+                                "stocks": [f"{s['code']}{s['name']}" for s in c["stocks"]],
+                            }
+                            for c in (hl_d.get("cross_lit_concepts") or [])
+                        ],
+                        "same_lit_concepts": [
+                            {
+                                "concept": c["name"],
+                                "count": c["count"],
+                                "dist": c.get("dist_label", ""),
+                                "stocks": [f"{s['code']}{s['name']}" for s in c["stocks"]],
+                            }
+                            for c in (hl_d.get("same_lit_concepts") or [])
+                        ],
+                    },
                 }
                 for bk in board_keys:
-                    packed_list = [_pack_top10_item(it, bk, rk) for rk, it in enumerate(rec_d.get(bk) or [], 1)]
+                    packed_list = [_pack_top10_item(it, bk, rk, day_ctx=day_ctx) for rk, it in enumerate(rec_d.get(bk) or [], 1)]
                     if len(sel_dates) <= 5:
                         day_entry[bk] = packed_list
                     for pk in packed_list:
@@ -1699,6 +1798,7 @@ def _execute_ai_db_tool(
                 "found": True,
                 "available_date_range": f"{all_dates[0]} ~ {all_dates[-1]}（資料庫共 {len(all_dates)} 日）",
                 "queried_date_range": f"{sel_dates[0]} ~ {sel_dates[-1]}（共 {len(sel_dates)} 日）",
+                "highlight_rules": highlight_rules,
                 "top_frequent_stocks": top_freq,
                 "top_concepts": [
                     {"concept": min(concept_freq_raw[k].items(), key=lambda x: (-x[1], len(x[0]), x[0]))[0], "appearances": v}
@@ -2344,10 +2444,24 @@ def build_chip_ai_context(
             str_items = latest_rec.get("top10") or []
             brk_str = "、".join(f"{x.get('code')}{x.get('name')}({x.get('breakout_score')}/{x.get('score')}分)" for x in brk_items[:10]) or "無"
             str_str = "、".join(f"{x.get('code')}{x.get('name')}({x.get('score')}分)" for x in str_items[:10]) or "無"
+            latest_hl = _analyze_top10_day_highlights(latest_rec, load_concept_cache())
+            dual_str = "、".join(
+                f"{d['code']}{d['name']}(起#{d['brk_rank']}/強#{d['str_rank']}·起漲分{d['brk_score']})"
+                for d in (latest_hl.get("dual_board_list") or [])
+            ) or "無"
+            cross_str = "、".join(
+                f"{c['name']}×{c['count']}({c.get('dist_label', '')})"
+                for c in (latest_hl.get("cross_lit_concepts") or [])
+            ) or "無"
+            same_str = "、".join(
+                f"{c['name']}×{c['count']}({c.get('dist_label', '')})"
+                for c in (latest_hl.get("same_lit_concepts") or [])
+            ) or "無"
             lines.append("")
             lines.append(f"【全市場 Top 10 掃描資料庫摘要（留存 {t10_dates[0]} ~ {latest_t10_dt} 共 {len(t10_dates)} 日；詳細與歷史統計請呼叫 query_market_top10_history）】")
             lines.append(f"- 最新掃描日（{latest_t10_dt}）起漲轉折 Top 10：{brk_str}")
             lines.append(f"- 最新掃描日（{latest_t10_dt}）強勢鎖碼 Top 10：{str_str}")
+            lines.append(f"- 最新掃描日（{latest_t10_dt}）亮點標記：🔥雙榜共振(須雙榜且起漲分≥65)={dual_str} ｜ 🔥跨榜亮燈={cross_str} ｜ 📌單榜亮燈={same_str}")
     except Exception:
         pass
 
