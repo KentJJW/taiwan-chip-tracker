@@ -338,6 +338,16 @@
     "source": "gemini",
     "updated_at": "2026-12-12"
   },
+  "2535": {
+    "name": "達欣工",
+    "tags": [
+      "營造工程",
+      "廠辦建築"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-30"
+  },
   "2539": {
     "name": "櫻花建",
     "tags": [
@@ -407,6 +417,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-05"
+  },
+  "2617": {
+    "name": "台航",
+    "tags": [
+      "散裝航運",
+      "BDI概念股"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-30"
   },
   "2618": {
     "name": "長榮航",
@@ -914,6 +934,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-29"
+  },
+  "5347": {
+    "name": "世界",
+    "tags": [
+      "成熟製程",
+      "晶圓代工"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2026-12-30"
   },
   "5351": {
     "name": "鈺創",
