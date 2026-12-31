@@ -49,6 +49,16 @@
     "source": "gemini",
     "updated_at": "2026-12-09"
   },
+  "1319": {
+    "name": "東陽",
+    "tags": [
+      "AM車用零件",
+      "汽車輕量化"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2027-01-01"
+  },
   "1326": {
     "name": "台化",
     "tags": [
@@ -239,6 +249,26 @@
     "source": "gemini",
     "updated_at": "2026-12-07"
   },
+  "2317": {
+    "name": "鴻海",
+    "tags": [
+      "AI伺服器",
+      "電動車"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2027-01-01"
+  },
+  "2345": {
+    "name": "智邦",
+    "tags": [
+      "AI資料中心",
+      "400G交換器"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2027-01-01"
+  },
   "2352": {
     "name": "佳世達",
     "tags": [
@@ -267,6 +297,16 @@
     "industry": "",
     "source": "moneydj",
     "updated_at": "2026-12-04"
+  },
+  "2371": {
+    "name": "大同",
+    "tags": [
+      "重電設備",
+      "智慧電網"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2027-01-01"
   },
   "2379": {
     "name": "瑞昱",
@@ -431,11 +471,22 @@
   "2618": {
     "name": "長榮航",
     "tags": [
-      "航運"
+      "航空客運",
+      "航空貨運"
     ],
     "industry": "",
-    "source": "moneydj",
-    "updated_at": "2026-12-04"
+    "source": "gemini",
+    "updated_at": "2027-01-01"
+  },
+  "2634": {
+    "name": "漢翔",
+    "tags": [
+      "軍工航太",
+      "F-16維修中心"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2027-01-01"
   },
   "2641": {
     "name": "正德",
@@ -647,6 +698,16 @@
     "source": "gemini",
     "updated_at": "2026-12-21"
   },
+  "3413": {
+    "name": "京鼎",
+    "tags": [
+      "半導體設備",
+      "鴻海集團"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2027-01-01"
+  },
   "3443": {
     "name": "創意",
     "tags": [
@@ -825,6 +886,16 @@
     "source": "gemini",
     "updated_at": "2026-12-05"
   },
+  "4540": {
+    "name": "全球傳動",
+    "tags": [
+      "自動化設備",
+      "機器人"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2027-01-01"
+  },
   "4551": {
     "name": "智伸科",
     "tags": [
@@ -915,6 +986,16 @@
     "source": "gemini",
     "updated_at": "2026-12-18"
   },
+  "5009": {
+    "name": "榮剛",
+    "tags": [
+      "航太特鋼",
+      "軍工產業"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2027-01-01"
+  },
   "5289": {
     "name": "宜鼎",
     "tags": [
@@ -1004,6 +1085,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-05"
+  },
+  "5536": {
+    "name": "聖暉*",
+    "tags": [
+      "無塵室工程",
+      "半導體廠務"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2027-01-01"
   },
   "6023": {
     "name": "元大期",
@@ -1304,6 +1395,16 @@
     "source": "gemini",
     "updated_at": "2026-12-18"
   },
+  "8069": {
+    "name": "元太",
+    "tags": [
+      "電子紙",
+      "彩色電子標籤"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2027-01-01"
+  },
   "8131": {
     "name": "福懋科",
     "tags": [
@@ -1373,6 +1474,16 @@
     "industry": "",
     "source": "gemini",
     "updated_at": "2026-12-12"
+  },
+  "9921": {
+    "name": "巨大",
+    "tags": [
+      "自行車成車",
+      "電動輔助自行車"
+    ],
+    "industry": "",
+    "source": "gemini",
+    "updated_at": "2027-01-01"
   },
   "9933": {
     "name": "中鼎",
